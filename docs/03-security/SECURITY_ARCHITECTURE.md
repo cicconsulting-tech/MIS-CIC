@@ -38,7 +38,7 @@ sequenceDiagram
 ```
 
 - **Scope login** hanya `openid email profile`. Scope Drive, Gmail, dan Calendar tidak pernah diminta dari pengguna.
-- **Account linking.** Login pertama mencocokkan email terverifikasi, lalu menyimpan `google_sub`. Setelah itu `google_sub` yang dipakai. Bila email cocok tetapi `google_sub` berbeda, login ditolak dan harus diperiksa Super Admin.
+- **Account linking.** Login pertama mencocokkan email, lalu menyimpan `google_sub`, **hanya bila Google menjamin pemilik emailnya**: `@gmail.com`, atau akun Google Workspace (`hd` terisi). `email_verified` saja tidak cukup, karena pemilik email pihak ketiga bisa sudah berganti ([panduan Google](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)). Yang lain dijawab sama dengan email tidak terdaftar; alasannya hanya ada di Riwayat Aktivitas. Tautan dipasang dengan syarat di database, jadi login bersamaan tidak bisa menimpanya. Setelah itu `google_sub` yang dipakai. Bila email cocok tetapi `google_sub` berbeda, login ditolak dan harus diperiksa Super Admin.
 - **Dua pintu.** Pintu disimpan di cookie sementara, bukan dipercaya dari URL callback. `users.realm` harus cocok dengan pintunya.
 - **Pendaftaran member.** Pengguna login Google dahulu, lalu mengisi form dengan email yang terkunci. Ini mencegah orang mendaftarkan email milik orang lain.
 - **Redirect setelah login** hanya ke path internal yang ada di daftar izin.
@@ -123,7 +123,7 @@ Resource di luar scope dijawab **404**, agar orang tidak bisa menebak data mana 
 - Pemberitahuan singkat (toast) terikat pada akun yang memulainya, jadi jawaban yang terlambat tidak diumumkan ke akun lain. Kunci pengguna menjadi kosong begitu `/me` menjawab 401.
 - **Penjagaan otomatis:** `access.integration.test.ts` memanggil setiap route tulis tanpa penanda dan dengan penanda yang salah, dan gagal bila ada yang tetap berjalan. Tidak ada pengecualian selain `POST /auth/local` dan `POST /auth/logout`, yang dipakai sebelum atau saat mengakhiri sesi. `app.all` baru juga ditolak karena lolos dari pemeriksaan per metode. Di web, `architecture.test.ts` memeriksa teks kode: `useMutation`, `useNavigate`, `apiSend`, dan `apiDelete` hanya dipakai lewat pintu yang mengenal akun. Itu mencegah lupa, bukan bukti keamanan; yang benar-benar menolak adalah server.
 - Batasnya: panel yang sedang terbuka tetap menampilkan data sampai ada permintaan berikutnya (fokus jendela, muat ulang, atau tindakan lain). Sejak T5 `/me` mengirim cakupan izin, jadi perubahan cakupan ikut membuang data lama.
-| Data bocor lewat log | Log tidak memuat body, email, nomor WA, atau token |
+| Data bocor lewat log | Log aplikasi hanya memuat kunci yang ditentukan di `platform/logging/logger.ts`: tanpa body, query string, pesan atau stack error, email, nomor WA, atau token. Cloudflare menghapus query string dari catatan pemanggilan (`observability.redact_query_string`) |
 
 **Ukuran permintaan.** Isi JSON dibatasi 192 KB (tepat sebesar itu masih diterima) di `validate("json")`, jadi berlaku untuk semua endpoint tulis tanpa dipasang satu per satu. Login, izin, dan pengirim diperiksa lebih dulu. Byte yang benar-benar datang dihitung, pembacaan berhenti begitu lewat, dan jawabannya 413. `request-size.integration.test.ts` memeriksanya untuk setiap endpoint tulis yang terdaftar.
 

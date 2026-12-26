@@ -256,6 +256,27 @@ function cloudProblem(words) {
 
 const firstOf = (words) => words.find((word) => !/^\w+=/.test(word)) ?? "";
 
+/** Membuang awalan PowerShell `$nama =`, dengan atau tanpa spasi, juga yang berantai. */
+function withoutAssignment(words) {
+  const [first = "", second = ""] = words;
+  // `${nama} =` sudah terpotong di kurungnya, jadi yang tersisa diawali tanda sama dengan.
+  const isVariable = /^(\[[^\]]*\])?\$/.test(first);
+  if (!isVariable && !/^\+?=/.test(first)) return words;
+  const head = /=/.test(first) ? 0 : 1;
+  if (head === 1 && !/^\+?=/.test(second)) return words;
+  const value = words[head].replace(/^[^=]*=/, "");
+  return withoutAssignment([...(value ? [value] : []), ...words.slice(head + 1)]);
+}
+
+/** Perintah `Start-Process` mulai dari namanya, atau null. Nama modulnya boleh ditulis lengkap. */
+function startProcessIn(words) {
+  const command = withoutAssignment(words);
+  const start = command.indexOf(firstOf(command));
+  return /^([\w.]+\\)?(start-process|saps|start)$/i.test(command[start] ?? "")
+    ? command.slice(start)
+    : null;
+}
+
 /**
  * Isi `Start-Process` disusun lagi menjadi satu perintah. Nama parameternya dibuang, dan nilai yang
  * bukan bagian perintahnya, misalnya `-WindowStyle`, ikut dibuang.
@@ -278,7 +299,8 @@ function startedCommand(words) {
 
 /** Teks di dalam satu perintah yang akan dijalankan lagi sebagai perintah. */
 function payloadsOf(words) {
-  if (/^(start-process|saps|start)$/i.test(firstOf(words))) return [startedCommand(words)];
+  const started = startProcessIn(words);
+  if (started) return [startedCommand(started)];
   const isShell = words.some((word) => SHELLS.test(word));
   const isRunner =
     words.some((word) => RUNNERS.test(word)) &&
@@ -311,7 +333,7 @@ function cloudProblemIn(source, depth = 0) {
     const printed = isPrinted(words);
     const payloads = printed ? [] : payloadsOf(words);
     if (READERS.test(firstOf(words)) && !printed) payloads.push(words.slice(1).join(" "));
-    const isStarted = /^(start-process|saps|start)$/i.test(firstOf(words));
+    const isStarted = startProcessIn(words) !== null;
     const problem = printed || isStarted ? null : cloudProblem(words);
     if (problem) return problem;
     const substituted = words.flatMap((word) =>

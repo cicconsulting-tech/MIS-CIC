@@ -49,7 +49,7 @@ const expectedEnv = (name, { name: worker, domain, database, databaseId }) => ({
   preview_urls: false,
   // Secret diisi di Cloudflare dan tidak pernah ditulis di berkas ini.
   vars: { APP_ENV: name, APP_VERSION: "dev" },
-  observability: { enabled: true },
+  observability: { enabled: true, redact_query_string: true },
   d1_databases: [
     {
       binding: "DB",

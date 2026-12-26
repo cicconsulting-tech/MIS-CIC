@@ -80,15 +80,49 @@ describe("response standar", () => {
     expect((await request("/aturan", app)).status).toBe(422);
   });
 
-  it("tidak membocorkan detail error yang tidak terduga", async () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+  it("tidak membocorkan detail error yang tidak terduga, juga di log", async () => {
+    const SECRETS = ["rahasia-pesan", "rahasia-kode", "rahasia-state", "rahasia-cookie"];
+    SECRETS.push("rahasia-bearer", "rahasia-isi", "id-klien-asli", "rahasia-nama", "rahasia-sebab");
+    const lines: string[] = [];
+    for (const level of ["info", "warn", "error", "log", "debug"] as const)
+      vi.spyOn(console, level).mockImplementation((...args) => void lines.push(args.join(" ")));
     const app = createApp();
-    app.get("/rusak", () => {
-      throw new Error("SQLITE detail rahasia");
+    app.post("/rusak/:id", async (c) => {
+      const error = new Error(`D1_ERROR: ${await c.req.text()} rahasia-pesan ${c.req.url}`, {
+        cause: new Error("rahasia-sebab"),
+      });
+      error.name = "rahasia-nama";
+      throw error;
     });
-    const response = await request("/rusak", app);
+    const response = await app.request(
+      "/rusak/id-klien-asli?code=rahasia-kode&state=rahasia-state",
+      {
+        method: "POST",
+        headers: {
+          "Sec-Fetch-Site": "same-origin",
+          Cookie: "__Host-cic_session=rahasia-cookie",
+          Authorization: "Bearer rahasia-bearer",
+        },
+        body: "rahasia-isi",
+      },
+      env,
+    );
     expect(response.status).toBe(500);
-    expect(await response.text()).not.toContain("rahasia");
-    expect(consoleError).toHaveBeenCalledOnce();
+    const text = await response.text();
+    for (const secret of SECRETS) {
+      expect(text).not.toContain(secret);
+      expect(lines.join("\n")).not.toContain(secret);
+    }
+    // Yang tersisa cukup untuk mencari penyebabnya.
+    const entry = lines.map((line) => JSON.parse(line)).find((l) => l.event === "http.unhandled");
+    expect(entry).toEqual({
+      level: "error",
+      event: "http.unhandled",
+      requestId: response.headers.get("X-Request-Id"),
+      category: "database",
+      method: "POST",
+      route: "/rusak/:id",
+      status: 500,
+    });
   });
 });

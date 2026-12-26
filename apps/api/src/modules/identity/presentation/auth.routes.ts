@@ -5,6 +5,7 @@ import { createMiddleware } from "hono/factory";
 import { NotFoundError } from "../../../kernel/app-error";
 import type { HttpEnv } from "../../../platform/http/http-env";
 import { validate } from "../../../platform/http/validate";
+import { errorCategory } from "../../../platform/logging/error-category";
 import { log } from "../../../platform/logging/logger";
 import type { GoogleLogin, GoogleProfile, LoginChallenge } from "../application/ports";
 import type { LoginResult } from "../application/sessions";
@@ -97,7 +98,7 @@ export function createAuthRoutes(
         const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
         log("error", "auth.google_failed", {
           requestId: c.get("requestId"),
-          errorName: cause instanceof Error ? cause.name : "unknown",
+          category: errorCategory(cause),
         });
         return failed(c, "gangguan");
       }

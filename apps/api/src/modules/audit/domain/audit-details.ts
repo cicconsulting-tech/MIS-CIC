@@ -12,6 +12,7 @@ const LOGIN_DENIED: Record<string, string> = {
   "belum-terdaftar": "Email belum terdaftar",
   "akun-nonaktif": "Akun nonaktif",
   "akun-google-berbeda": "Akun Google berbeda",
+  "email-tidak-dijamin": "Email terdaftar, tetapi kepemilikannya tidak dijamin Google",
 };
 
 const USER_STATUS: Record<string, string> = { active: "Aktif", disabled: "Nonaktif" };

@@ -50,7 +50,15 @@ describe("GoogleOAuthLogin", () => {
 
   it("menerima token yang sah", async () => {
     idToken = await sign();
-    expect(await fetchProfile()).toEqual({ sub: "g-1", email: "ana@contoh.test" });
+    expect(await fetchProfile()).toEqual({
+      sub: "g-1",
+      email: "ana@contoh.test",
+      hostedDomain: null,
+    });
+    idToken = await sign({ hd: "contoh.test" });
+    expect(await fetchProfile()).toMatchObject({ hostedDomain: "contoh.test" });
+    idToken = await sign({ hd: "" });
+    expect(await fetchProfile()).toMatchObject({ hostedDomain: null });
   });
 
   it.each([

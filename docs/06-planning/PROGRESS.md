@@ -6,7 +6,7 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap se
 
 ## Fokus
 
-**[Sprint Dashboard-01](SPRINT_DASHBOARD_01.md):** berjalan. Dashboard internal **Integrated** (PR #135); penyelarasan prototype (Agenda Terdekat, Perjalanan Klien, Expertise Konsultan) menunggu digabung. What's New menunggu digabung (PR #136), lalu favicon; keduanya Codex. Sesudah semuanya Integrated: tinjauan independen, regresi penuh, satu pemasangan development, dan [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md).
+**[Sprint Dashboard-01](SPRINT_DASHBOARD_01.md):** semua tugas **Integrated** di `ce73256` (PR #135, #136, #138, #139) dengan CI hijau. [Tinjauan akhir](SPRINT_DASHBOARD_01.md#tinjauan-akhir) berjalan: What's New dan favicon GO; **kualitas sprint belum GO**, menunggu tinjauan Codex dan satu perbaikan (M1). Sesudahnya: regresi penuh, satu pemasangan development, dan [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md).
 
 **[Early Operational Release (EOR)](EARLY_OPERATIONAL_RELEASE.md):** siap teknis 7–8 Januari 2027; data asli 11–15 Januari 2027, sementara, sesudah semua syaratnya terpenuhi.
 

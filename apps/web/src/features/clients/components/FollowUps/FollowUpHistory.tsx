@@ -1,6 +1,7 @@
 import type { FollowUp } from "@cic/contracts";
 import { StatusBadge } from "@/components/atoms/Badge";
-import { channelLabels, formatDay } from "../../labels";
+import { formatDay } from "@/lib/calendar-day";
+import { channelLabels } from "../../labels";
 
 const time = new Intl.DateTimeFormat("id-ID", {
   dateStyle: "medium",

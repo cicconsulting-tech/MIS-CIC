@@ -45,7 +45,7 @@ Endpoint memakai awalan `/api/v1`. Fase mengikuti [IMPLEMENTATION_ROADMAP](../06
 | FR-NTF-01 | notifications | notifications | `/notifications` | 5 | TC-JOB |
 | FR-NTF-02 | notifications | announcements | `/announcements` | 11 | TC-CRUD |
 | FR-TDO-01 | notifications | personal_todos | `/me/todos` | 6 | TC-AUTHZ |
-| FR-DSH-01 | reporting | daily_metrics | `/dashboard/summary` | 4 (dasar), 11 | TC-AUTHZ |
+| FR-DSH-01 | reporting | daily_metrics (Phase 11); ringkasan dasar membaca clients dan consultants | `/dashboard/summary` | 4 (dasar), 11 | TC-AUTHZ |
 | FR-RPT-01 | reporting | daily_metrics | `/reports` | 11, opsional | TC-AUTHZ |
 
 Fitur tanpa rancangan karena masih usulan: kalkulator imbalan (FR-FIN-04) dan WhatsApp (FR-SCH-05).

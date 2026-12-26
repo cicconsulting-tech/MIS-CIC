@@ -1,4 +1,4 @@
-import { CRM_COLUMN_SIZES, type CrmBoard, type CrmCard } from "@cic/contracts";
+import { CRM_COLUMN_SIZES, type CrmCard } from "@cic/contracts";
 import { CalendarClock, ChartNoAxesColumn, PhoneOff, UserPlus } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useParams, useSearchParams } from "react-router";
@@ -10,6 +10,7 @@ import { Panel } from "@/components/molecules/Panel";
 import { StatCard } from "@/components/molecules/StatCard";
 import { useToast } from "@/components/molecules/Toast";
 import { KanbanBoard } from "@/components/organisms/KanbanBoard";
+import { formatConversion } from "@/lib/conversion";
 import { useIsOpen } from "@/lib/use-is-open";
 import {
   ACTOR_MISMATCH_MESSAGE,
@@ -35,17 +36,6 @@ const sizeChoices = CRM_COLUMN_SIZES.map((size) => ({
   value: String(size),
   label: `${size} kartu per kolom`,
 }));
-const percent = new Intl.NumberFormat("id-ID", { style: "percent", maximumFractionDigits: 1 });
-/**
- * Tanpa klien sama sekali tampil tanda pisah, bukan 0% (PHASE_4_PLAN 2E). Pembulatan tidak pernah
- * menyebut 0% atau 100% bila sebenarnya bukan.
- */
-function conversionOf({ reached, total }: CrmBoard["figures"]["agreement"]): string {
-  if (total === 0) return "–";
-  const isPartial = reached > 0 && reached < total;
-  const share = reached / total;
-  return percent.format(isPartial ? Math.min(0.999, Math.max(0.001, share)) : share);
-}
 
 /** Papan klien berjalan. Rinciannya dibuka di atas papan lewat `/app/crm/:id`. */
 export default function CrmPage() {
@@ -197,7 +187,7 @@ function CrmScreen() {
             />
             <StatCard
               label="Konversi Lead ke Akad"
-              value={figures ? conversionOf(figures.agreement) : ""}
+              value={figures ? formatConversion(figures.agreement) : ""}
               icon={ChartNoAxesColumn}
               loading={board.isPending}
             />

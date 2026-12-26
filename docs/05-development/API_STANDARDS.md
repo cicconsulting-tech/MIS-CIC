@@ -205,3 +205,14 @@ sesi peminta. Respons memakai `Cache-Control: no-store`.
 - `marker.status`: `never`, `scheduled`, `today`, `overdue`, atau `unscheduled`, dihitung server menurut tanggal WIB. `marker` null bila kliennya tidak sedang berjalan.
 - Penanda yang sama ada di `followUp` pada kartu papan, satu kolom, dan daftar klien; dua angkanya di `figures.followUps`. **Tanpa `clients.notes.read` semuanya tidak dibaca dan tidak ada di jawaban**, bukan null.
 - Audit `client.followup-created` dan `client.followup-completed` tidak memuat isinya. Siapa yang menyelesaikan hanya ada di audit.
+
+## 15. Ringkasan Beranda (P4-15)
+
+| Endpoint | Izin (scope `all`) | Jawaban |
+|---|---|---|
+| `GET /api/v1/dashboard/summary` | `clients.read`, lalu setiap bagian menurut izinnya | `{ today, clients?, consultants? }` |
+
+- `clients`: `newThisWeek`, `agreement`, `stages` (semua tahap dengan `isOnBoard`), dan `followUps?`. Hitungannya memakai query papan CRM.
+- `clients.followUps` hanya untuk yang punya `clients.notes.read`: `never` dan `overdue` untuk semua PIC, dan `mine.today` serta `mine.overdue` (`total` dan paling banyak 10 `items`) untuk pengguna yang masuk. PIC diambil dari sesi, tidak pernah dari input.
+- `consultants`: `total` dan `available`, tanpa profil terarsip.
+- Bagian yang tidak diizinkan **tidak ada**, bukan nol. Tanpa satu pun bagian: 403.

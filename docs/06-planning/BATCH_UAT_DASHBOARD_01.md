@@ -33,11 +33,11 @@ Satu-satunya daftar yang dijalankan di akhir sprint. Sisa [Batch UAT M1](BATCH_U
 
 | # | Skenario | Lulus bila | Menggantikan | Hasil |
 |---|---|---|---|---|
-| O1 | Login Google: akun yang sudah tertaut; akun baru dengan email Gmail atau Workspace; akun tidak terdaftar; akun nonaktif | Dua yang pertama masuk. Dua yang terakhir ditolak, dan alasannya ada di Riwayat Aktivitas | D1, perlu diulang karena PR #132 | |
-| O2 | Favicon di halaman depan, dashboard, dan halaman tidak ditemukan, di jendela penyamaran | Logo yang benar di ketiganya | I1 | |
+| O1 | Login Google: akun yang sudah tertaut; akun baru dengan email Gmail atau Workspace; akun tidak terdaftar; akun nonaktif; dan, bila ada, akun baru dengan email selain keduanya | Dua yang pertama masuk. Sisanya ditolak, dan alasannya ada di Riwayat Aktivitas tanpa email. Tanpa akun untuk yang terakhir, tulis "hanya dibuktikan test" | D1, perlu diulang karena PR #132 | |
+| O2 | Favicon di halaman depan, halaman masuk, dashboard, dan halaman tidak ditemukan, di jendela penyamaran; sekali juga di Safari atau iPhone bila ada | Logo yang benar di semuanya | I1 | |
 | O3 | Console `core-isec-dev`: perintah [langkah 1.9](../04-infrastructure/DEVELOPMENT_VERIFICATION_PLAN.md#1-pemasangan) | Ditolak dengan `crm_stage_is_fixed`. Bila diterima, berhenti dan jangan menghapus barisnya | D7 (1.9) | |
 | O4 | Observability sejak pemasangan ini, sesudah bagian 2 dijalankan: p95 CPU per endpoint, termasuk `/dashboard/summary` dan `/crm/board` | p95 di bawah 10 ms; tidak ada galat baru atau *Exceeded CPU Time Limits*. P99 sebelumnya 18 ms, jadi baca per endpoint | D8, G9, E7 | |
-| O5 | Pada sesi yang sama: baris D1 yang dibaca satu pembukaan Beranda, dan alamat callback login di catatan | Memenuhi P2 di bagian 5; `code` dan `state` dari Google tidak tampil | Baru, karena PR #133 | |
+| O5 | Pada sesi yang sama: baris D1 yang dibaca satu pembukaan Beranda, dan alamat callback login di catatan | Memenuhi P2 di bagian 5; `code` dan `state` dari Google tidak tampil. Bila ada `http.unhandled`, isinya hanya kategori, metode, pola route, status, dan ID | Baru, karena PR #133 | |
 
 ## 4. Bagian pemilik: satu sesi HP sungguhan
 
@@ -87,7 +87,7 @@ Satu-satunya daftar yang dijalankan di akhir sprint. Sisa [Batch UAT M1](BATCH_U
 
 ## 6. Yang tidak diulang
 
-Sudah lulus di Batch UAT M1, dan kode yang diujinya tidak berubah sampai `b807483`. Diperiksa lagi terhadap commit akhir; bila kodenya berubah, skenarionya kembali ke daftar.
+Sudah lulus di Batch UAT M1, dan kode yang diujinya tidak berubah sampai `ce73256`. Diperiksa lagi terhadap commit akhir; bila kodenya berubah, skenarionya kembali ke daftar.
 
 | Skenario M1 | Alasan |
 |---|---|

@@ -76,104 +76,154 @@ for (const command of blocked) {
   test(`ditolak: ${command}`, () => assert.ok(commandProblem(command, FEATURE)));
 }
 
-test("D1: blokir target cloud dan operasi tanpa mode lokal eksplisit", () => {
-  const denied = [
-    "wrangler d1 list",
-    "wrangler d1 info TEST_DB",
-    "wrangler d1 time-travel info TEST_DB --local",
-    "wrangler d1 migrations list TEST_DB --env development",
-    "wrangler d1 execute TEST_DB --local=false --command SELECT",
-    "wrangler d1 execute TEST_DB --local false --command SELECT",
-    "wrangler d1 execute TEST_DB --local --no-local",
-    "wrangler d1 execute TEST_DB --local --remote=true",
-    "wrangler d1 execute TEST_DB --local --preview",
-    "wrangler d1 execute TEST_DB --command --remote",
-    "npx wrangler@4.173.1 d1 execute TEST_DB --remote --command SELECT",
-    "npm exec -- wrangler --env development d1 info TEST_DB",
-    "npm exec --package wrangler -- wrangler d1 info TEST_DB",
-    "pnpm dlx wrangler@latest d1 export TEST_DB --output test.sql",
-    'node "./node_modules/wrangler/bin/wrangler.js" d1 info TEST_DB',
-    '& ".\\node_modules\\.bin\\wrangler.ps1" d1 list',
-    'pwsh -NoProfile -Command "pnpm exec wrangler d1 info TEST_DB"',
-    'bash -lc "cd /tmp && npx wrangler@latest d1 list"',
-    'cmd.exe /d /c "wrangler.cmd d1 list"',
-  ];
-  for (const command of denied)
-    assert.match(commandProblem(command, FEATURE) ?? "", /Wrangler/, command);
-});
-
-test("D1: tetap izinkan operasi lokal yang eksplisit dan bantuan", () => {
-  const local = [
-    'pnpm exec wrangler --config "config test.jsonc" d1 execute TEST_DB --command "SELECT 1;" --local',
-    'wrangler d1 execute TEST_DB --local --command "SELECT 1 /* --remote */"',
-    "wrangler d1 export TEST_DB --local --output data.sql",
-    "npm exec --package wrangler -- wrangler d1 migrations list TEST_DB --local",
-    "npx wrangler@4.173.1 d1 migrations list TEST_DB --local=true",
-    "wrangler d1 migrations create TEST_DB contoh",
-    "wrangler d1 info --help",
-    'pwsh -Command "pnpm exec wrangler d1 migrations apply TEST_DB --local"',
-    "pnpm db:prepare:local",
-  ];
-  for (const command of local) assert.equal(commandProblem(command, FEATURE), null, command);
-});
-
-const wrapperCases = [
-  ["npm call dengan kutip tunggal", "npm exec --call 'wrangler d1 list'", true],
-  ["npm call dengan nilai sebaris", 'npm.cmd exec --call="wrangler d1 info TEST_DB"', true],
-  ["npm call dengan flag singkat", 'npm exec -c "wrangler d1 export TEST_DB"', true],
-  [
-    "npm call menjaga tanda kutip yang bertingkat",
-    'npm exec --call \'"./node_modules/.bin/wrangler" d1 execute TEST_DB --local --command "SELECT 1;"\'',
-    false,
-  ],
-  [
-    "npm call menolak flag yang bertentangan",
-    'npm exec --call "wrangler d1 execute TEST_DB --local --remote=true"',
-    true,
-  ],
-  [
-    "Start-Process dengan array literal",
-    "Start-Process -FilePath wrangler -ArgumentList 'd1','list'",
-    true,
-  ],
-  [
-    "Start-Process dengan path dan argumen berpetik",
-    'Start-Process -FilePath ".\\folder dengan spasi\\wrangler.cmd" -ArgumentList "d1 info TEST_DB" -Wait',
-    true,
-  ],
-  [
-    "Start-Process lokal dengan SQL berpetik",
-    "Start-Process wrangler -ArgumentList 'd1 execute TEST_DB --local --command \"SELECT 1;\"'",
-    false,
-  ],
-  [
-    "Start-Process menolak flag yang bertentangan",
-    'Start-Process wrangler -ArgumentList "d1","execute","TEST_DB","--local","--remote"',
-    true,
-  ],
-  [
-    "Start-Process dengan deklarasi array PowerShell",
-    "Start-Process -FilePath wrangler -ArgumentList @('d1', 'list') -Wait",
-    true,
-  ],
-  [
-    "Start-Process lokal dengan deklarasi array PowerShell",
-    "Start-Process wrangler -ArgumentList @('d1', 'migrations', 'list', 'TEST_DB', '--local')",
-    false,
-  ],
-  ["echo memakai argumen biasa", "echo wrangler d1 list", false],
-  ["printf mencetak flag remote", "printf '%s' wrangler d1 execute TEST_DB --remote", false],
-  ["Write-Output mencetak wrapper", "Write-Output npm exec --call 'wrangler d1 list'", false],
-  ["echo di dalam shell", 'pwsh -Command "echo wrangler d1 list"', false],
-  ["echo tidak menyembunyikan perintah berikutnya", "echo wrangler; wrangler d1 list", true],
+// TD-24. Yang tidak dikenali ditolak; hanya yang lokal atau membaca metrik yang boleh.
+const cloudAllowed = [
+  "wrangler --version",
+  "npx --no-install wrangler whoami",
+  "npx wrangler types && tsc",
+  "pnpm --filter @cic/api exec wrangler dev",
+  "pnpm --filter @cic/api exec wrangler d1 execute DB --local --file ../../database/seeds/local.sql",
+  'npx wrangler d1 execute DB --local --command "SELECT 1"',
+  "npx wrangler d1 migrations apply DB \\\n  --local",
+  "timeout 40 npx wrangler d1 insights core-isec-dev --timePeriod 1d --json",
+  'npx wrangler d1 info core-isec-dev --config "$CONFIG"',
+  "npx wrangler d1 migrations list DB --local=true",
+  "grep -rn wrangler docs",
+  "ls node_modules/.bin/wrangler",
+  "git log --oneline -- apps/api/wrangler.jsonc",
+  'git commit -m "docs: jelaskan wrangler d1 execute --remote"',
+  'gh pr create --base development --title "fix: pagar wrangler deploy"',
+  "curl -s https://developers.cloudflare.com/d1/",
 ];
-for (const [scenario, command, denied] of wrapperCases) {
-  test(scenario, () => {
-    const problem = commandProblem(command, FEATURE);
-    if (denied) assert.match(problem ?? "", /Wrangler/);
-    else assert.equal(problem, null);
+for (const command of cloudAllowed) {
+  test(`Cloudflare boleh: ${command}`, () => assert.equal(commandProblem(command, FEATURE), null));
+}
+
+const cloudBlocked = [
+  // Bentuk yang lolos pada 26 Desember 2026: opsi dan perintahnya datang lewat fungsi pembungkus.
+  'w(){ n=$1; shift; timeout 55 npx --no-install wrangler "$@" --config "$C"; }\nw a d1 execute DB --env development --remote --json --command "SELECT 1" &',
+  'w(){ npx wrangler "$@"; }',
+  "jalankan d1 execute DB --remote",
+  "npx wrangler $PERINTAH",
+  "npx wrangler d1 $PERINTAH",
+  "npx wrangler d1 execute DB --local $OPSI",
+  "npx wrangler @opsi",
+  "npx wrangler %*",
+  "W=wrangler; $W deploy",
+  "W='npx wrangler'; $W deploy",
+  '$w = "wrangler"; & $w deploy',
+  "alias w=wrangler",
+  "Set-Alias w wrangler",
+  'bash -c "npx wrangler deploy"',
+  "bash -lc 'npx wrangler d1 execute DB --remote'",
+  'powershell -Command "npx wrangler deploy"',
+  'eval "wrangler deploy"',
+  'echo "$(npx wrangler d1 execute DB --remote)"',
+  "echo `npx wrangler deploy`",
+  "npx wrangler d1 execute DB \\\n  --remote --command x",
+  "npx wrangler d1 execute DB `\n  --remote --command x",
+  "npx wrangler@4 deploy",
+  "npx wrangler@latest d1 execute DB --remote",
+  "node node_modules/wrangler/bin/wrangler.js deploy",
+  '& "C:\\tools\\wrangler.cmd" deploy',
+  "npx wrangler d1 execute DB --remote=true",
+  "npx wrangler d1 execute DB --local --remote",
+  "npx wrangler d1 execute DB --local=false",
+  "npx wrangler d1 execute DB --local false --command x",
+  "npx wrangler d1 execute DB --command x",
+  "npx wrangler d1 migrations apply DB",
+  "npx wrangler --config wrangler.jsonc d1 migrations apply DB --env production",
+  "npx wrangler d1 time-travel restore DB --bookmark x",
+  "npx wrangler d1 time-travel info DB",
+  "npx wrangler d1 export DB --output x.sql",
+  "npx wrangler d1 delete DB",
+  "npx wrangler dev --remote",
+  "npx wrangler publish",
+  "npx wrangler rollback",
+  "npx wrangler secret put X",
+  "npx cf d1 list",
+  "curl -X POST https://api.cloudflare.com/client/v4/accounts/x/d1/database/y/query",
+  "echo don't; npx wrangler deploy",
+];
+for (const command of cloudBlocked) {
+  test(`Cloudflare ditolak: ${command}`, () => assert.ok(commandProblem(command, FEATURE)));
+}
+
+// Setiap pembungkus diuji berpasangan: isi yang sama boleh bila lokal, ditolak bila tidak.
+const REMOTE = "wrangler d1 execute DB --remote --command x";
+const LOCAL = "wrangler d1 execute DB --local --command x";
+const CONFLICT = "wrangler d1 execute DB --local --remote --command x";
+const list = (command, quote = "'") =>
+  command
+    .split(" ")
+    .map((word) => `${quote}${word}${quote}`)
+    .join(",");
+const argumentsOf = (command) => command.replace("wrangler ", "");
+const wrappers = {
+  "npm exec --call": (command) => `npm exec --call "${command}"`,
+  "npm exec --call=": (command) => `npm.cmd exec --call="${command}"`,
+  "npm exec -c": (command) => `npm exec -c '${command}'`,
+  "npx -c": (command) => `npx -c "${command}"`,
+  "npm x -c": (command) => `npm x -c "${command}"`,
+  "pnpm -c exec": (command) => `pnpm -c exec "${command}"`,
+  "npm exec --package": (command) => `npm exec --package wrangler -- ${command}`,
+  "bash -c": (command) => `bash -c "${command}"`,
+  "pwsh -Command": (command) => `pwsh -NoProfile -Command "${command}"`,
+  "Start-Process, satu string": (command) =>
+    `Start-Process wrangler -ArgumentList "${argumentsOf(command)}"`,
+  "Start-Process, bernama": (command) =>
+    `Start-Process -FilePath ".\\folder spasi\\wrangler.cmd" -ArgumentList "${argumentsOf(command)}" -Wait`,
+  "Start-Process, posisional": (command) => `Start-Process npx "${command}"`,
+  "Start-Process npx, satu string": (command) => `Start-Process npx -ArgumentList "${command}"`,
+  "Start-Process, daftar": (command) => `Start-Process npx -ArgumentList ${list(command)}`,
+  "Start-Process, daftar berspasi": (command) =>
+    `Start-Process npx -ArgumentList ${list(command, '"').replaceAll(",", ", ")} -NoNewWindow`,
+  "Start-Process, array": (command) =>
+    `Start-Process -WindowStyle Hidden -FilePath npx -ArgumentList @(${list(command)}) -Wait`,
+  "Start-Process, titik dua": (command) => `saps npx -ArgumentList:"${command}"`,
+  "Start-Process, shell bersarang": (command) =>
+    `Start-Process powershell -ArgumentList "-Command ${command}"`,
+};
+for (const [name, wrap] of Object.entries(wrappers)) {
+  test(`pembungkus ${name}`, () => {
+    assert.equal(commandProblem(wrap(LOCAL), FEATURE), null, wrap(LOCAL));
+    assert.equal(commandProblem(wrap("wrangler d1 info DB"), FEATURE), null, wrap("info"));
+    for (const command of [REMOTE, CONFLICT, "wrangler deploy", "wrangler d1 execute DB"]) {
+      assert.ok(commandProblem(wrap(command), FEATURE), wrap(command));
+    }
   });
 }
+
+test("teks yang hanya dicetak boleh, yang dijalankan tidak", () => {
+  for (const printer of ["echo", "Write-Output", "Write-Host", "printf '%s'"]) {
+    for (const command of [REMOTE, "wrangler deploy", `npm exec --call '${REMOTE}'`]) {
+      assert.equal(commandProblem(`${printer} ${command}`, FEATURE), null, `${printer} ${command}`);
+    }
+    assert.equal(commandProblem(`${printer} "${REMOTE}"`, FEATURE), null);
+    assert.ok(commandProblem(`${printer} selesai; ${REMOTE}`, FEATURE));
+    assert.ok(commandProblem(`${printer} "${REMOTE}" | bash`, FEATURE));
+    assert.ok(commandProblem(`${printer} "$(${REMOTE})"`, FEATURE));
+  }
+  assert.ok(commandProblem(`Write-Output "${REMOTE}" | iex`, FEATURE));
+  assert.ok(commandProblem(`Write-Output (npx ${REMOTE})`, FEATURE));
+});
+
+test("operasi lokal tetap jalan walau SQL-nya memuat tanda baca", () => {
+  for (const command of [
+    `npm exec --call '"./node_modules/.bin/wrangler" d1 execute DB --local --command "SELECT 1;"'`,
+    `Start-Process wrangler -ArgumentList 'd1 execute DB --local --command "SELECT 1, 2;"'`,
+    'wrangler d1 execute DB --local --command "SELECT 1 /* --remote */"',
+    'pnpm exec wrangler --config "config test.jsonc" d1 execute DB --command "SELECT 1;" --local',
+    "wrangler d1 info --help",
+    "pnpm db:prepare:local",
+    "pnpm start",
+  ]) {
+    assert.equal(commandProblem(command, FEATURE), null, command);
+  }
+  for (const option of ["--env-file x", "--cwd apps/api", "--env production"]) {
+    assert.ok(commandProblem(`wrangler ${option} deploy`, FEATURE), option);
+  }
+});
 
 test("branch utama hanya untuk membaca", () => {
   assert.ok(commandProblem("git push", "development"));

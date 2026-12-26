@@ -179,26 +179,169 @@ function ghProblem(args) {
   return null;
 }
 
+const CLOUD = "wrangler";
+const CLOUD_WORD = new RegExp(`(^|[\\\\/])${CLOUD}(\\.(exe|cmd|ps1|m?js))?(@\\S+)?$`, "i");
+const CLOUD_VALUE = new RegExp(`^[^=\\s]+=(.*[\\s\\\\/])?${CLOUD}(\\.\\w+)?(@\\S+)?$`, "i");
+const CLOUD_PROBLEM = `Deploy dan database di Cloudflare tidak diubah lewat Claude. ${OWNER_ONLY}`;
+const CLOUD_UNCLEAR =
+  "Tulis perintah Cloudflare langsung dan lengkap, tanpa variabel, alias, atau fungsi pembungkus, supaya bisa diperiksa.";
+/** Hanya membaca atau mencetak teks, jadi nama programnya boleh disebut. */
+const READERS =
+  /^(echo|printf|cat|grep|rg|ls|which|where|head|tail|wc|sed|awk|get-content|select-string|get-command|test-path|write-output|write-host)$/i;
+const SHELLS = /^(.*[\\/])?(bash|sh|zsh|cmd|powershell|pwsh|eval|iex|invoke-expression)(\.exe)?$/i;
+/** Menjalankan paket. Dengan `-c` atau `--call`, isinya satu perintah utuh. */
+const RUNNERS = /^(.*[\\/])?(npm|npx|pnpm|pnpx|yarn|bunx)(\.cmd|\.ps1|\.exe)?$/i;
+/** Perintah yang hanya menyentuh komputer ini, atau hanya membaca akun dan metrik. */
+const CLOUD_ALLOWED = /^(whoami|types|dev|d1 (info|insights|list|migrations create))( |$)/;
+/** Boleh hanya bila `--local` ditulis: tanpa itu tujuannya bergantung pada bawaan alatnya. */
+const CLOUD_LOCAL = /^d1 (execute|export|migrations (apply|list))( |$)/;
+const EXPANSION = /^([$%@]|`)/;
+
+/** Memisahkan argumen biasa dari opsi beserta nilainya. */
+function positionals(args) {
+  const isSwitch = /^(--(local|json|yes|help|version|no-[\w-]+)|-[yhv])$|=/;
+  return args.filter(
+    (arg, index) =>
+      !arg.startsWith("-") &&
+      !(args[index - 1]?.startsWith("-") && !isSwitch.test(args[index - 1])),
+  );
+}
+
+/**
+ * Daftar yang boleh, bukan daftar larangan: bentuk yang tidak dikenali ditolak (TD-24). Perintah di
+ * dalam berkas skrip tidak terlihat dari sini, jadi izin login Cloudflare tetap harus dibatasi.
+ */
+function cloudProblem(words) {
+  const first = firstOf(words);
+  if (words.some((word) => /\bapi\.cloudflare\.com\b/i.test(word))) return CLOUD_PROBLEM;
+  if (words.some((word) => !word.startsWith("-") && CLOUD_VALUE.test(word))) return CLOUD_UNCLEAR;
+  // Fungsi atau skrip pembungkus: programnya tidak disebut, tetapi tujuannya sudah jelas.
+  const isWrapped = words.includes("d1") && words.some((word) => /^--remote(=|$)/.test(word));
+  if (isWrapped) return CLOUD_PROBLEM;
+
+  const usesNewCli = words.findIndex(
+    (word, index) =>
+      /^cf(\.exe|\.cmd)?(@\S+)?$/i.test(word) &&
+      (word === first ||
+        /^(npx|bunx|exec|dlx)$/.test(words[index - 1]) ||
+        words[index - 1] === "-y"),
+  );
+  if (usesNewCli !== -1) return CLOUD_PROBLEM;
+
+  // `--package` menyebut paket yang diunduh, bukan program yang dijalankan.
+  const program = words.findIndex(
+    (word, index) => CLOUD_WORD.test(word) && !/^(-p|--package)$/.test(words[index - 1]),
+  );
+  if (program === -1) return null;
+  const args = words.slice(program + 1);
+  const isRemote = args.some(
+    (arg, index) =>
+      /^--(remote|no-local|preview)(=|$)|^--local=(?!true$)/.test(arg) ||
+      (arg === "--local" && /^(false|0|no)$/i.test(args[index + 1] ?? "")),
+  );
+  if (isRemote) return CLOUD_PROBLEM;
+  if (/^(git|gh)$/.test(first)) return null;
+  if (words[program - 1] === "=" || /^(alias|set-alias|new-alias|sal|nal)$/i.test(first)) {
+    return CLOUD_UNCLEAR;
+  }
+  const names = positionals(args);
+  if (names.some((name) => EXPANSION.test(name))) return CLOUD_UNCLEAR;
+  if (args.some((arg) => /^(--help|-h)$/.test(arg)) && !args.includes("--")) return null;
+  const action = names.join(" ");
+  if (action === "" || CLOUD_ALLOWED.test(action)) return null;
+  return CLOUD_LOCAL.test(action) && args.some((arg) => /^--local(=true)?$/.test(arg))
+    ? null
+    : CLOUD_PROBLEM;
+}
+
+const firstOf = (words) => words.find((word) => !/^\w+=/.test(word)) ?? "";
+
+/**
+ * Isi `Start-Process` disusun lagi menjadi satu perintah. Nama parameternya dibuang, dan nilai yang
+ * bukan bagian perintahnya, misalnya `-WindowStyle`, ikut dibuang.
+ */
+function startedCommand(words) {
+  const parts = [];
+  for (let index = 1; index < words.length; index += 1) {
+    const word = words[index];
+    const [, name = "", value] = word.match(/^-([a-z]+)(?::([\s\S]*))?$/i) ?? [];
+    if (/^(fi|ar|wa|nonew|pa|us|lo)[a-z]*$/i.test(name)) {
+      if (value) parts.push(value);
+    } else if (/^(wi|wo|ver|red|cr|en)[a-z]*$/i.test(name)) {
+      if (value === undefined) index += 1;
+    } else {
+      parts.push(word);
+    }
+  }
+  return parts.join(" ").replaceAll(",", " ");
+}
+
+/** Teks di dalam satu perintah yang akan dijalankan lagi sebagai perintah. */
+function payloadsOf(words) {
+  if (/^(start-process|saps|start)$/i.test(firstOf(words))) return [startedCommand(words)];
+  const isShell = words.some((word) => SHELLS.test(word));
+  const isRunner =
+    words.some((word) => RUNNERS.test(word)) &&
+    words.some((word) => /^(-c|--call)(=|$)/.test(word));
+  if (!isShell && !isRunner) return [];
+  return words.map((word) => word.replace(/^(-c|--call)=/, "")).filter((word) => /\s/.test(word));
+}
+
+/**
+ * Satu jalur untuk semua bentuk: perintah langsung, `bash -c "…"`, `npm exec --call`,
+ * `Start-Process`, `$(…)`, dan tanda kutip yang tidak ditutup.
+ */
+function cloudProblemIn(source, depth = 0) {
+  if (depth > 5) return CLOUD_UNCLEAR;
+  // Array PowerShell `@('a', 'b')` disamakan dengan `'a', 'b'`, supaya tidak terpotong di kurungnya.
+  const text = /\b(start-process|saps)\b/i.test(source)
+    ? source.replace(/@\(([^()]*)\)/g, " $1 ")
+    : source;
+  // Teks yang dicetak boleh menyebut apa saja, kecuali bila hasilnya disalurkan ke shell.
+  const feedsShell = /\|\s*(\S*[\\/])?(bash|sh|zsh|cmd|powershell|pwsh|iex|invoke-expression)\b/i;
+  const isPrinted = (words) => READERS.test(firstOf(words)) && !feedsShell.test(text);
+  const isOpen = ['"', "'"].some((quote) => text.split(quote).length % 2 === 0);
+  const texts = isOpen ? [text, text.replace(/["']/g, "")] : [text];
+  // Backtick menjalankan isinya, dan bisa memuat beberapa kata.
+  for (const [, part] of text.matchAll(/`([^`]+)`/g)) {
+    const nested = cloudProblemIn(part, depth + 1);
+    if (nested) return nested;
+  }
+  for (const words of texts.flatMap(parseCommands)) {
+    const printed = isPrinted(words);
+    const payloads = printed ? [] : payloadsOf(words);
+    if (READERS.test(firstOf(words)) && !printed) payloads.push(words.slice(1).join(" "));
+    const isStarted = /^(start-process|saps|start)$/i.test(firstOf(words));
+    const problem = printed || isStarted ? null : cloudProblem(words);
+    if (problem) return problem;
+    const substituted = words.flatMap((word) =>
+      [...word.matchAll(/\$\(([\s\S]+)\)/g)].map((match) => match[1]),
+    );
+    for (const part of [...payloads, ...substituted]) {
+      const nested = cloudProblemIn(part, depth + 1);
+      if (nested) return nested;
+    }
+  }
+  return null;
+}
+
 /** Alasan perintah ditolak, atau null bila boleh. Ini pagar pengaman, bukan sandbox. */
-export function commandProblem(text, currentBranch) {
+export function commandProblem(command, currentBranch) {
+  // Perintah yang disambung ke baris berikutnya tetap satu perintah.
+  const text = command.replace(/[\\`]\r?\n/g, " ");
+  const cloud = cloudProblemIn(text);
+  if (cloud) return cloud;
   for (const words of parseCommands(text)) {
     if (words.some((word) => /^LEFTHOOK(_EXCLUDE)?=/i.test(word))) {
       return "Pemeriksaan sebelum commit dan push tidak boleh dimatikan.";
     }
-    const program = words.findIndex((word) =>
-      /(^|[\\/])(git|gh|wrangler)(\.exe|\.cmd)?$/i.test(word),
-    );
+    const program = words.findIndex((word) => /(^|[\\/])(git|gh)(\.exe|\.cmd)?$/i.test(word));
     if (program === -1) continue;
     const args = words.slice(program + 1);
     const name = words[program].toLowerCase();
 
     let problem = null;
-    if (/wrangler/.test(name)) {
-      const risky = /^(deploy|deployments|rollback|versions|secret|delete|triggers)$/;
-      if (args.includes("--remote") || args.some((arg) => risky.test(arg))) {
-        problem = `Deploy dan database di Cloudflare tidak diubah lewat Claude. ${OWNER_ONLY}`;
-      }
-    } else if (/gh(\.exe|\.cmd)?$/.test(name)) {
+    if (/gh(\.exe|\.cmd)?$/.test(name)) {
       problem = ghProblem(args);
     } else {
       // Opsi umum sebelum nama perintah, misalnya `git -C folder push`.

@@ -8,9 +8,9 @@ Lingkup dan syaratnya di [EARLY_OPERATIONAL_RELEASE](EARLY_OPERATIONAL_RELEASE.m
 
 | Keadaan | Utang |
 |---|---|
-| **Wajib selesai sebelum gerbang A** | TD-08, TD-16, TD-18; TD-14 dan TD-15 diulang di [Batch UAT M1](BATCH_UAT_M1.md) |
+| **Wajib selesai sebelum gerbang A** | TD-08, TD-16, TD-18, TD-24; TD-14 dan TD-15 diulang di [Batch UAT M1](BATCH_UAT_M1.md) |
 | Tidak menahan, selama impor dan ekspor massal tertutup di production | TD-03, TD-04, TD-06, TD-07, TD-09 |
-| Tidak menahan | TD-12, TD-13, TD-17, TD-19, TD-20, TD-21, TD-22 |
+| Tidak menahan | TD-12, TD-13, TD-17, TD-19, TD-20, TD-21, TD-22, TD-23 |
 
 ## Daftar
 
@@ -33,6 +33,8 @@ Lingkup dan syaratnya di [EARLY_OPERATIONAL_RELEASE](EARLY_OPERATIONAL_RELEASE.m
 | TD-20 | Rendah | Penulisan yang masih menunggu sesudah layarnya ditutup diperiksa TanStack Query setiap 0 ms, karena `useGuardedWrite` memakai `gcTime: 0` | Browser bekerja sia-sia sampai jawabannya datang. Perpindahan tahap kini berhenti paling lama 30 detik; penulisan lain sampai browser menyerah. Tidak memengaruhi data | Beri jeda pembersihan yang wajar di `session/private-data.ts`, dan pastikan isian serta jawabannya tetap dibuang. Berisiko tinggi, karena dipakai semua penulisan | Perbaikan TD-18 |
 | TD-21 | Rendah | Bila koneksi putus di celah sangat singkat antara klik dan pengiriman, tombol **Maju** terkunci dan pesannya "masih menunggu jawaban server", padahal belum ada yang terkirim | Pesannya baru benar sesudah tersambung. Tidak ada yang terkirim, dan offline sebelum ditekan tidak terdampak | Tolak langsung tanpa menunggu tersambung, misalnya lewat pilihan pengiriman di `useGuardedWrite`. File bersama, jadi berisiko tinggi | Self-review PR #121 |
 | TD-22 | Rendah | Di local dan development, tombol dan dialog impor/ekspor konsultan hilang bila pembacaan ulang `/health` gagal, walau hasil lamanya masih ada. `require-consultant-bulk-data.ts` juga diawali BOM | Dialog yang sedang berjalan bisa tertutup. Production tidak terdampak karena fiturnya tertutup | Pakai data `/health` yang masih tersimpan; tetap tertutup bila belum ada. Hapus BOM saat berkasnya disentuh | [Tinjauan PR #120](https://github.com/coreisecconsulting/MIS-CIC/pull/120#issuecomment-8088532918) |
+| TD-23 | Rendah | Halaman Riwayat Aktivitas melebar 9 px di layar 375 px, karena pilihan jenis kejadian lebih lebar daripada layarnya | Halaman bisa digulir mendatar sedikit di HP. Data dan izin tidak terpengaruh | Batasi lebar pilihannya di layar kecil | Batch UAT M1, D6 |
+| TD-24 | Sedang, ditetapkan pemilik; menahan gerbang A | **Temuan perkakas keamanan. Perbaikan pagarnya di `fix/cloudflare-command-guard`, menunggu tinjauan independen.** Pagar perintah Claude di `scripts/branch-rules.mjs` tidak mengenali semua bentuk pemanggilan perintah Cloudflare. Pada 26 Desember 2026 Claude menjalankan dua query baca ke D1 remote, satu di development dan satu di production, yang seharusnya hanya boleh dilakukan pemilik | Pagar tidak bisa diandalkan sebagai satu-satunya pencegah. Kedua query hanya membaca jumlah migration dan trigger; tidak ada data yang berubah atau data pribadi yang dibaca. Query berikutnya ditolak pagar dan tidak diulang | Perbaiki pengenalan perintahnya beserta test, dan batasi izin login Cloudflare di komputer kerja, supaya pencegahannya tidak hanya bergantung pada pagar. Butuh persetujuan pemilik, di PR tersendiri | Verifikasi pemasangan `0e289db`. Terpisah dari INC-01 |
 
 ## Rincian TD-18
 

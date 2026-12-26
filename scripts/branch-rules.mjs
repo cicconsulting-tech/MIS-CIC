@@ -84,6 +84,7 @@ function parseCommands(text) {
   let word = "";
   let started = false;
   let quote = "";
+  let argumentArray = false;
   const endWord = () => {
     if (started) commands.at(-1).push(word);
     word = "";
@@ -96,9 +97,23 @@ function parseCommands(text) {
     } else if (char === '"' || char === "'") {
       quote = char;
       started = true;
+    } else if (
+      char === "(" &&
+      word === "@" &&
+      /^start-process$/i.test(commands.at(-1)[0] ?? "") &&
+      /^-(?:argumentlist|args)$/i.test(commands.at(-1).at(-1) ?? "")
+    ) {
+      word = "";
+      started = false;
+      argumentArray = true;
+    } else if (char === ")" && argumentArray) {
+      endWord();
+      argumentArray = false;
     } else if (/[;&|\n(){}]/.test(char)) {
       endWord();
       commands.push([]);
+    } else if (char === "," && /^start-process$/i.test(commands.at(-1)[0] ?? "")) {
+      endWord();
     } else if (/\s/.test(char)) {
       endWord();
     } else {
@@ -183,6 +198,38 @@ const WRANGLER =
   /(^|[\\/])(?:wrangler(?:\.(?:exe|cmd|bat|ps1|cjs|mjs|js)|@[^\\/\s]+)?|wrangler[\\/]wrangler-dist[\\/]cli\.js)$/i;
 const SHELL = /(^|[\\/])(?:bash|sh|zsh|pwsh|powershell|cmd)(?:\.exe)?$/i;
 const SHELL_COMMAND = /^(?:-[a-z]*c|-command|\/c|\/k)$/i;
+const NPM = /(^|[\\/])npm(?:\.(?:exe|cmd|ps1))?$/i;
+const OUTPUT_ONLY =
+  /^(?:echo|printf|write-(?:output|host|information|verbose|debug|warning|error))$/i;
+
+function wrappedCommand(words) {
+  const shell = words.findIndex((word) => SHELL.test(word));
+  if (shell !== -1) {
+    const flag = words.findIndex((word, index) => index > shell && SHELL_COMMAND.test(word));
+    if (flag !== -1) return words[flag + 1];
+  }
+
+  const npm = words.findIndex((word) => NPM.test(word));
+  if (npm !== -1 && words[npm + 1] === "exec") {
+    for (let index = npm + 2; index < words.length && words[index] !== "--"; index++) {
+      const word = words[index];
+      if (word === "--call" || word === "-c") return words[index + 1];
+      if (word.startsWith("--call=")) return word.slice("--call=".length);
+    }
+  }
+}
+
+function startProcessWranglerArgs(words) {
+  if (!/^start-process$/i.test(words[0])) return null;
+  const filePath = words.findIndex((word) => /^-filepath$/i.test(word));
+  const executable = words[filePath === -1 ? 1 : filePath + 1];
+  if (!WRANGLER.test(executable ?? "")) return null;
+
+  const args = words.findIndex((word) => /^-(?:argumentlist|args)$/i.test(word));
+  // Start-Process menggabungkan elemen ArgumentList dengan spasi sebelum proses baru membacanya.
+  return args === -1 ? [] : parseCommands(words.slice(args + 1).join(" ")).flat();
+}
+
 const WRANGLER_VALUE_OPTIONS = new Set([
   "--config",
   "-c",
@@ -260,17 +307,18 @@ export function commandProblem(text, currentBranch) {
     if (words.some((word) => /^LEFTHOOK(_EXCLUDE)?=/i.test(word))) {
       return "Pemeriksaan sebelum commit dan push tidak boleh dimatikan.";
     }
-    // Shell yang menerima satu string menafsirkannya lagi sebagai perintah.
-    const shell = words.findIndex((word) => SHELL.test(word));
-    if (shell !== -1) {
-      const commandFlag = words.findIndex(
-        (word, index) => index > shell && SHELL_COMMAND.test(word),
-      );
-      const payload = commandFlag === -1 ? undefined : words[commandFlag + 1];
-      if (payload && /\s/.test(payload)) {
-        const problem = commandProblem(payload, currentBranch);
-        if (problem) return problem;
-      }
+    // Hanya abaikan bagian shell ini; perintah berikutnya tetap diperiksa.
+    if (OUTPUT_ONLY.test(words[0])) continue;
+    const payload = wrappedCommand(words);
+    if (payload && /\s/.test(payload)) {
+      const problem = commandProblem(payload, currentBranch);
+      if (problem) return problem;
+    }
+    const processArgs = startProcessWranglerArgs(words);
+    if (processArgs) {
+      const problem = wranglerProblem(processArgs);
+      if (problem) return problem;
+      continue;
     }
 
     // pnpm, npm, npx, dan pemanggilan lewat path tetap menyebut executable/package Wrangler.

@@ -117,6 +117,64 @@ test("D1: tetap izinkan operasi lokal yang eksplisit dan bantuan", () => {
   for (const command of local) assert.equal(commandProblem(command, FEATURE), null, command);
 });
 
+const wrapperCases = [
+  ["npm call dengan kutip tunggal", "npm exec --call 'wrangler d1 list'", true],
+  ["npm call dengan nilai sebaris", 'npm.cmd exec --call="wrangler d1 info TEST_DB"', true],
+  ["npm call dengan flag singkat", 'npm exec -c "wrangler d1 export TEST_DB"', true],
+  [
+    "npm call menjaga tanda kutip yang bertingkat",
+    'npm exec --call \'"./node_modules/.bin/wrangler" d1 execute TEST_DB --local --command "SELECT 1;"\'',
+    false,
+  ],
+  [
+    "npm call menolak flag yang bertentangan",
+    'npm exec --call "wrangler d1 execute TEST_DB --local --remote=true"',
+    true,
+  ],
+  [
+    "Start-Process dengan array literal",
+    "Start-Process -FilePath wrangler -ArgumentList 'd1','list'",
+    true,
+  ],
+  [
+    "Start-Process dengan path dan argumen berpetik",
+    'Start-Process -FilePath ".\\folder dengan spasi\\wrangler.cmd" -ArgumentList "d1 info TEST_DB" -Wait',
+    true,
+  ],
+  [
+    "Start-Process lokal dengan SQL berpetik",
+    "Start-Process wrangler -ArgumentList 'd1 execute TEST_DB --local --command \"SELECT 1;\"'",
+    false,
+  ],
+  [
+    "Start-Process menolak flag yang bertentangan",
+    'Start-Process wrangler -ArgumentList "d1","execute","TEST_DB","--local","--remote"',
+    true,
+  ],
+  [
+    "Start-Process dengan deklarasi array PowerShell",
+    "Start-Process -FilePath wrangler -ArgumentList @('d1', 'list') -Wait",
+    true,
+  ],
+  [
+    "Start-Process lokal dengan deklarasi array PowerShell",
+    "Start-Process wrangler -ArgumentList @('d1', 'migrations', 'list', 'TEST_DB', '--local')",
+    false,
+  ],
+  ["echo memakai argumen biasa", "echo wrangler d1 list", false],
+  ["printf mencetak flag remote", "printf '%s' wrangler d1 execute TEST_DB --remote", false],
+  ["Write-Output mencetak wrapper", "Write-Output npm exec --call 'wrangler d1 list'", false],
+  ["echo di dalam shell", 'pwsh -Command "echo wrangler d1 list"', false],
+  ["echo tidak menyembunyikan perintah berikutnya", "echo wrangler; wrangler d1 list", true],
+];
+for (const [scenario, command, denied] of wrapperCases) {
+  test(scenario, () => {
+    const problem = commandProblem(command, FEATURE);
+    if (denied) assert.match(problem ?? "", /Wrangler/);
+    else assert.equal(problem, null);
+  });
+}
+
 test("branch utama hanya untuk membaca", () => {
   assert.ok(commandProblem("git push", "development"));
   assert.ok(commandProblem("git commit -m x", "main"));

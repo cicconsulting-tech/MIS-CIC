@@ -1,13 +1,18 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type ReleaseNote, visibleReleaseNotes } from "./release-notes";
+import { type CanView, type ReleaseNote, visibleReleaseNotes } from "./release-notes";
 import { WhatsNew } from "./WhatsNew";
 
 const trigger = () => screen.getByRole("button", { name: /^What's New/ });
 const panel = () => screen.getByRole("region", { name: "What's New" });
 const markAll = () => screen.getByRole("button", { name: "Tandai semua sudah dibaca" });
-const followUp = "Jadwal tindak lanjut klien";
+const followUp = "Jadwal Follow Up klien";
+const noAccess: CanView = () => false;
+const readsClients: CanView = (permission, scope) =>
+  permission === "clients.read" && scope === "all";
+const readsFollowUp: CanView = (permission, scope) =>
+  scope === "all" && (permission === "clients.read" || permission === "clients.notes.read");
 const devices = "Perangkat yang sedang masuk";
 
 afterEach(() => {
@@ -18,7 +23,7 @@ afterEach(() => {
 describe("What's New", () => {
   it("menampilkan indikator, lalu menyimpan status dibaca saat layar dimuat ulang", async () => {
     const user = userEvent.setup();
-    const { unmount } = render(<WhatsNew accountId="a" permissions={["clients.notes.read"]} />);
+    const { unmount } = render(<WhatsNew accountId="a" can={readsFollowUp} />);
     expect(trigger().getAttribute("aria-label")).toContain("belum dibaca");
     await user.click(trigger());
     expect(screen.getAllByText("Belum dibaca")).toHaveLength(2);
@@ -29,33 +34,41 @@ describe("What's New", () => {
     expect(trigger().getAttribute("aria-label")).toBe("What's New");
 
     unmount();
-    render(<WhatsNew accountId="a" permissions={["clients.notes.read"]} />);
+    render(<WhatsNew accountId="a" can={readsFollowUp} />);
     expect(trigger().getAttribute("aria-label")).toBe("What's New");
   });
 
-  it("memakai izin peran untuk relevansi dan hanya menandai catatan yang terlihat", async () => {
+  it("memerlukan izin baca klien dan catatan dengan cakupan all", async () => {
     const user = userEvent.setup();
-    const { rerender } = render(<WhatsNew accountId="a" permissions={[]} />);
+    const { rerender } = render(<WhatsNew accountId="a" can={noAccess} />);
     await user.click(trigger());
     expect(screen.queryByText(followUp)).toBeNull();
     expect(screen.getByText(devices)).toBeTruthy();
+    rerender(<WhatsNew accountId="a" can={readsClients} />);
+    expect(screen.queryByText(followUp)).toBeNull();
+    const hasPartialNotesScope: CanView = (permission, scope) =>
+      readsClients(permission, scope) ||
+      (permission === "clients.notes.read" && scope === "assigned");
+    rerender(<WhatsNew accountId="a" can={hasPartialNotesScope} />);
+    expect(screen.queryByText(followUp)).toBeNull();
     await user.click(markAll());
-    rerender(<WhatsNew accountId="a" permissions={["clients.notes.read"]} />);
+    rerender(<WhatsNew accountId="a" can={readsFollowUp} />);
     expect(screen.getByText(followUp)).toBeTruthy();
+    expect(screen.getByText("Lihat jadwal dan status Follow Up di detail klien.")).toBeTruthy();
     expect(screen.getAllByText("Belum dibaca")).toHaveLength(1);
   });
 
   it("menutup panel saat akun berganti dan memulihkan status masing-masing akun", async () => {
     const user = userEvent.setup();
-    const { rerender } = render(<WhatsNew accountId="a" permissions={[]} />);
+    const { rerender } = render(<WhatsNew accountId="a" can={noAccess} />);
     await user.click(trigger());
     await user.click(markAll());
 
-    rerender(<WhatsNew accountId="b" permissions={[]} />);
+    rerender(<WhatsNew accountId="b" can={noAccess} />);
     expect(screen.queryByRole("region")).toBeNull();
     expect(trigger().getAttribute("aria-label")).toContain("belum dibaca");
 
-    rerender(<WhatsNew accountId="a" permissions={[]} />);
+    rerender(<WhatsNew accountId="a" can={noAccess} />);
     expect(trigger().getAttribute("aria-label")).toBe("What's New");
     expect(screen.queryByRole("region")).toBeNull();
   });
@@ -65,11 +78,11 @@ describe("What's New", () => {
       throw new DOMException("Blocked", "SecurityError");
     });
     const user = userEvent.setup();
-    const { rerender } = render(<WhatsNew accountId="a" permissions={[]} />);
+    const { rerender } = render(<WhatsNew accountId="a" can={noAccess} />);
     await user.click(trigger());
     await user.click(markAll());
     expect(trigger().getAttribute("aria-label")).toBe("What's New");
-    rerender(<WhatsNew accountId="b" permissions={[]} />);
+    rerender(<WhatsNew accountId="b" can={noAccess} />);
     expect(trigger().getAttribute("aria-label")).toContain("belum dibaca");
   });
 
@@ -77,7 +90,7 @@ describe("What's New", () => {
     const user = userEvent.setup();
     render(
       <>
-        <WhatsNew accountId="a" permissions={[]} />
+        <WhatsNew accountId="a" can={noAccess} />
         <button type="button">Menu akun</button>
       </>,
     );
@@ -104,7 +117,11 @@ describe("What's New", () => {
       { ...note, id: "last", releasedOn: "2026-12-01" },
       { ...note, id: "middle", releasedOn: "2026-02-01" },
     ];
-    expect(visibleReleaseNotes(notes, []).map(({ id }) => id)).toEqual(["last", "middle", "first"]);
+    expect(visibleReleaseNotes(notes, noAccess).map(({ id }) => id)).toEqual([
+      "last",
+      "middle",
+      "first",
+    ]);
     expect(notes[0]?.id).toBe("first");
   });
 });

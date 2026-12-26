@@ -1,4 +1,6 @@
-import type { Permission } from "@cic/contracts";
+import type { Permission, Scope } from "@cic/contracts";
+
+export type CanView = (permission: Permission, scope: Scope) => boolean;
 
 export type ReleaseNote = {
   id: string;
@@ -6,7 +8,7 @@ export type ReleaseNote = {
   category: string;
   title: string;
   description: string;
-  relevantTo?: Permission;
+  relevantTo?: (can: CanView) => boolean;
 };
 
 // Pembaruan berikut tersedia pada rilis production 26 Desember 2026.
@@ -16,9 +18,9 @@ export const releaseNotes: readonly ReleaseNote[] = [
     id: "client-follow-ups",
     releasedOn: "2026-12-26",
     category: "Klien",
-    title: "Jadwal tindak lanjut klien",
-    description: "Lihat jadwal tindak lanjut dan catat penyelesaiannya dari detail klien.",
-    relevantTo: "clients.notes.read",
+    title: "Jadwal Follow Up klien",
+    description: "Lihat jadwal dan status Follow Up di detail klien.",
+    relevantTo: (can) => can("clients.read", "all") && can("clients.notes.read", "all"),
   },
   {
     id: "signed-in-devices",
@@ -30,11 +32,8 @@ export const releaseNotes: readonly ReleaseNote[] = [
   },
 ];
 
-export function visibleReleaseNotes(
-  notes: readonly ReleaseNote[],
-  permissions: readonly Permission[],
-) {
+export function visibleReleaseNotes(notes: readonly ReleaseNote[], can: CanView) {
   return notes
-    .filter((note) => !note.relevantTo || permissions.includes(note.relevantTo))
+    .filter((note) => !note.relevantTo || note.relevantTo(can))
     .sort((a, b) => b.releasedOn.localeCompare(a.releasedOn));
 }

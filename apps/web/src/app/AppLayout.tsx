@@ -76,7 +76,7 @@ function Layout() {
               <AvailabilitySwitch />
             </Suspense>
           )}
-          <WhatsNew accountId={me.data.id} permissions={me.data.permissions} />
+          <WhatsNew accountId={me.data.id} can={can} />
           <Account name={me.data.name} />
         </div>
       }

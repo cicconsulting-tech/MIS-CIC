@@ -2,9 +2,11 @@
 
 Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap sesi kerja. Histori, keputusan lama, dan buktinya ada di [PROGRESS_ARCHIVE](PROGRESS_ARCHIVE.md); dibaca hanya bila dibutuhkan. Arti status ada di [GIT_WORKFLOW bagian 8](../05-development/GIT_WORKFLOW.md#8-status-pekerjaan).
 
-**Diperbarui:** 26 Desember 2026
+**Diperbarui:** 27 Desember 2026
 
 ## Fokus
+
+**[Sprint Dashboard-01](SPRINT_DASHBOARD_01.md):** berjalan sejak 27 Desember 2026. Dashboard internal (Claude), What's New lalu favicon (Codex).
 
 **[Early Operational Release (EOR)](EARLY_OPERATIONAL_RELEASE.md):** siap teknis 7–8 Januari 2027; data asli 11–15 Januari 2027, sementara, sesudah semua syaratnya terpenuhi.
 
@@ -16,7 +18,7 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap se
 |---|---|
 | 0, 2A, 3 | Selesai. Phase 3: impor dan ekspor untuk pekerjaan belum diizinkan |
 | 1, 2, 2B | Bagian yang dibutuhkan selesai; sisanya di [arsip](PROGRESS_ARCHIVE.md) |
-| 4 Member, Klien, dan CRM | P4-01 sampai P4-07 Integrated; P4-08A dan P4-09 Deployed, belum Verified; P4-10 ditunda; P4-11 dan seterusnya belum dimulai |
+| 4 Member, Klien, dan CRM | P4-01 sampai P4-07 Integrated; P4-08A dan P4-09 Deployed, belum Verified; P4-10 ditunda; P4-15 dikerjakan di Sprint Dashboard-01, tanpa member baru; P4-11 sampai P4-14 belum dimulai |
 | 5 sampai 11 | Belum dimulai. Delegasi klien tetap di Phase 6 |
 | R | Pemeriksaannya berlaku untuk EOR tanpa dikurangi; belum terpenuhi |
 
@@ -24,12 +26,12 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap se
 
 | Lingkungan | Commit | Keadaan |
 |---|---|---|
-| Development | `0e289db` | Data fiktif. Migration sampai `0010`; smoke test 8 dari 8 |
-| Production | `7d0b29c` | **Rilis terbatas** sampai 25 Januari 2027: halaman depan dan dashboard kosong untuk satu Super Admin. Terverifikasi 26 Desember 2026, **sebelum** insiden data di bawah |
+| Development | `097bb7d` | Data fiktif. Migration sampai `0010`. Batch UAT M1 dijalankan di `0e289db`; PR #128, #129, dan #131 sampai #133 sesudahnya belum diuji di sana |
+| Production | `f9967f4` | **Rilis terbatas** sampai 25 Januari 2027: halaman depan dan dashboard kosong untuk satu Super Admin. Dirilis dari `main` 26 Desember 2026 pukul 22.45 WIB; langkah migration, pemasangan, dan smoke test-nya berhasil. Verifikasi rilis terbatas yang tercatat masih untuk `7d0b29c` |
 
 `DEPLOY_STAGING` dan `DEPLOY_PRODUCTION` bernilai `false`.
 
-**Pemasangan production: NO-GO.** PR #126 sudah menggabungkan `development` (`0e289db`) ke `main` (`64a2441`) pada 26 Desember 2026, tetapi tidak dirilis. Isi `main` belum Verified, jadi penggabungan itu bukan izin rilis. Syaratnya tetap: Sprint EOR-01 Verified, insiden di bawah ditutup, semua syarat EOR terpenuhi, dan izin tertulis.
+**Perlu konfirmasi pemilik proyek:** rilis `f9967f4` dijalankan saat catatan ini masih NO-GO dan INC-01 masih OPEN. Izin tertulis dan alasannya belum tercatat di sini. **Pemasangan production berikutnya: NO-GO.** Syaratnya tetap: Sprint EOR-01 Verified, insiden di bawah ditutup, semua syarat EOR terpenuhi, dan izin tertulis.
 
 ## Insiden terbuka
 

@@ -4,6 +4,7 @@ import { Brand } from "@/components/atoms/Brand";
 import { ErrorNotice } from "@/components/molecules/ErrorNotice";
 import { AccountMenu } from "@/components/organisms/AccountMenu";
 import { DashboardLayout } from "@/components/templates/DashboardLayout";
+import { WhatsNew } from "@/features/whats-new";
 import { ApiError } from "@/lib/api-client";
 import { useCan, useLogout, useMe } from "@/session/session";
 import { AccountBoundary } from "./AccountBoundary";
@@ -75,6 +76,7 @@ function Layout() {
               <AvailabilitySwitch />
             </Suspense>
           )}
+          <WhatsNew accountId={me.data.id} permissions={me.data.permissions} />
           <Account name={me.data.name} />
         </div>
       }

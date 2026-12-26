@@ -11,12 +11,14 @@ const actor = (grants: Partial<Record<Permission, Scope>>): Actor => ({
 });
 const setup = (at: string) => {
   const load = vi.fn<ClientSummaryReader["load"]>(async () => ({
-    newThisWeek: 1,
-    agreement: { reached: 0, total: 3 },
-    stages: [
-      { key: "lead_in", label: "Lead masuk", total: 2 },
-      { key: "lost", label: "Tidak lanjut", total: 1 },
-    ],
+    clients: {
+      newThisWeek: 1,
+      agreement: { reached: 0, total: 3 },
+      stages: [
+        { key: "lead_in", label: "Lead masuk", total: 2 },
+        { key: "lost", label: "Tidak lanjut", total: 1 },
+      ],
+    },
   }));
   return {
     load,
@@ -28,13 +30,13 @@ const NOON = "2026-12-28T05:00:00Z";
 describe("ringkasan klien", () => {
   it("tanggal follow up berganti tepat pukul 00.00 WIB, bukan UTC", async () => {
     const reader = actor({ "clients.read": "all", "clients.notes.read": "all" });
-    for (const [at, today] of [
-      ["2026-12-27T16:59:59.999Z", "2026-12-27"],
-      ["2026-12-27T17:00:00Z", "2026-12-28"],
+    for (const [at, today, until] of [
+      ["2026-12-27T16:59:59.999Z", "2026-12-27", "2027-01-06"],
+      ["2026-12-27T17:00:00Z", "2026-12-28", "2027-01-07"],
     ] as const) {
       const { load, summarize } = setup(at);
       await summarize(reader);
-      expect(load.mock.calls[0]?.[0]).toMatchObject({ today, followUpsOf: "saya" });
+      expect(load.mock.calls[0]?.[0]).toMatchObject({ today, until, followUpsOf: "saya" });
     }
   });
 
@@ -70,7 +72,7 @@ describe("ringkasan klien", () => {
   it("tahap akhir ditandai tidak ada di papan", async () => {
     const { summarize } = setup(NOON);
     const result = await summarize(actor({ "clients.read": "all" }));
-    expect(result?.stages.map(({ key, isOnBoard }) => [key, isOnBoard])).toEqual([
+    expect(result?.clients.stages.map(({ key, isOnBoard }) => [key, isOnBoard])).toEqual([
       ["lead_in", true],
       ["lost", false],
     ]);

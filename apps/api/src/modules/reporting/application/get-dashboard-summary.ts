@@ -1,10 +1,17 @@
-import type { DashboardClients, DashboardConsultants, DashboardSummary } from "@cic/contracts";
+import type {
+  DashboardAgenda,
+  DashboardClients,
+  DashboardConsultants,
+  DashboardSummary,
+} from "@cic/contracts";
 import type { Actor } from "../../../kernel/actor";
 import { ForbiddenError } from "../../../kernel/app-error";
 
 /** Setiap modul memeriksa izinnya sendiri dan menjawab undefined bila tidak boleh dilihat. */
 type Dependencies = {
-  summarizeClients: (actor: Actor) => Promise<DashboardClients | undefined>;
+  summarizeClients: (
+    actor: Actor,
+  ) => Promise<{ clients: DashboardClients; agenda?: DashboardAgenda } | undefined>;
   summarizeConsultants: (actor: Actor) => Promise<DashboardConsultants | undefined>;
   today: () => string;
 };
@@ -16,12 +23,12 @@ export function createGetDashboardSummary({
   today,
 }: Dependencies) {
   return async (actor: Actor): Promise<DashboardSummary> => {
-    const [clients, consultants] = await Promise.all([
+    const [overview, consultants] = await Promise.all([
       summarizeClients(actor),
       summarizeConsultants(actor),
     ]);
-    if (!clients && !consultants)
+    if (!overview && !consultants)
       throw new ForbiddenError("Anda tidak punya izin melihat ringkasan ini.");
-    return { today: today(), ...(clients && { clients }), ...(consultants && { consultants }) };
+    return { today: today(), ...overview, ...(consultants && { consultants }) };
   };
 }

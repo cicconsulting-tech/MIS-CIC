@@ -10,6 +10,7 @@ import type {
   CrmBoardQuery,
   CrmColumnQuery,
   CrmSettings,
+  DashboardAgenda,
   DashboardClients,
   FollowUp,
   FollowUpChannel,
@@ -130,15 +131,19 @@ export interface CrmBoardReader {
 export interface ClientSummaryReader {
   /**
    * Tanpa klien terarsip. `followUpsOf` adalah PIC yang follow up-nya disebut; bila null, follow up
-   * tidak dibaca sama sekali.
+   * dan agenda tidak dibaca sama sekali. Agenda memuat semua PIC, sampai `until`.
    */
   load(about: {
     newSince: number;
     today: string;
+    until: string;
     followUpsOf: string | null;
-  }): Promise<
-    Omit<DashboardClients, "stages"> & { stages: { key: StageKey; label: string; total: number }[] }
-  >;
+  }): Promise<{
+    clients: Omit<DashboardClients, "stages"> & {
+      stages: { key: StageKey; label: string; total: number }[];
+    };
+    agenda?: DashboardAgenda;
+  }>;
 }
 
 export type FollowUpEntry = {

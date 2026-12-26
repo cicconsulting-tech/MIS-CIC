@@ -9,6 +9,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { STAGES, stageId } from "../src/modules/clients/domain/stages";
 import { dateInWib } from "../src/modules/clients/domain/week";
 import {
+  agendaCountSql,
+  agendaSql,
   D1ClientSummary,
   mineCountSql,
   mineSql,
@@ -25,6 +27,7 @@ import {
   request,
   setArchived,
 } from "./client-api";
+import { addUser } from "./fixtures";
 
 beforeEach(prepareClients);
 
@@ -81,8 +84,11 @@ describe("siapa yang boleh", () => {
   it("QA tidak menerima angka atau isi follow up, juga bila ia PIC-nya", async () => {
     await followUp(await client(), "qa", day(-1));
     const response = await get("qa");
-    expect(await response.clone().text()).not.toMatch(/follow_?ups|overdue|mine|never/i);
+    expect(await response.clone().text()).not.toMatch(
+      /"followUps"|"kind"|agenda|overdue|mine|never/i,
+    );
     expect((await summary("qa")).clients).not.toHaveProperty("followUps");
+    expect(await summary("qa")).not.toHaveProperty("agenda");
   });
 
   it("tidak memuat kontak, keuangan, atau catatan, dan tidak disimpan browser", async () => {
@@ -138,7 +144,7 @@ describe("angka klien dan konsultan", () => {
       const response = await request("qa", "GET", `/consultants?availability=${availability}`);
       return ((await response.json()) as { meta: { total: number } }).meta.total;
     };
-    expect((await summary("qa")).consultants).toEqual({
+    expect((await summary("qa")).consultants).toMatchObject({
       total: await totalOf("all"),
       available: await totalOf("available"),
     });
@@ -191,6 +197,98 @@ describe("follow up milik pengguna", () => {
   });
 });
 
+describe("agenda terdekat", () => {
+  const agenda = async (role: Role) => (await summary(role)).agenda;
+
+  it("memuat semua PIC, dikelompokkan menurut tanggal WIB sampai 10 hari ke depan", async () => {
+    const before = await agenda("management");
+    const placed = new Map<number, string>();
+    for (const offset of [-1, 0, 1, 10, 11]) {
+      const id = await client({ businessName: `Agenda ${offset}` });
+      placed.set(offset, id);
+      await followUp(id, offset === 0 ? "qa" : "operations", day(offset));
+    }
+    const after = await agenda("management");
+    expect(after?.until).toBe(day(10));
+    const added = (group: "overdue" | "today" | "upcoming") =>
+      (after?.[group].total ?? 0) - (before?.[group].total ?? 0);
+    expect([added("overdue"), added("today"), added("upcoming")]).toEqual([1, 1, 2]);
+    expect(after?.today.items.find(({ clientId }) => clientId === placed.get(0))).toMatchObject({
+      kind: "follow_up",
+      businessName: "Agenda 0",
+      pic: "Nama qa",
+      dueOn: day(0),
+    });
+    expect(JSON.stringify(after)).not.toContain(placed.get(11));
+  });
+
+  it("dibatasi per kelompok, terlama lebih dulu, dengan jumlah sebenarnya", async () => {
+    for (let index = 0; index < 12; index += 1) {
+      await followUp(await client(), "operations", day(-20 - index));
+      await followUp(await client(), "operations", day(2 + (index % 5)));
+    }
+    const found = await agenda("marketing");
+    expect(found?.overdue.items).toHaveLength(5);
+    expect(found?.overdue.items[0]?.dueOn).toBe(day(-31));
+    expect(found?.overdue.total).toBeGreaterThanOrEqual(12);
+    expect(found?.upcoming.items).toHaveLength(10);
+    const dates = found?.upcoming.items.map(({ dueOn }) => dueOn) ?? [];
+    expect(dates).toEqual(dates.toSorted());
+  });
+
+  it("jadwal klien yang diarsipkan tidak tampil", async () => {
+    const id = await client();
+    await followUp(id, "operations", day(0));
+    expect(JSON.stringify(await agenda("operations"))).toContain(id);
+    await setArchived("operations", id, "archive");
+    expect(JSON.stringify(await agenda("operations"))).not.toContain(id);
+  });
+});
+
+describe("expertise konsultan", () => {
+  it("menghitung konsultan yang bersedia saja, terbanyak lebih dulu", async () => {
+    const put = (id: string, isAvailable: number, archived: number | null, options: string[]) =>
+      env.DB.batch([
+        env.DB.prepare(
+          `INSERT INTO consultants (id, code, user_id, nickname, gender, city_code, class_origin_option_id,
+             cohort_option_id, joined_on, is_available, availability_confirmed_at, archived_at, created_at, updated_at)
+           VALUES (?, ?, ?, 'Uji', 'male', '3201', 'uji-kelas', 'uji-angkatan', '2026-01-01', ?, 0, ?, 0, 0)`,
+        ).bind(`k-${id}`, `CIC-K-900${id}`, `orang-${id}`, isAvailable, archived),
+        ...options.map((option) =>
+          env.DB.prepare(
+            "INSERT INTO consultant_options (consultant_id, option_id) VALUES (?, ?)",
+          ).bind(`k-${id}`, option),
+        ),
+      ]);
+    await env.DB.batch(
+      [
+        ["uji-kelas", "class_origin"],
+        ["uji-angkatan", "batch"],
+        ["uji-sdm", "expertise"],
+        ["uji-legal", "expertise"],
+      ].map(([id, set]) =>
+        env.DB.prepare(
+          `INSERT INTO master_options (id, set_key, code, label, created_at, updated_at)
+           VALUES (?, ?, ?, ?, 0, 0)`,
+        ).bind(id, set, id, id),
+      ),
+    );
+    for (const id of ["1", "2", "3", "4"]) await addUser({ id: `orang-${id}` });
+    await put("1", 1, null, ["uji-legal", "uji-sdm"]);
+    await put("2", 1, null, ["uji-legal"]);
+    await put("3", 0, null, ["uji-sdm"]);
+    await put("4", 1, 1, ["uji-sdm"]);
+    expect((await summary("qa")).consultants).toEqual({
+      total: 3,
+      available: 2,
+      expertise: [
+        { id: "uji-legal", label: "uji-legal", total: 2 },
+        { id: "uji-sdm", label: "uji-sdm", total: 1 },
+      ],
+    });
+  });
+});
+
 describe("pemakaian D1", () => {
   it("satu batch, dan tanpa izin catatan follow up tidak dibaca", async () => {
     const batches: number[] = [];
@@ -206,9 +304,30 @@ describe("pemakaian D1", () => {
       },
     });
     const reader = new D1ClientSummary(counting);
-    await reader.load({ newSince: 0, today: day(0), followUpsOf: null });
-    await reader.load({ newSince: 0, today: day(0), followUpsOf: "marketing" });
-    expect(batches).toEqual([3, 8]);
+    await reader.load({ newSince: 0, today: day(0), until: day(10), followUpsOf: null });
+    await reader.load({ newSince: 0, today: day(0), until: day(10), followUpsOf: "marketing" });
+    expect(batches).toEqual([3, 12]);
+  });
+
+  it("agenda dicari lewat index tanggal, tanpa mengurutkan semuanya", async () => {
+    const plan = async (sql: string, ...args: string[]) =>
+      JSON.stringify(
+        (
+          await env.DB.prepare(`EXPLAIN QUERY PLAN ${sql}`)
+            .bind(...args)
+            .all()
+        ).results,
+      );
+    const range = [day(0), day(10)];
+    for (const found of [
+      await plan(agendaCountSql, ...range),
+      await plan(agendaSql("overdue"), day(0)),
+      await plan(agendaSql("today"), day(0)),
+      await plan(agendaSql("upcoming"), ...range),
+    ]) {
+      expect(found).toMatch(/SEARCH f USING (COVERING )?INDEX ix_followups_due \(due_on/);
+      expect(found).not.toContain("TEMP B-TREE");
+    }
   });
 
   it("follow up pribadi dicari lewat index PIC dan tanggalnya", async () => {

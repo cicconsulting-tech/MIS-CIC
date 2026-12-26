@@ -231,7 +231,11 @@ function cloudProblem(words) {
   const program = words.findIndex((word) => CLOUD_WORD.test(word));
   if (program === -1) return null;
   const args = words.slice(program + 1);
-  const isRemote = args.some((arg) => /^--(remote|no-local|preview)(=|$)|^--local=/.test(arg));
+  const isRemote = args.some(
+    (arg, index) =>
+      /^--(remote|no-local|preview)(=|$)|^--local=(?!true$)/.test(arg) ||
+      (arg === "--local" && /^(false|0|no)$/i.test(args[index + 1] ?? "")),
+  );
   if (isRemote) return CLOUD_PROBLEM;
   if (isReader || /^(git|gh)$/.test(first)) {
     const risky = /^(deploy|deployments|rollback|versions|secret|delete|triggers)$/;
@@ -244,7 +248,9 @@ function cloudProblem(words) {
   if (names.some((name) => EXPANSION.test(name))) return CLOUD_UNCLEAR;
   const action = names.join(" ");
   if (action === "" || CLOUD_ALLOWED.test(action)) return null;
-  return CLOUD_LOCAL.test(action) && args.includes("--local") ? null : CLOUD_PROBLEM;
+  return CLOUD_LOCAL.test(action) && args.some((arg) => /^--local(=true)?$/.test(arg))
+    ? null
+    : CLOUD_PROBLEM;
 }
 
 /** Termasuk perintah di dalam `bash -c "…"`, `$(…)`, dan tanda kutip yang tidak ditutup. */

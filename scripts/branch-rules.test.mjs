@@ -76,6 +76,77 @@ for (const command of blocked) {
   test(`ditolak: ${command}`, () => assert.ok(commandProblem(command, FEATURE)));
 }
 
+// TD-24. Yang tidak dikenali ditolak; hanya yang lokal atau membaca metrik yang boleh.
+const cloudAllowed = [
+  "wrangler --version",
+  "npx --no-install wrangler whoami",
+  "npx wrangler types && tsc",
+  "pnpm --filter @cic/api exec wrangler dev",
+  "pnpm --filter @cic/api exec wrangler d1 execute DB --local --file ../../database/seeds/local.sql",
+  'npx wrangler d1 execute DB --local --command "SELECT 1"',
+  "npx wrangler d1 migrations apply DB \\\n  --local",
+  "timeout 40 npx wrangler d1 insights core-isec-dev --timePeriod 1d --json",
+  'npx wrangler d1 info core-isec-dev --config "$CONFIG"',
+  "grep -rn wrangler docs",
+  "ls node_modules/.bin/wrangler",
+  "git log --oneline -- apps/api/wrangler.jsonc",
+  'git commit -m "docs: jelaskan wrangler d1 execute --remote"',
+  'gh pr create --base development --title "fix: pagar wrangler deploy"',
+  "curl -s https://developers.cloudflare.com/d1/",
+];
+for (const command of cloudAllowed) {
+  test(`Cloudflare boleh: ${command}`, () => assert.equal(commandProblem(command, FEATURE), null));
+}
+
+const cloudBlocked = [
+  // Bentuk yang lolos pada 26 Desember 2026: opsi dan perintahnya datang lewat fungsi pembungkus.
+  'w(){ n=$1; shift; timeout 55 npx --no-install wrangler "$@" --config "$C"; }\nw a d1 execute DB --env development --remote --json --command "SELECT 1" &',
+  'w(){ npx wrangler "$@"; }',
+  "jalankan d1 execute DB --remote",
+  "npx wrangler $PERINTAH",
+  "npx wrangler d1 $PERINTAH",
+  "npx wrangler d1 execute DB --local $OPSI",
+  "npx wrangler @opsi",
+  "npx wrangler %*",
+  "W=wrangler; $W deploy",
+  "W='npx wrangler'; $W deploy",
+  '$w = "wrangler"; & $w deploy',
+  "alias w=wrangler",
+  "Set-Alias w wrangler",
+  'bash -c "npx wrangler deploy"',
+  "bash -lc 'npx wrangler d1 execute DB --remote'",
+  'powershell -Command "npx wrangler deploy"',
+  'eval "wrangler deploy"',
+  'echo "$(npx wrangler d1 execute DB --remote)"',
+  "echo `npx wrangler deploy`",
+  "npx wrangler d1 execute DB \\\n  --remote --command x",
+  "npx wrangler d1 execute DB `\n  --remote --command x",
+  "npx wrangler@4 deploy",
+  "npx wrangler@latest d1 execute DB --remote",
+  "node node_modules/wrangler/bin/wrangler.js deploy",
+  '& "C:\\tools\\wrangler.cmd" deploy',
+  "npx wrangler d1 execute DB --remote=true",
+  "npx wrangler d1 execute DB --local --remote",
+  "npx wrangler d1 execute DB --local=false",
+  "npx wrangler d1 execute DB --command x",
+  "npx wrangler d1 migrations apply DB",
+  "npx wrangler --config wrangler.jsonc d1 migrations apply DB --env production",
+  "npx wrangler d1 time-travel restore DB --bookmark x",
+  "npx wrangler d1 time-travel info DB",
+  "npx wrangler d1 export DB --output x.sql",
+  "npx wrangler d1 delete DB",
+  "npx wrangler dev --remote",
+  "npx wrangler publish",
+  "npx wrangler rollback",
+  "npx wrangler secret put X",
+  "npx cf d1 list",
+  "curl -X POST https://api.cloudflare.com/client/v4/accounts/x/d1/database/y/query",
+  "echo don't; npx wrangler deploy",
+];
+for (const command of cloudBlocked) {
+  test(`Cloudflare ditolak: ${command}`, () => assert.ok(commandProblem(command, FEATURE)));
+}
+
 test("branch utama hanya untuk membaca", () => {
   assert.ok(commandProblem("git push", "development"));
   assert.ok(commandProblem("git commit -m x", "main"));

@@ -179,26 +179,119 @@ function ghProblem(args) {
   return null;
 }
 
+const CLOUD = "wrangler";
+const CLOUD_WORD = new RegExp(`(^|[\\\\/])${CLOUD}(\\.(exe|cmd|ps1|m?js))?(@\\S+)?$`, "i");
+const CLOUD_VALUE = new RegExp(`^[^=\\s]+=(.*[\\s\\\\/])?${CLOUD}(\\.\\w+)?(@\\S+)?$`, "i");
+const CLOUD_PROBLEM = `Deploy dan database di Cloudflare tidak diubah lewat Claude. ${OWNER_ONLY}`;
+const CLOUD_UNCLEAR =
+  "Tulis perintah Cloudflare langsung dan lengkap, tanpa variabel, alias, atau fungsi pembungkus, supaya bisa diperiksa.";
+/** Hanya membaca atau mencetak teks, jadi nama programnya boleh disebut. */
+const READERS =
+  /^(echo|printf|cat|grep|rg|ls|which|where|head|tail|wc|sed|awk|get-content|select-string|get-command|test-path|write-output|write-host)$/i;
+const SHELLS = /^(.*[\\/])?(bash|sh|zsh|cmd|powershell|pwsh|eval|iex|invoke-expression)(\.exe)?$/i;
+/** Perintah yang hanya menyentuh komputer ini, atau hanya membaca akun dan metrik. */
+const CLOUD_ALLOWED = /^(whoami|types|dev|d1 (info|insights|list|migrations create))( |$)/;
+/** Boleh hanya bila `--local` ditulis: tanpa itu tujuannya bergantung pada bawaan alatnya. */
+const CLOUD_LOCAL = /^d1 (execute|export|migrations (apply|list))( |$)/;
+const EXPANSION = /^([$%@]|`)/;
+
+/** Memisahkan argumen biasa dari opsi beserta nilainya. */
+function positionals(args) {
+  const isSwitch = /^(--(local|json|yes|help|version|no-[\w-]+)|-[yhv])$|=/;
+  return args.filter(
+    (arg, index) =>
+      !arg.startsWith("-") &&
+      !(args[index - 1]?.startsWith("-") && !isSwitch.test(args[index - 1])),
+  );
+}
+
+/**
+ * Daftar yang boleh, bukan daftar larangan: bentuk yang tidak dikenali ditolak (TD-24). Perintah di
+ * dalam berkas skrip tidak terlihat dari sini, jadi izin login Cloudflare tetap harus dibatasi.
+ */
+function cloudProblem(words) {
+  const [first = ""] = words.filter((word) => !/^\w+=/.test(word));
+  const isReader = READERS.test(first);
+  if (!isReader && words.some((word) => /\bapi\.cloudflare\.com\b/i.test(word)))
+    return CLOUD_PROBLEM;
+  if (words.some((word) => CLOUD_VALUE.test(word))) return CLOUD_UNCLEAR;
+  // Fungsi atau skrip pembungkus: programnya tidak disebut, tetapi tujuannya sudah jelas.
+  const isWrapped = words.includes("d1") && words.some((word) => /^--remote(=|$)/.test(word));
+  if (!isReader && isWrapped) return CLOUD_PROBLEM;
+
+  const usesNewCli = words.findIndex(
+    (word, index) =>
+      /^cf(\.exe|\.cmd)?(@\S+)?$/i.test(word) &&
+      (word === first ||
+        /^(npx|bunx|exec|dlx)$/.test(words[index - 1]) ||
+        words[index - 1] === "-y"),
+  );
+  if (usesNewCli !== -1) return CLOUD_PROBLEM;
+
+  const program = words.findIndex((word) => CLOUD_WORD.test(word));
+  if (program === -1) return null;
+  const args = words.slice(program + 1);
+  const isRemote = args.some((arg) => /^--(remote|no-local|preview)(=|$)|^--local=/.test(arg));
+  if (isRemote) return CLOUD_PROBLEM;
+  if (isReader || /^(git|gh)$/.test(first)) {
+    const risky = /^(deploy|deployments|rollback|versions|secret|delete|triggers)$/;
+    return isReader && args.some((arg) => risky.test(arg)) ? CLOUD_PROBLEM : null;
+  }
+  if (words[program - 1] === "=" || /^(alias|set-alias|new-alias|sal|nal)$/i.test(first)) {
+    return CLOUD_UNCLEAR;
+  }
+  const names = positionals(args);
+  if (names.some((name) => EXPANSION.test(name))) return CLOUD_UNCLEAR;
+  const action = names.join(" ");
+  if (action === "" || CLOUD_ALLOWED.test(action)) return null;
+  return CLOUD_LOCAL.test(action) && args.includes("--local") ? null : CLOUD_PROBLEM;
+}
+
+/** Termasuk perintah di dalam `bash -c "…"`, `$(…)`, dan tanda kutip yang tidak ditutup. */
+function cloudProblemIn(text, depth = 0) {
+  if (depth > 5) return CLOUD_UNCLEAR;
+  const isOpen = ['"', "'"].some((quote) => text.split(quote).length % 2 === 0);
+  const texts = isOpen ? [text, text.replace(/["']/g, "")] : [text];
+  // Backtick menjalankan isinya, dan bisa memuat beberapa kata.
+  for (const [, part] of text.matchAll(/`([^`]+)`/g)) {
+    const nested = cloudProblemIn(part, depth + 1);
+    if (nested) return nested;
+  }
+  for (const words of texts.flatMap(parseCommands)) {
+    const problem = cloudProblem(words);
+    if (problem) return problem;
+    const runsText = words.some((word) => SHELLS.test(word));
+    for (const word of words) {
+      const inner = [
+        ...(runsText && /\s/.test(word) ? [word] : []),
+        ...[...word.matchAll(/\$\(([\s\S]+)\)/g)].map((match) => match[1]),
+      ];
+      for (const part of inner) {
+        const nested = cloudProblemIn(part, depth + 1);
+        if (nested) return nested;
+      }
+    }
+  }
+  return null;
+}
+
 /** Alasan perintah ditolak, atau null bila boleh. Ini pagar pengaman, bukan sandbox. */
-export function commandProblem(text, currentBranch) {
+export function commandProblem(command, currentBranch) {
+  // Perintah yang disambung ke baris berikutnya tetap satu perintah.
+  const text = command.replace(/[\\`]\r?\n/g, " ");
+  const cloud = cloudProblemIn(text);
+  if (cloud) return cloud;
   for (const words of parseCommands(text)) {
     if (words.some((word) => /^LEFTHOOK(_EXCLUDE)?=/i.test(word))) {
       return "Pemeriksaan sebelum commit dan push tidak boleh dimatikan.";
     }
-    const program = words.findIndex((word) =>
-      /(^|[\\/])(git|gh|wrangler)(\.exe|\.cmd)?$/i.test(word),
-    );
+    const program = words.findIndex((word) => /(^|[\\/])(git|gh)(\.exe|\.cmd)?$/i.test(word));
     if (program === -1) continue;
     const args = words.slice(program + 1);
     const name = words[program].toLowerCase();
 
     let problem = null;
-    if (/wrangler/.test(name)) {
-      const risky = /^(deploy|deployments|rollback|versions|secret|delete|triggers)$/;
-      if (args.includes("--remote") || args.some((arg) => risky.test(arg))) {
-        problem = `Deploy dan database di Cloudflare tidak diubah lewat Claude. ${OWNER_ONLY}`;
-      }
-    } else if (/gh(\.exe|\.cmd)?$/.test(name)) {
+    if (/gh(\.exe|\.cmd)?$/.test(name)) {
       problem = ghProblem(args);
     } else {
       // Opsi umum sebelum nama perintah, misalnya `git -C folder push`.

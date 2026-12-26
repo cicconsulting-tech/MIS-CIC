@@ -30,7 +30,8 @@
       "workers_dev": false,
       "preview_urls": false,
       "vars": { "APP_ENV": "development", "APP_VERSION": "dev" },
-      "observability": { "enabled": true },
+      // Alamat callback login memuat `code` dan `state`, jadi query string tidak boleh tercatat.
+      "observability": { "enabled": true, "redact_query_string": true },
       "d1_databases": [
         {
           "binding": "DB",
@@ -48,7 +49,7 @@
       "workers_dev": false,
       "preview_urls": false,
       "vars": { "APP_ENV": "production", "APP_VERSION": "dev" },
-      "observability": { "enabled": true },
+      "observability": { "enabled": true, "redact_query_string": true },
       "d1_databases": [
         {
           "binding": "DB",

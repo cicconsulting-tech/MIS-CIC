@@ -1,8 +1,9 @@
 import { env } from "cloudflare:workers";
 import { EXPECTED_ACTOR_HEADER, loginOptionsSchema, meResponseSchema } from "@cic/contracts";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app";
 import { authServices } from "../src/composition-root";
+import { ExternalServiceError } from "../src/kernel/app-error";
 import type { GoogleProfile } from "../src/modules/identity/application/ports";
 import { createLoginWithGoogle } from "../src/modules/identity/application/sessions";
 import { D1SessionRepository } from "../src/modules/identity/infrastructure/d1-session-repository";
@@ -118,6 +119,56 @@ describe("login Google", () => {
     const bare = await call("/auth/google/callback?code=kode&state=");
     expect(bare.headers.get("Location")).toContain("gagal=gangguan");
   });
+});
+
+describe("log login", () => {
+  it.each([
+    ["berhasil", "/app", { ...ana, sub: "rahasia-sub" }],
+    [
+      "email tidak dijamin",
+      "/app/masuk?gagal=belum-terdaftar",
+      { ...ana, sub: "rahasia-sub", hostedDomain: null },
+    ],
+    [
+      "ditolak",
+      "/app/masuk?gagal=belum-terdaftar",
+      { ...ana, sub: "rahasia-sub", email: "rahasia-email@contoh.test" },
+    ],
+    [
+      "gagal",
+      "/app/masuk?gagal=gangguan",
+      new ExternalServiceError("rahasia-pesan", {
+        cause: Object.assign(new Error("rahasia-token"), { name: "rahasia-nama" }),
+      }),
+    ],
+  ] as const)(
+    "tidak memuat kode, state, cookie, atau identitas saat %s",
+    async (_, target, next) => {
+      const lines: string[] = [];
+      for (const level of ["info", "warn", "error"] as const)
+        vi.spyOn(console, level).mockImplementation((line) => void lines.push(String(line)));
+      profile = next;
+      const start = await call("/auth/google/start");
+      const state = new URL(start.headers.get("Location") ?? "").searchParams.get("state") ?? "";
+      const response = await call(`/auth/google/callback?code=rahasia-kode&state=${state}`, {
+        headers: { Cookie: cookiesOf(start) },
+      });
+      vi.restoreAllMocks();
+      expect(response.headers.get("Location")).toBe(target);
+      const output = lines.join("\n");
+      const session = /cic_session=([^;]+)/.exec(cookiesOf(response))?.[1];
+      expect(output).toContain('"route":"/auth/google/callback"');
+      expect(output).not.toMatch(/rahasia|contoh\.test|code=|state=/);
+      for (const value of [
+        state,
+        session,
+        ...cookiesOf(start)
+          .split(/[=.;]/)
+          .filter((v) => v.length > 20),
+      ])
+        if (value) expect(output).not.toContain(value);
+    },
+  );
 });
 
 describe("penautan akun Google pertama", () => {

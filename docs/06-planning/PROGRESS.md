@@ -6,11 +6,11 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap se
 
 ## Fokus
 
-**[Sprint Dashboard-01](SPRINT_DASHBOARD_01.md):** berjalan sejak 27 Desember 2026. Dashboard internal (Claude), What's New lalu favicon (Codex).
+**[Sprint Dashboard-01](SPRINT_DASHBOARD_01.md):** berjalan. Dashboard internal **Integrated** (PR #135). What's New menunggu digabung (PR #136), lalu favicon; keduanya Codex. Sesudah semuanya Integrated: tinjauan independen, regresi penuh, satu pemasangan development, dan [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md).
 
 **[Early Operational Release (EOR)](EARLY_OPERATIONAL_RELEASE.md):** siap teknis 7–8 Januari 2027; data asli 11–15 Januari 2027, sementara, sesudah semua syaratnya terpenuhi.
 
-**[Sprint EOR-01](SPRINT_EOR_01.md):** **Deployed, belum Verified**: P4-08A, TD-08 beserta penutupan impor/ekspor, TD-18, dan P4-09 dengan migration `0010`. Bagian otomatis Batch UAT M1 lulus. **Berikutnya:** langkah pemilik di [Batch UAT M1](BATCH_UAT_M1.md): F2 sesudah tengah malam, HP sungguhan, 1.9, dan CPU.
+**[Sprint EOR-01](SPRINT_EOR_01.md):** **Deployed, belum Verified**: P4-08A, TD-08 beserta penutupan impor/ekspor, TD-18, dan P4-09 dengan migration `0010`. Bagian otomatis Batch UAT M1 lulus; sisanya masuk Batch UAT gabungan.
 
 ## Fase
 
@@ -18,7 +18,7 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap se
 |---|---|
 | 0, 2A, 3 | Selesai. Phase 3: impor dan ekspor untuk pekerjaan belum diizinkan |
 | 1, 2, 2B | Bagian yang dibutuhkan selesai; sisanya di [arsip](PROGRESS_ARCHIVE.md) |
-| 4 Member, Klien, dan CRM | P4-01 sampai P4-07 Integrated; P4-08A dan P4-09 Deployed, belum Verified; P4-10 ditunda; P4-15 dikerjakan di Sprint Dashboard-01, tanpa member baru; P4-11 sampai P4-14 belum dimulai |
+| 4 Member, Klien, dan CRM | P4-01 sampai P4-07 Integrated; P4-08A dan P4-09 Deployed, belum Verified; P4-10 ditunda; P4-15 Integrated, tanpa member baru; P4-11 sampai P4-14 belum dimulai |
 | 5 sampai 11 | Belum dimulai. Delegasi klien tetap di Phase 6 |
 | R | Pemeriksaannya berlaku untuk EOR tanpa dikurangi; belum terpenuhi |
 
@@ -31,7 +31,7 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap se
 
 `DEPLOY_STAGING` dan `DEPLOY_PRODUCTION` bernilai `false`.
 
-**Perlu konfirmasi pemilik proyek:** rilis `f9967f4` dijalankan saat catatan ini masih NO-GO dan INC-01 masih OPEN. Izin tertulis dan alasannya belum tercatat di sini. **Pemasangan production berikutnya: NO-GO.** Syaratnya tetap: Sprint EOR-01 Verified, insiden di bawah ditutup, semua syarat EOR terpenuhi, dan izin tertulis.
+Rilis `f9967f4` dilakukan pemilik proyek, dikonfirmasi 27 Desember 2026. **[Verifikasinya](SPRINT_DASHBOARD_01.md#verifikasi-production-f9967f4) belum lengkap, jadi bukan GO** dan belum berstatus Released. **Pemasangan production berikutnya: NO-GO.** Syaratnya ada di [blocker rilis](SPRINT_DASHBOARD_01.md#blocker-rilis).
 
 ## Insiden terbuka
 

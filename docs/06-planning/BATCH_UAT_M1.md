@@ -1,6 +1,6 @@
 # Batch UAT M1: CRM untuk Tim Pusat, dan UAT minimum EOR
 
-**Status:** berjalan; bagian otomatis selesai 26 Desember 2026 di `0e289db`, langkah pemilik tersisa · **Lingkungan:** development, data fiktif, sesudah satu pemasangan yang memuat semua tugas di bawah
+**Status:** catatan hasil di `0e289db`. **Sisanya dijalankan lewat [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md), bukan dari sini** · **Lingkungan:** development, data fiktif, sesudah satu pemasangan yang memuat semua tugas di bawah
 
 Satu daftar untuk seluruh milestone M1, sekaligus UAT minimum [Early Operational Release](EARLY_OPERATIONAL_RELEASE.md). Pemasangannya butuh persetujuan pemilik proyek tersendiri. Bagian otomatis dijalankan Claude lewat runner di luar repository; langkah yang butuh akun, HP, atau dashboard dikerjakan pemilik.
 
@@ -16,13 +16,16 @@ Status setiap tugas ada di [Sprint EOR-01](SPRINT_EOR_01.md).
 
 ## Langkah pemilik
 
-Semuanya di **development**, dengan data fiktif berawalan "UAT". Catat lulus atau gagal di kolom Hasil.
+Dipindahkan ke [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md), supaya setiap langkah hanya dijalankan sekali:
 
-- [ ] **D8, CPU:** Cloudflare → Worker development → **Observability**, sejak pemasangan `0e289db`. Catat p95 CPU per endpoint, galat baru, dan *Exceeded CPU Time Limits*.
-- [ ] **D6, D7 (3.6), HP sungguhan:** cari konsultan dan buka rinciannya; ubah ketersediaan di Profil Saya; tambah dan ubah satu klien; tekan **Maju** di CRM; jadwalkan lalu selesaikan satu follow up. Tidak ada gulir mendatar, dan semua tombol bisa ditekan.
-- [ ] **D7 (1.9), Console `core-isec-dev`:** jalankan perintah langkah 1.9 di [rencana pemeriksaan](../04-infrastructure/DEVELOPMENT_VERIFICATION_PLAN.md). Harus ditolak dengan `crm_stage_is_fixed`. Bila diterima, berhenti dan jangan menghapus barisnya.
-- [ ] **F2, sesudah pukul 00.00 WIB:** buka klien "UAT M1 F2". Penandanya **Terlambat**, dan angka "Follow up terlambat" di CRM paling sedikit 1.
-- [ ] **Data acuan resmi:** tentukan daftar Asal Kelas, Angkatan, dan Expertise. Yang ada sekarang data uji. Jangan mengisinya di production.
+| Langkah lama | Sekarang |
+|---|---|
+| D8, CPU | O4 |
+| D6 dan D7 (3.6), HP sungguhan | H1, H2 |
+| D7 (1.9), Console | O3 |
+| F2, sesudah tengah malam | U4. Tidak perlu menunggu tengah malam lagi, karena jadwalnya sudah lewat |
+| D1, login | O1, karena PR #132 mengubah login |
+| Data acuan resmi | Tetap keputusan pemilik; E13 di [EOR](EARLY_OPERATIONAL_RELEASE.md), bukan bagian UAT |
 
 ## P4-08A Jumlah kartu per kolom (PR #116)
 

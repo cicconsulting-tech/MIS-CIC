@@ -40,9 +40,10 @@ Tidak ada aturan bisnis baru. Definisinya dari [PHASE_4_PLAN](PHASE_4_PLAN.md) 2
 | Angka klien | Klien baru minggu ini dan Konversi Lead ke Akad, dengan query yang sama dengan papan CRM | `clients.read` cakupan `all` |
 | Klien per tahap | Semua tahap yang berlaku; Selesai dan Tidak lanjut dipisah. Setiap tahap membuka Data Klien tersaring | Sama |
 | Angka follow up | Belum di-follow up dan terlambat, semua PIC | Ditambah `clients.notes.read`; QA tidak |
-| Follow up saya | Yang PIC-nya pengguna itu: jatuh tempo hari ini dan terlambat menurut WIB, paling banyak 10 per bagian beserta jumlah sebenarnya | Sama |
+| Follow up saya | Yang PIC-nya pengguna itu: jumlah yang jatuh tempo hari ini dan yang lewat tenggat menurut WIB, dan pintasan ke yang paling lama | Sama |
 | Angka konsultan | Bersedia, dari semua profil yang tidak diarsipkan | `consultants.read` cakupan `all` |
 
+- Bagian klien dan bagian konsultan **berdiri sendiri**: cukup punya salah satunya dengan cakupan `all` untuk membuka ringkasan.
 - **Konsultan** ditolak server (403), dan Beranda-nya hanya memuat aksi cepat.
 - Bagian yang tidak boleh dilihat **tidak dibaca dan tidak ada** di jawaban, bukan nol.
 - **Tidak termasuk:** member baru (menunggu P4-13), peta dan tren (Phase 11), serta Beranda Konsultan.
@@ -64,32 +65,40 @@ Diminta pemilik proyek 27 Desember 2026. **What's New dan Agenda Terdekat adalah
 |---|---|---|
 | Agenda Terdekat | Follow up klien dari semua PIC: lewat tenggat, hari ini, dan setiap hari sampai 10 hari ke depan, menurut WIB. Paling banyak 5, 10, dan 10, beserta jumlah sebenarnya | `clients.read` dan `clients.notes.read` cakupan `all`; QA dan Konsultan tidak |
 | Perjalanan Klien | Menggantikan panel "Klien per tahap", dengan Selesai dan Tidak lanjut di daftar yang sama | `clients.read` cakupan `all` |
-| Expertise Konsultan | Donat dari konsultan yang bersedia dan tidak diarsipkan. Lebih dari tujuh digabung menjadi "lainnya" | `consultants.read` cakupan `all` |
+| Expertise Konsultan | Donat penetapan expertise konsultan yang bersedia dan tidak diarsipkan: tujuh terbanyak dan Lainnya; aturannya di [Tinjauan akhir](#tinjauan-akhir) | `consultants.read` cakupan `all` |
 
 - **Jenis agenda lain belum tampil di mana pun**, karena sumbernya belum ada: konsultasi dan rapat (Phase 8), tenggat pekerjaan (Phase 6), tenggat IBC dan QA (Phase 7), dan kegiatan umum (usulan [Agenda Management](IMPLEMENTATION_ROADMAP.md#usulan-agenda-management)). Setiap sumber nanti membawa izinnya sendiri.
-- **Follow up saya tetap ada** di samping agenda. Keputusan pemilik proyek 27 Desember 2026: isinya ringkasan angka dan pintasan tanggung jawab pribadi, sedangkan agenda adalah daftar operasional tim, dan keduanya tidak boleh menjadi daftar yang sama. Implementasinya belum sesuai; lihat M1 di [Tinjauan akhir](#tinjauan-akhir).
+- **Follow up saya tetap ada** di samping agenda. Keputusan pemilik proyek 27 Desember 2026: isinya dua angka dan satu pintasan ke follow up pribadi yang paling lama jatuh tempo, sedangkan agenda adalah daftar operasional tim.
 - **Tanpa** migration, izin, atau dependency baru.
-- **Pemakaian D1** bagian klien menjadi 1.068 baris pada 300 klien, dan 10.818 pada 3.300.
+- **Pemakaian D1** bagian klien 1.041 baris pada 300 klien. Bagian konsultan sekitar 6.800 baris pada 500 konsultan dengan 1.200 penetapan, sebanding dengan jumlah konsultannya.
 
 ## Tinjauan akhir
 
-Dimulai 27 Desember 2026 pada `ce73256`. **Kualitas kode sprint: belum GO**, menunggu tinjauan Codex dan M1.
+Dilakukan 27 Desember 2026 pada `ce73256`. **Hasil gabungan: NO-GO**, 1 tinggi, 2 sedang, dan 5 rendah. GO menunggu tinjauan ulang selisih kedua Pull Request perbaikan.
 
 | Bagian | Peninjau | Hasil |
 |---|---|---|
 | What's New, PR #136 | Claude, bukan penulisnya | **GO**, tanpa temuan sedang atau lebih; [rinciannya](https://github.com/coreisecconsulting/MIS-CIC/pull/136) |
 | Favicon, PR #138 | Claude, bukan penulisnya | **GO**, tanpa temuan sedang atau lebih; [rinciannya](https://github.com/coreisecconsulting/MIS-CIC/pull/138) |
-| Dashboard dan penyelarasan prototype, PR #135 dan #139 | Codex | Menunggu |
+| Dashboard dan penyelarasan prototype, PR #135 dan #139 | Codex | **NO-GO**: H1, M1, M2, dan L1 di bawah |
 | PR #129, #131, #132, dan #133 | Codex, karena ditulis Claude | **Tidak ada bukti GO**, di Pull Request maupun di laporan runner. Kodenya tidak berubah sampai `ce73256`, jadi satu tinjauan di commit ini cukup untuk keempatnya |
 
-| # | Tingkat | Temuan | Usulan |
-|---|---|---|---|
-| - | Tinggi | Tidak ada | - |
-| M1 | Sedang, syarat produk | Follow up saya masih berupa daftar sampai 10 nama per bagian. Bila pengguna memegang sebagian besar follow up, isinya sama dengan agenda. Pekerjaan Claude | Ganti dengan dua angka, dan pintasan ke follow up yang paling lama jatuh tempo |
-| L1 | Rendah | Catatan What's New menyebut "tindak lanjut", sedangkan layarnya memakai "Follow up". Di formulir, "Tindak lanjut" adalah isian lain | Pakai "Follow up"; ID catatannya tetap |
-| L2 | Rendah | Manajemen diberi tahu bisa mencatat penyelesaian, padahal hanya boleh melihat | Kalimat yang benar untuk semua pembacanya |
-| L3 | Rendah | Relevansi catatan memeriksa nama izin tanpa cakupannya. Belum ada peran yang terdampak | Pakai `useCan` dengan cakupan `all` |
-| L4 | Rendah | Favicon WebP belum dicoba di Safari atau iOS. `favicon.svg` dengan tanda lama masih tersedia walau tidak dipakai | Uji di HP saat UAT; hapus berkas lama |
+Perbaikan dashboard di `fix/dashboard-review-findings` (Claude); What's New dan favicon di branch Codex.
+
+| # | Tingkat | Temuan | Perbaikan | Pemilik |
+|---|---|---|---|---|
+| H1 | **Tinggi** | Ringkasan tidak terikat pada akun yang membuka layar. Bila akun berganti di tab lain dan `/me` belum tahu, agenda dan follow up akun baru tampil di bawah nama akun lama | Permintaan menyebut pembukanya, dan server menolak 409 `ACTOR_MISMATCH` sebelum membaca ringkasan. Memakai `sameActor` dan `usePrivateRead` yang sudah ada | Claude |
+| M1 | Sedang | Expertise dipotong di 50 kategori, dan unit hitungnya tidak dijelaskan | Dihitung per penetapan; tujuh kategori dan Lainnya; jumlah orang terpisah; keadaan kosong dibedakan | Claude |
+| M2 | Sedang | Follow up saya mengulang daftar di agenda | Dua angka dan satu pintasan | Claude |
+| L1 | Rendah | Bagian konsultan ikut tertutup bila pengguna tidak punya akses klien | API dan layar memakai syarat yang sama per bagian | Claude |
+| L2 | Rendah | Catatan What's New menyebut "tindak lanjut", sedangkan layarnya "Follow up" | Pakai "Follow up"; ID catatannya tetap | Codex |
+| L3 | Rendah | Manajemen diberi tahu bisa mencatat penyelesaian, padahal hanya boleh melihat | Kalimat yang benar untuk semua pembacanya | Codex |
+| L4 | Rendah | Relevansi catatan tidak memeriksa cakupan izin | Periksa cakupan `all` | Codex |
+| L5 | Rendah | Favicon belum dicoba di Safari atau iOS, dan berkas lamanya masih tersedia | Uji di HP saat UAT; hapus berkas lama | Codex |
+
+**Aturan expertise, keputusan pemilik proyek 27 Desember 2026:** yang dihitung konsultan bersedia dan tidak diarsipkan. Unitnya pasangan konsultan dan expertise, masing-masing sekali. Pembaginya semua penetapan, termasuk yang tidak masuk tujuh besar. Expertise nonaktif yang masih melekat tetap dihitung dan ditandai. Jumlah yang sama diurutkan menurut urutan pilihan, lalu ID.
+
+**Belum diperiksa:** pembacaan data pribadi lain yang juga memakai GET, misalnya papan CRM dan rincian klien, belum menyebut pembukanya. Jenis celahnya sama dengan H1; lihat TD-26 di [TECHNICAL_DEBT](TECHNICAL_DEBT.md).
 
 **Catatan rilis.** Kedua fitur yang diumumkan memang ada di production `f9967f4` dan di development. Dashboard baru **belum** diumumkan, dan itu benar: catatannya ditambahkan bersama rilisnya, bukan sebelumnya. Tidak ada pembeda lingkungan di kode, jadi aturan ini dijaga saat menyiapkan rilis.
 
@@ -97,9 +106,9 @@ Dimulai 27 Desember 2026 pada `ce73256`. **Kualitas kode sprint: belum GO**, men
 
 Dimulai sesudah **semua** tugas Integrated. Berurutan:
 
-- [x] Tinjauan What's New dan favicon oleh Claude.
-- [ ] Tinjauan DSH-01, DSH-02, dan PR #129, #131, #132, #133 oleh Codex.
-- [ ] M1 diperbaiki. L1 sampai L4 diputuskan: diperbaiki bersama, atau dicatat sebagai utang.
+- [x] Tinjauan What's New dan favicon oleh Claude, serta DSH-01 dan DSH-02 oleh Codex.
+- [ ] Kedua Pull Request perbaikan mendapat GO dari yang bukan penulisnya, cukup selisihnya.
+- [ ] Tinjauan PR #129, #131, #132, dan #133 oleh Codex.
 - [ ] Regresi penuh lokal (`pnpm check`) pada commit akhir.
 - [ ] Satu pemasangan development atas persetujuan pemilik proyek, lalu smoke test.
 - [ ] [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md), satu putaran perbaikan, dan uji ulang yang terdampak saja.

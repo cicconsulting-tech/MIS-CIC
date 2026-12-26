@@ -207,6 +207,20 @@ Bila MVP perlu lebih kecil, kandidat pertama untuk ditunda adalah integrasi rapa
 | Kompleksitas | L |
 | Definition of Done | Definition of Done umum di [CODING_STANDARDS](../05-development/CODING_STANDARDS.md), semua acceptance criteria terbukti di development, dan persetujuan pemilik proyek |
 
+### Usulan: Agenda Management
+
+**Status: usulan, belum disetujui.** Diminta dicatat oleh pemilik proyek 27 Desember 2026. Tidak dikerjakan sebelum lingkup dan izinnya diputuskan (Q-46 di [OPEN_QUESTIONS](../00-discovery/OPEN_QUESTIONS.md)).
+
+| Aspek | Isi |
+|---|---|
+| Objective | Pengelola mencatat kegiatan umum komunitas yang tidak terikat klien atau proyek, dan kegiatannya tampil di Agenda Terdekat. |
+| Scope | Menambah, mengubah, dan membatalkan kegiatan; tampil di Beranda bagi yang berhak. |
+| Bukan bagiannya | Rapat dan konsultasi (Phase 8), tenggat proyek (Phase 6), tenggat IBC dan QA (Phase 7), serta What's New. |
+| Prerequisites | Q-46; persetujuan migration dan izin baru. |
+| Dependencies | Agenda Terdekat (DSH-02 di [Sprint Dashboard-01](SPRINT_DASHBOARD_01.md)). Bisa dikerjakan sebelum Phase 8. |
+| Risks | Tumpang tindih dengan modul scheduling; pemilik tabelnya ditetapkan lebih dulu. |
+| Kompleksitas | M, perkiraan |
+
 ### Phase 9 — Client Portal & Landing Page
 
 | Aspek | Isi |

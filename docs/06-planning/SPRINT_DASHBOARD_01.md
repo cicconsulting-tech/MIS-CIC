@@ -9,6 +9,7 @@
 | Tugas | Pemilik | Branch | Risiko | Status |
 |---|---|---|---|---|
 | DSH-01 Dashboard internal (P4-15) | Claude | `feature/internal-dashboard` | Tinggi: hak akses dan data per kolom | **Integrated**, PR #135, `b807483`; [CI integrasi](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/52017204032) lulus |
+| DSH-02 Penyelarasan prototype: Agenda Terdekat, Perjalanan Klien, dan Expertise Konsultan | Claude | `feature/dashboard-prototype-alignment` | Tinggi: hak akses pada data gabungan | Pull Request dibuka |
 | WNW-01 What's New dan integrasi header | Codex | `feature/whats-new` | Belum ditulis di Pull Request-nya | PR #136 dibuka, CI hijau; belum digabung |
 | UIF-01 Perbaikan favicon yang masih salah | Codex | Branch `fix/*` terpisah, sesudah WNW-01 selesai | Rendah | Menunggu WNW-01 |
 
@@ -42,7 +43,7 @@ Tidak ada aturan bisnis baru. Definisinya dari [PHASE_4_PLAN](PHASE_4_PLAN.md) 2
 
 - **Konsultan** ditolak server (403), dan Beranda-nya hanya memuat aksi cepat.
 - Bagian yang tidak boleh dilihat **tidak dibaca dan tidak ada** di jawaban, bukan nol.
-- **Tidak termasuk:** member baru (menunggu P4-13), peta dan tren (Phase 11), agenda (Phase 8), serta Beranda Konsultan.
+- **Tidak termasuk:** member baru (menunggu P4-13), peta dan tren (Phase 11), serta Beranda Konsultan.
 - **Batas yang diketahui:** angka "semua PIC" membuka papan CRM, karena Data Klien belum punya saringan follow up.
 - **Pemakaian D1**, diukur di lokal dengan data sintetis dan satu follow up per klien, satu batch untuk klien:
 
@@ -53,11 +54,26 @@ Tidak ada aturan bisnis baru. Definisinya dari [PHASE_4_PLAN](PHASE_4_PLAN.md) 2
 
   Selisihnya hampir seluruhnya dari "Belum di-follow up". Target Phase 11 (di bawah 2.000 baris) terpenuhi sampai sekitar 600 klien; sesudah itu perlu ditinjau.
 
+## DSH-02 Penyelarasan prototype
+
+Diminta pemilik proyek 27 Desember 2026. **What's New dan Agenda Terdekat adalah dua fitur terpisah:** What's New berisi pembaruan aplikasi di header, dan Agenda Terdekat berisi kegiatan operasional di Beranda.
+
+| Bagian | Isi | Yang melihat |
+|---|---|---|
+| Agenda Terdekat | Follow up klien dari semua PIC: lewat tenggat, hari ini, dan setiap hari sampai 10 hari ke depan, menurut WIB. Paling banyak 5, 10, dan 10, beserta jumlah sebenarnya | `clients.read` dan `clients.notes.read` cakupan `all`; QA dan Konsultan tidak |
+| Perjalanan Klien | Menggantikan panel "Klien per tahap", dengan Selesai dan Tidak lanjut di daftar yang sama | `clients.read` cakupan `all` |
+| Expertise Konsultan | Donat dari konsultan yang bersedia dan tidak diarsipkan. Lebih dari tujuh digabung menjadi "lainnya" | `consultants.read` cakupan `all` |
+
+- **Jenis agenda lain belum tampil di mana pun**, karena sumbernya belum ada: konsultasi dan rapat (Phase 8), tenggat pekerjaan (Phase 6), tenggat IBC dan QA (Phase 7), dan kegiatan umum (usulan [Agenda Management](IMPLEMENTATION_ROADMAP.md#usulan-agenda-management)). Setiap sumber nanti membawa izinnya sendiri.
+- **Follow up saya tetap ada** di samping agenda, karena termasuk lingkup DSH-01. Bedanya: agenda memuat semua PIC.
+- **Tanpa** migration, izin, atau dependency baru.
+- **Pemakaian D1** bagian klien menjadi 1.068 baris pada 300 klien, dan 10.818 pada 3.300.
+
 ## Akhir sprint
 
 Dimulai sesudah **semua** tugas Integrated. Berurutan:
 
-- [ ] Tinjauan independen: DSH-01 oleh Codex, What's New dan favicon oleh Claude, beserta yang tertunda di R4.
+- [ ] Tinjauan independen: DSH-01 dan DSH-02 oleh Codex, What's New dan favicon oleh Claude, beserta yang tertunda di R4.
 - [ ] Regresi penuh lokal (`pnpm check`) pada commit akhir.
 - [ ] Satu pemasangan development atas persetujuan pemilik proyek, lalu smoke test.
 - [ ] [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md), satu putaran perbaikan, dan uji ulang yang terdampak saja.
@@ -75,7 +91,7 @@ Satu saja yang terbuka berarti pemasangan production berikutnya tetap **NO-GO**.
 | R1 | INC-01, aktivitas tulis di production | Pelaku, izin, dan jenis datanya diketahui, dan penahanannya diputuskan | Pemilik proyek |
 | R2 | Izin untuk `f9967f4` | Ada izin tertulis. [Pengecualian rilis terbatas](../04-infrastructure/LIMITED_PRODUCTION_EXCEPTION.md) hanya untuk `7d0b29c` | Pemilik proyek |
 | R3 | [Verifikasi production](#verifikasi-production-f9967f4) belum lengkap | Semua barisnya terpenuhi | Pemilik proyek |
-| R4 | Tinjauan independen tanpa hasil yang tercatat: TD-24 (PR #129, #131), login (PR #132), log (PR #133), DSH-01, dan What's New | GO ditulis di Pull Request masing-masing | Codex; Claude untuk What's New |
+| R4 | Tinjauan independen tanpa hasil yang tercatat: TD-24 (PR #129, #131), login (PR #132), log (PR #133), DSH-01, DSH-02, dan What's New | GO ditulis di Pull Request masing-masing | Codex; Claude untuk What's New |
 | R5 | Sprint EOR-01 dan Dashboard-01 belum Verified | Batch UAT gabungan lulus | Bersama |
 | R6 | TD-16, token Cloudflare | Token development diganti, dan token production punya masa berlaku. Paling lambat 25 Januari 2027 | Pemilik proyek |
 | R7 | TD-18, sisa lintas tab dan perangkat | Diterima secara tertulis, atau diperbaiki | Pemilik proyek |
@@ -97,7 +113,8 @@ Bukan kerusakan. Masing-masing butuh persetujuan sebelum dikerjakan.
 
 - Saringan follow up di Data Klien, supaya angka "semua PIC" membuka daftarnya, bukan papan CRM.
 - Kartu member baru di Beranda, menunggu P4-13.
-- Beranda Konsultan, agenda, peta, dan tren, menurut fasenya di roadmap.
+- [Agenda Management](IMPLEMENTATION_ROADMAP.md#usulan-agenda-management) untuk kegiatan umum komunitas, menunggu Q-46.
+- Beranda Konsultan, peta, dan tren, menurut fasenya di roadmap.
 
 ## Verifikasi production `f9967f4`
 

@@ -3,10 +3,12 @@ import { PageHeader } from "@/components/molecules/PageHeader";
 import { formatDay } from "@/lib/calendar-day";
 import { useCan, useMe } from "@/session/session";
 import { useDashboardSummary } from "./api";
+import { ClientJourney } from "./components/ClientJourney";
 import { DashboardFigures } from "./components/DashboardFigures";
+import { ExpertiseDonut } from "./components/ExpertiseDonut";
 import { MyFollowUps } from "./components/MyFollowUps";
 import { QuickActions } from "./components/QuickActions";
-import { StageFunnel } from "./components/StageFunnel";
+import { UpcomingAgenda } from "./components/UpcomingAgenda";
 
 /** Ringkasan hanya untuk Tim Pusat. Peran lain, misalnya Konsultan, mendapat aksi cepatnya saja. */
 export default function HomePage() {
@@ -42,6 +44,8 @@ function CentralSummary({ seesFollowUps, seesConsultants }: Props) {
   if (isError) return <ErrorNotice error={error} onRetry={() => refetch()} />;
   // Sesudah dimuat, isinya mengikuti jawaban server. Izin hanya menentukan kerangka saat memuat.
   const showsClients = isPending || data.clients !== undefined;
+  const showsConsultants = isPending ? seesConsultants : data.consultants !== undefined;
+  const showsAgenda = isPending ? seesFollowUps : data.agenda !== undefined;
   const showsFollowUps = isPending ? seesFollowUps : data.clients?.followUps !== undefined;
   return (
     <div>
@@ -53,9 +57,17 @@ function CentralSummary({ seesFollowUps, seesConsultants }: Props) {
         seesFollowUps={seesFollowUps}
         seesConsultants={seesConsultants}
       />
-      <div className="grid items-start gap-4 wide:auto-cols-fr wide:grid-flow-col">
-        {showsFollowUps && <MyFollowUps mine={data?.clients?.followUps?.mine} />}
-        {showsClients && <StageFunnel stages={data?.clients?.stages} />}
+      <div className="flex flex-col gap-4">
+        {(showsAgenda || showsFollowUps) && (
+          <div className="grid items-start gap-4 wide:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            {showsAgenda && <UpcomingAgenda agenda={data?.agenda} today={data?.today} />}
+            {showsFollowUps && <MyFollowUps mine={data?.clients?.followUps?.mine} />}
+          </div>
+        )}
+        <div className="grid items-start gap-4 wide:auto-cols-fr wide:grid-flow-col">
+          {showsClients && <ClientJourney stages={data?.clients?.stages} />}
+          {showsConsultants && <ExpertiseDonut expertise={data?.consultants?.expertise} />}
+        </div>
       </div>
     </div>
   );

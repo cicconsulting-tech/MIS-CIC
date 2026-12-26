@@ -1,1 +1,1 @@
-export { StageFunnel } from "./StageFunnel";
+export { ClientJourney } from "./ClientJourney";

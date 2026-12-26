@@ -1,10 +1,5 @@
-import {
-  type LoginFailure,
-  permissionSchema,
-  type SessionQuery,
-  scopeSchema,
-} from "@cic/contracts";
-import { and, count, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { permissionSchema, type SessionQuery, scopeSchema } from "@cic/contracts";
+import { and, count, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { mergePermissions } from "../../../kernel/actor";
 import { NotFoundError, StaleVersionError } from "../../../kernel/app-error";
@@ -12,6 +7,7 @@ import { auditLog } from "../../../platform/database/audit-log";
 import { D1UnitOfWork } from "../../../platform/database/d1-unit-of-work";
 import type {
   LoginAccount,
+  LoginDenial,
   NewSession,
   SessionKey,
   SessionRepository,
@@ -57,18 +53,30 @@ export class D1SessionRepository implements SessionRepository {
     { idHash, userId, now, expiresAt, userAgent }: NewSession,
     googleSub: string | null,
   ): Promise<void> {
-    await new D1UnitOfWork(this.db)
+    const work = new D1UnitOfWork(this.db);
+    if (googleSub) {
+      // Syaratnya diperiksa database, bukan hanya saat akunnya dibaca: dari dua login pertama yang
+      // bersamaan, hanya satu yang menautkan, dan sesi yang kalah ikut dibatalkan.
+      work.addVersioned(
+        this.#orm
+          .update(users)
+          .set({ googleSub })
+          .where(
+            and(
+              eq(users.id, userId),
+              eq(users.status, "active"),
+              or(isNull(users.googleSub), eq(users.googleSub, googleSub)),
+            ),
+          ),
+      );
+    }
+    await work
       .add(
         this.#orm
           .insert(sessions)
           .values({ userAgent, idHash, userId, createdAt: now, lastSeenAt: now, expiresAt }),
       )
-      .add(
-        this.#orm
-          .update(users)
-          .set({ lastLoginAt: now, ...(googleSub ? { googleSub } : {}) })
-          .where(eq(users.id, userId)),
-      )
+      .add(this.#orm.update(users).set({ lastLoginAt: now }).where(eq(users.id, userId)))
       .add(
         auditLog(this.db, {
           actor: { userId },
@@ -81,7 +89,7 @@ export class D1SessionRepository implements SessionRepository {
       .commit();
   }
 
-  async recordDenied(reason: LoginFailure, userId: string | null, at: number): Promise<void> {
+  async recordDenied(reason: LoginDenial, userId: string | null, at: number): Promise<void> {
     await auditLog(this.db, {
       actor: null,
       action: "session.denied",

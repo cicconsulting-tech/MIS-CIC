@@ -55,7 +55,9 @@ describe("akun konsultan yang belum diaktifkan", () => {
 
   it("ditolak login Google dan tidak muncul di login lokal", async () => {
     const login = createLoginWithGoogle({ sessions, now: () => AT });
-    expect(await login({ sub: "google-1", email: "user-1@contoh.test" })).toEqual({
+    expect(
+      await login({ sub: "google-1", email: "user-1@contoh.test", hostedDomain: "contoh.test" }),
+    ).toEqual({
       ok: false,
       reason: "akun-nonaktif",
     });

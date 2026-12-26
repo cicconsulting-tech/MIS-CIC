@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
 import { authServices } from "../src/composition-root";
 import type { GoogleProfile } from "../src/modules/identity/application/ports";
+import { createLoginWithGoogle } from "../src/modules/identity/application/sessions";
+import { D1SessionRepository } from "../src/modules/identity/infrastructure/d1-session-repository";
 import { addUser, clearIdentity } from "./fixtures";
 
 let profile: GoogleProfile | Error;
@@ -48,7 +50,7 @@ beforeEach(async () => {
   await addUser({ id: "ana", roles: ["role-super-admin"] });
 });
 
-const ana = { sub: "g-ana", email: "Ana@contoh.test" };
+const ana = { sub: "g-ana", email: "Ana@contoh.test", hostedDomain: "contoh.test" };
 
 describe("login Google", () => {
   it("membuat sesi untuk akun terdaftar, lengkap dengan izinnya", async () => {
@@ -80,15 +82,22 @@ describe("login Google", () => {
 
   it("tetap mengenali orangnya setelah email Google-nya berganti", async () => {
     await loginAs(ana);
-    const response = await loginAs({ sub: "g-ana", email: "baru@contoh.test" });
+    const response = await loginAs({
+      sub: "g-ana",
+      email: "baru@contoh.test",
+      hostedDomain: "contoh.test",
+    });
     expect(response.headers.get("Location")).toBe("/app");
   });
 
   it.each([
-    ["belum-terdaftar", { sub: "g-x", email: "asing@contoh.test" }],
-    ["belum-terdaftar", { sub: "g-m", email: "member@contoh.test" }],
-    ["akun-nonaktif", { sub: "g-n", email: "nonaktif@contoh.test" }],
-    ["akun-google-berbeda", { sub: "g-lain", email: "tertaut@contoh.test" }],
+    ["belum-terdaftar", { sub: "g-x", email: "asing@contoh.test", hostedDomain: "contoh.test" }],
+    ["belum-terdaftar", { sub: "g-m", email: "member@contoh.test", hostedDomain: "contoh.test" }],
+    ["akun-nonaktif", { sub: "g-n", email: "nonaktif@contoh.test", hostedDomain: "contoh.test" }],
+    [
+      "akun-google-berbeda",
+      { sub: "g-lain", email: "tertaut@contoh.test", hostedDomain: "contoh.test" },
+    ],
     ["gangguan", new Error("Google mati")],
   ] as const)("menolak dengan alasan %s", async (reason, next) => {
     await addUser({ id: "member", realm: "member" });
@@ -108,6 +117,126 @@ describe("login Google", () => {
     expect(forged.headers.get("Location")).toContain("gagal=gangguan");
     const bare = await call("/auth/google/callback?code=kode&state=");
     expect(bare.headers.get("Location")).toContain("gagal=gangguan");
+  });
+});
+
+describe("penautan akun Google pertama", () => {
+  const account = (id = "ana") =>
+    env.DB.prepare("SELECT google_sub, status FROM users WHERE id = ?")
+      .bind(id)
+      .first<{ google_sub: string | null; status: string }>();
+  const countSessions = async () =>
+    (await env.DB.prepare("SELECT COUNT(*) AS n FROM sessions").first<{ n: number }>())?.n;
+  const lastDenial = () =>
+    env.DB.prepare(
+      "SELECT entity_id, metadata_json FROM audit_logs WHERE action = 'session.denied' ORDER BY id DESC LIMIT 1",
+    ).first<{ entity_id: string | null; metadata_json: string }>();
+  const outside = { sub: "g-luar", email: "ana@contoh.test", hostedDomain: null };
+  const targetOf = (response: Response) => response.headers.get("Location");
+
+  it("menerima Gmail dan Workspace", async () => {
+    await addUser({ id: "gmail" });
+    await env.DB.exec("UPDATE users SET email_normalized = 'uji@gmail.com' WHERE id = 'gmail'");
+    const gmail = { sub: "g-gmail", email: "Uji@Gmail.com", hostedDomain: null };
+    expect(targetOf(await loginAs(gmail))).toBe("/app");
+    expect(targetOf(await loginAs(ana))).toBe("/app");
+    expect((await account("gmail"))?.google_sub).toBe("g-gmail");
+    expect((await account())?.google_sub).toBe("g-ana");
+  });
+
+  it("menolak email pihak ketiga walau sudah diverifikasi, tanpa menautkan apa pun", async () => {
+    expect(targetOf(await loginAs(outside))).toBe("/app/masuk?gagal=belum-terdaftar");
+    expect((await account())?.google_sub).toBeNull();
+    expect(await countSessions()).toBe(0);
+    const denial = await lastDenial();
+    expect(denial).toMatchObject({ entity_id: "ana" });
+    expect(denial?.metadata_json).toBe('{"reason":"email-tidak-dijamin"}');
+  });
+
+  it.each(["uji@gmail.com.contoh.test", "uji@googlemail.com", "uji@bukan-gmail.com"])(
+    "tidak menganggap %s sebagai Gmail",
+    async (email) => {
+      await addUser({ id: "mirip" });
+      await env.DB.prepare("UPDATE users SET email_normalized = ? WHERE id = 'mirip'")
+        .bind(email)
+        .run();
+      const response = await loginAs({ sub: "g-mirip", email, hostedDomain: null });
+      expect(targetOf(response)).toBe("/app/masuk?gagal=belum-terdaftar");
+      expect((await account("mirip"))?.google_sub).toBeNull();
+    },
+  );
+
+  it("tidak membocorkan keadaan akun kepada email yang tidak dijamin", async () => {
+    await addUser({ id: "nonaktif", status: "disabled" });
+    await addUser({ id: "tertaut", googleSub: "g-asli" });
+    for (const id of ["nonaktif", "tertaut", "tidak-ada"]) {
+      const email = `${id}@contoh.test`;
+      const response = await loginAs({ sub: "g-luar", email, hostedDomain: null });
+      expect(targetOf(response)).toBe("/app/masuk?gagal=belum-terdaftar");
+    }
+    expect((await account("tertaut"))?.google_sub).toBe("g-asli");
+  });
+
+  it("akun yang sudah tertaut dikenali lewat ID Google, apa pun emailnya", async () => {
+    await addUser({ id: "tertaut", googleSub: "g-asli" });
+    const response = await loginAs({ ...outside, sub: "g-asli", email: "tertaut@contoh.test" });
+    expect(targetOf(response)).toBe("/app");
+    // Email yang dijamin sekalipun tidak mengganti tautannya.
+    const other = { sub: "g-lain", email: "tertaut@contoh.test", hostedDomain: "contoh.test" };
+    expect(targetOf(await loginAs(other))).toBe("/app/masuk?gagal=akun-google-berbeda");
+    expect((await account("tertaut"))?.google_sub).toBe("g-asli");
+  });
+
+  /** Menahan pembacaan akun sampai semua login membacanya, supaya semuanya melihat belum tertaut. */
+  function racing(size: number) {
+    let waiting = 0;
+    let open = () => {};
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    return async (next: GoogleProfile, beforeStart?: () => Promise<unknown>) => {
+      const sessions = new D1SessionRepository(env.DB);
+      const read = sessions.findAccount.bind(sessions);
+      let isFirst = true;
+      sessions.findAccount = async (...args) => {
+        const found = await read(...args);
+        if (isFirst) {
+          isFirst = false;
+          waiting += 1;
+          if (waiting === size) open();
+          await gate;
+          await beforeStart?.();
+        }
+        return found;
+      };
+      return createLoginWithGoogle({ sessions, now: () => Date.now() })(next);
+    };
+  }
+
+  it("dari dua login pertama yang bersamaan, hanya satu yang menautkan", async () => {
+    const login = racing(2);
+    const results = await Promise.all([login(ana), login({ ...ana, sub: "g-saingan" })]);
+    expect(results.filter(({ ok }) => ok)).toHaveLength(1);
+    expect(results.find(({ ok }) => !ok)).toEqual({ ok: false, reason: "akun-google-berbeda" });
+    const winner = results[0]?.ok ? "g-ana" : "g-saingan";
+    expect((await account())?.google_sub).toBe(winner);
+    expect(await countSessions()).toBe(1);
+  });
+
+  it("orang yang sama boleh login bersamaan dari dua perangkat", async () => {
+    const login = racing(2);
+    const results = await Promise.all([login(ana), login(ana)]);
+    expect(results.every(({ ok }) => ok)).toBe(true);
+    expect(await countSessions()).toBe(2);
+  });
+
+  it("menolak akun yang dinonaktifkan sesaat sebelum sesinya dibuat", async () => {
+    const result = await racing(1)(ana, () =>
+      env.DB.exec("UPDATE users SET status = 'disabled' WHERE id = 'ana'"),
+    );
+    expect(result).toEqual({ ok: false, reason: "akun-nonaktif" });
+    expect(await account()).toEqual({ google_sub: null, status: "disabled" });
+    expect(await countSessions()).toBe(0);
   });
 });
 

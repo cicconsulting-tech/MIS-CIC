@@ -38,7 +38,7 @@ sequenceDiagram
 ```
 
 - **Scope login** hanya `openid email profile`. Scope Drive, Gmail, dan Calendar tidak pernah diminta dari pengguna.
-- **Account linking.** Login pertama mencocokkan email terverifikasi, lalu menyimpan `google_sub`. Setelah itu `google_sub` yang dipakai. Bila email cocok tetapi `google_sub` berbeda, login ditolak dan harus diperiksa Super Admin.
+- **Account linking.** Login pertama mencocokkan email, lalu menyimpan `google_sub`, **hanya bila Google menjamin pemilik emailnya**: `@gmail.com`, atau akun Google Workspace (`hd` terisi). `email_verified` saja tidak cukup, karena pemilik email pihak ketiga bisa sudah berganti ([panduan Google](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)). Yang lain dijawab sama dengan email tidak terdaftar; alasannya hanya ada di Riwayat Aktivitas. Tautan dipasang dengan syarat di database, jadi login bersamaan tidak bisa menimpanya. Setelah itu `google_sub` yang dipakai. Bila email cocok tetapi `google_sub` berbeda, login ditolak dan harus diperiksa Super Admin.
 - **Dua pintu.** Pintu disimpan di cookie sementara, bukan dipercaya dari URL callback. `users.realm` harus cocok dengan pintunya.
 - **Pendaftaran member.** Pengguna login Google dahulu, lalu mengisi form dengan email yang terkunci. Ini mencegah orang mendaftarkan email milik orang lain.
 - **Redirect setelah login** hanya ke path internal yang ada di daftar izin.

@@ -81,9 +81,19 @@ Dilakukan 27 Desember 2026 pada `ce73256`. **Hasil gabungan: NO-GO**, 1 tinggi, 
 | What's New, PR #136 | Claude, bukan penulisnya | **GO**, tanpa temuan sedang atau lebih; [rinciannya](https://github.com/coreisecconsulting/MIS-CIC/pull/136) |
 | Favicon, PR #138 | Claude, bukan penulisnya | **GO**, tanpa temuan sedang atau lebih; [rinciannya](https://github.com/coreisecconsulting/MIS-CIC/pull/138) |
 | Dashboard dan penyelarasan prototype, PR #135 dan #139 | Codex | **NO-GO**: H1, M1, M2, dan L1 di bawah |
-| PR #129, #131, #132, dan #133 | Codex, karena ditulis Claude | **Tidak ada bukti GO**, di Pull Request maupun di laporan runner. Kodenya tidak berubah sampai `ce73256`, jadi satu tinjauan di commit ini cukup untuk keempatnya |
+| Perbaikan dashboard, PR #143 | Codex, pada `7a85178` | H1, M1, M2, dan L1 **terverifikasi**. Satu-satunya yang menahan adalah satu test profil konsultan yang gagal di CI. Sesudahnya hanya test dan dokumentasi yang berubah |
+| Keamanan PR #129, #131, #132, dan #133 | Codex | Selesai, **GO ruang lingkup kode**. Dilaporkan pemilik proyek 27 Desember 2026. Teks hasil, commit yang ditinjau, dan temuan rendahnya belum ada di Pull Request, jadi belum bisa dirujuk |
 
 Perbaikan dashboard di `fix/dashboard-review-findings` (Claude); What's New dan favicon di branch Codex.
+
+**GO ruang lingkup kode bukan kesiapan rilis.** GO berarti kodenya sudah ditinjau. Yang tetap belum terbukti:
+
+| Bagian | Yang belum diverifikasi di lingkungan | Dibuktikan lewat |
+|---|---|---|
+| Login, PR #132 | Login Google sungguhan sesudah perubahan, di development dan production | O1; [verifikasi production](#verifikasi-production-f9967f4) |
+| Log, PR #133 | `code` dan `state` tidak tampil di catatan Cloudflare | O5 |
+| Pagar perintah, PR #129 dan #131 | Izin login Cloudflare di komputer kerja masih perlu dibatasi; pagar bukan batas keamanan | TD-16 dan TD-24 |
+| Dashboard, What's New, dan favicon | Belum dipasang di lingkungan mana pun | Batch UAT gabungan |
 
 | # | Tingkat | Temuan | Perbaikan | Pemilik |
 |---|---|---|---|---|
@@ -108,7 +118,8 @@ Dimulai sesudah **semua** tugas Integrated. Berurutan:
 
 - [x] Tinjauan What's New dan favicon oleh Claude, serta DSH-01 dan DSH-02 oleh Codex.
 - [ ] Kedua Pull Request perbaikan mendapat GO dari yang bukan penulisnya, cukup selisihnya.
-- [ ] Tinjauan PR #129, #131, #132, dan #133 oleh Codex.
+- [x] Tinjauan keamanan PR #129, #131, #132, dan #133 oleh Codex, menurut pemilik proyek.
+- [ ] Hasil tinjauan itu ditulis di Pull Request masing-masing, beserta commit yang ditinjau.
 - [ ] Regresi penuh lokal (`pnpm check`) pada commit akhir.
 - [ ] Satu pemasangan development atas persetujuan pemilik proyek, lalu smoke test.
 - [ ] [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md), satu putaran perbaikan, dan uji ulang yang terdampak saja.
@@ -126,7 +137,7 @@ Satu saja yang terbuka berarti pemasangan production berikutnya tetap **NO-GO**.
 | R1 | INC-01, aktivitas tulis di production | Pelaku, izin, dan jenis datanya diketahui, dan penahanannya diputuskan | Pemilik proyek |
 | R2 | Izin untuk `f9967f4` | Ada izin tertulis. [Pengecualian rilis terbatas](../04-infrastructure/LIMITED_PRODUCTION_EXCEPTION.md) hanya untuk `7d0b29c` | Pemilik proyek |
 | R3 | [Verifikasi production](#verifikasi-production-f9967f4) belum lengkap | Semua barisnya terpenuhi | Pemilik proyek |
-| R4 | Tinjauan independen tanpa hasil yang tercatat: TD-24 (PR #129, #131), login (PR #132), log (PR #133), DSH-01, dan DSH-02 | GO ditulis di Pull Request masing-masing | Codex |
+| R4 | Tinjauan independen. PR #129, #131, #132, dan #133: GO ruang lingkup kode menurut pemilik proyek, tetapi hasilnya belum tertulis. Kedua Pull Request perbaikan sprint: belum GO akhir | Hasil dan commit yang ditinjau ditulis di setiap Pull Request | Codex; Claude untuk What's New dan favicon |
 | R5 | Sprint EOR-01 dan Dashboard-01 belum Verified | Batch UAT gabungan lulus | Bersama |
 | R6 | TD-16, token Cloudflare | Token development diganti, dan token production punya masa berlaku. Paling lambat 25 Januari 2027 | Pemilik proyek |
 | R7 | TD-18, sisa lintas tab dan perangkat | **Diterima bersyarat untuk EOR**, 26 Desember 2026; ditinjau lagi paling lambat 25 Januari 2027. Batal bila kode perpindahan tahap berubah tanpa mengulang UAT-nya. Tidak menahan selama syaratnya terpenuhi | Pemilik proyek |

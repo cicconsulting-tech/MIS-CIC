@@ -308,7 +308,9 @@ describe("sakelar Bersedia", () => {
     start("/app", null, MANAGER);
     await screen.findByRole("link", { name: "Konsultan" });
     expect(screen.queryByRole("switch")).toBeNull();
-    expect(requests("GET")).toHaveLength(1);
+    // Beranda membaca ringkasannya sendiri; profil konsultan tidak ikut diminta.
+    const asked = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+    expect([...new Set(asked)].sort()).toEqual(["/api/v1/dashboard/summary", "/api/v1/me"]);
   });
 });
 

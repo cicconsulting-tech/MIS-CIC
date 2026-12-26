@@ -16,6 +16,7 @@ const claimsSchema = z.object({
   email: z.string().min(1),
   email_verified: z.literal(true),
   nonce: z.string(),
+  hd: z.string().optional(),
 });
 
 export type GoogleCredentials = { clientId: string; clientSecret: string };
@@ -68,7 +69,7 @@ export class GoogleOAuthLogin implements GoogleLogin {
       });
       const claims = claimsSchema.parse(payload);
       if (claims.nonce !== challenge.nonce) throw new Error("Nonce tidak cocok");
-      return { sub: claims.sub, email: claims.email };
+      return { sub: claims.sub, email: claims.email, hostedDomain: claims.hd || null };
     } catch (error) {
       throw new ExternalServiceError("Login Google gagal diperiksa.", { cause: error });
     }

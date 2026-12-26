@@ -9,7 +9,16 @@ import type {
 } from "@cic/contracts";
 import type { Actor } from "../../../kernel/actor";
 
-export type GoogleProfile = { sub: string; email: string };
+export type GoogleProfile = {
+  sub: string;
+  /** Sudah `email_verified`, tetapi belum tentu dijamin Google. Lihat `isGoogleAuthoritative`. */
+  email: string;
+  /** Domain Google Workspace, atau null untuk akun pribadi. */
+  hostedDomain: string | null;
+};
+
+/** Yang dicatat di audit. Alasan yang hanya ada di sini tidak pernah dikirim ke browser. */
+export type LoginDenial = LoginFailure | "email-tidak-dijamin";
 
 export type LoginChallenge = { state: string; nonce: string; codeVerifier: string };
 
@@ -56,9 +65,13 @@ export interface SessionRepository {
   findActive(userId: string, locator: string, at: number): Promise<SessionKey | null>;
   revokeOther(userId: string, currentHash: string, targetHash: string, at: number): Promise<void>;
   findAccount(sub: string, emailNormalized: string): Promise<LoginAccount | null>;
-  /** Membuat sesi, menautkan akun Google, dan mencatat login sebagai satu kesatuan. */
+  /**
+   * Membuat sesi, menautkan akun Google, dan mencatat login sebagai satu kesatuan. Melempar
+   * `StaleVersionError` tanpa menyimpan apa pun bila akunnya sudah tertaut ke akun Google lain atau
+   * dinonaktifkan sejak dibaca.
+   */
   start(session: NewSession, googleSub: string | null): Promise<void>;
-  recordDenied(reason: LoginFailure, userId: string | null, at: number): Promise<void>;
+  recordDenied(reason: LoginDenial, userId: string | null, at: number): Promise<void>;
   /** Null bila sesi tidak ada, sudah dicabut, atau akunnya nonaktif. */
   find(idHash: string): Promise<StoredSession | null>;
   touch(idHash: string, at: number): Promise<void>;

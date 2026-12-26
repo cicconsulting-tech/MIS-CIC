@@ -1,17 +1,24 @@
 import type { LoginFailure } from "@cic/contracts";
 import type { Actor } from "../../../kernel/actor";
-import { normalizeEmail } from "../domain/email";
+import { StaleVersionError } from "../../../kernel/app-error";
+import { isGoogleAuthoritative, normalizeEmail } from "../domain/email";
 import { isSessionAlive, needsTouch, SESSION_MAX_MS } from "../domain/session";
-import type { GoogleProfile, LoginAccount, SessionRepository } from "./ports";
+import type { GoogleProfile, LoginAccount, LoginDenial, SessionRepository } from "./ports";
 import { hashToken, randomToken } from "./tokens";
 
 type Dependencies = { userAgent?: string | null; sessions: SessionRepository; now: () => number };
 
 export type LoginResult = { ok: true; token: string } | { ok: false; reason: LoginFailure };
 
-function denialReason(account: LoginAccount | null, sub: string): LoginFailure | null {
+function denialReason(
+  account: LoginAccount | null,
+  { sub, email, hostedDomain }: GoogleProfile,
+): LoginDenial | null {
   // Pintu ini hanya untuk pengguna internal. Pintu member dibuat bersama pendaftarannya.
   if (account?.realm !== "internal") return "belum-terdaftar";
+  // Sebelum keadaan akunnya diperiksa: pemilik email yang tidak dijamin tidak boleh mengetahuinya.
+  if (account.googleSub !== sub && !isGoogleAuthoritative(email, hostedDomain))
+    return "email-tidak-dijamin";
   if (account.status !== "active") return "akun-nonaktif";
   if (account.googleSub && account.googleSub !== sub) return "akun-google-berbeda";
   return null;
@@ -33,14 +40,27 @@ async function startSession(
 
 export function createLoginWithGoogle(deps: Dependencies) {
   return async (profile: GoogleProfile): Promise<LoginResult> => {
-    const account = await deps.sessions.findAccount(profile.sub, normalizeEmail(profile.email));
-    const reason = denialReason(account, profile.sub);
-    if (reason || !account) {
-      const denied = reason ?? "belum-terdaftar";
+    const read = () => deps.sessions.findAccount(profile.sub, normalizeEmail(profile.email));
+    const deny = async (
+      denied: LoginDenial,
+      account: LoginAccount | null,
+    ): Promise<LoginResult> => {
       await deps.sessions.recordDenied(denied, account?.id ?? null, deps.now());
-      return { ok: false, reason: denied };
+      // Jawabannya sama dengan email yang memang tidak terdaftar.
+      return { ok: false, reason: denied === "email-tidak-dijamin" ? "belum-terdaftar" : denied };
+    };
+
+    const account = await read();
+    const reason = denialReason(account, profile);
+    if (reason || !account) return deny(reason ?? "belum-terdaftar", account);
+    try {
+      return { ok: true, token: await startSession(deps, account.id, profile.sub) };
+    } catch (error) {
+      if (!(error instanceof StaleVersionError)) throw error;
+      // Didahului login lain, atau akunnya baru dinonaktifkan. Tautan yang sudah ada tetap berlaku.
+      const latest = await read();
+      return deny(denialReason(latest, profile) ?? "gangguan", latest);
     }
-    return { ok: true, token: await startSession(deps, account.id, profile.sub) };
   };
 }
 

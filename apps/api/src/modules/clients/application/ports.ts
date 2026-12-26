@@ -10,6 +10,7 @@ import type {
   CrmBoardQuery,
   CrmColumnQuery,
   CrmSettings,
+  DashboardClients,
   FollowUp,
   FollowUpChannel,
   OptionSet,
@@ -124,6 +125,20 @@ export interface CrmBoardReader {
   ): Promise<BoardData>;
   /** Hanya kolom ini. `columns` kosong bila kolomnya tidak ada. */
   loadColumn(key: string, view: CrmColumnQuery & FollowUpScope): Promise<BoardColumns>;
+}
+
+export interface ClientSummaryReader {
+  /**
+   * Tanpa klien terarsip. `followUpsOf` adalah PIC yang follow up-nya disebut; bila null, follow up
+   * tidak dibaca sama sekali.
+   */
+  load(about: {
+    newSince: number;
+    today: string;
+    followUpsOf: string | null;
+  }): Promise<
+    Omit<DashboardClients, "stages"> & { stages: { key: StageKey; label: string; total: number }[] }
+  >;
 }
 
 export type FollowUpEntry = {

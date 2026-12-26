@@ -1,8 +1,9 @@
 import { env } from "cloudflare:workers";
 import { EXPECTED_ACTOR_HEADER, loginOptionsSchema, meResponseSchema } from "@cic/contracts";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app";
 import { authServices } from "../src/composition-root";
+import { ExternalServiceError } from "../src/kernel/app-error";
 import type { GoogleProfile } from "../src/modules/identity/application/ports";
 import { addUser, clearIdentity } from "./fixtures";
 
@@ -108,6 +109,42 @@ describe("login Google", () => {
     expect(forged.headers.get("Location")).toContain("gagal=gangguan");
     const bare = await call("/auth/google/callback?code=kode&state=");
     expect(bare.headers.get("Location")).toContain("gagal=gangguan");
+  });
+});
+
+describe("log login", () => {
+  it.each([
+    ["berhasil", { sub: "rahasia-sub", email: "ana@contoh.test" }],
+    ["ditolak", { sub: "rahasia-sub", email: "rahasia-email@contoh.test" }],
+    [
+      "gagal",
+      new ExternalServiceError("rahasia-pesan", {
+        cause: Object.assign(new Error("rahasia-token"), { name: "rahasia-nama" }),
+      }),
+    ],
+  ] as const)("tidak memuat kode, state, cookie, atau identitas saat %s", async (_, next) => {
+    const lines: string[] = [];
+    for (const level of ["info", "warn", "error"] as const)
+      vi.spyOn(console, level).mockImplementation((line) => void lines.push(String(line)));
+    profile = next;
+    const start = await call("/auth/google/start");
+    const state = new URL(start.headers.get("Location") ?? "").searchParams.get("state") ?? "";
+    const response = await call(`/auth/google/callback?code=rahasia-kode&state=${state}`, {
+      headers: { Cookie: cookiesOf(start) },
+    });
+    vi.restoreAllMocks();
+    const output = lines.join("\n");
+    const session = /cic_session=([^;]+)/.exec(cookiesOf(response))?.[1];
+    expect(output).toContain('"route":"/auth/google/callback"');
+    expect(output).not.toMatch(/rahasia|contoh\.test|code=|state=/);
+    for (const value of [
+      state,
+      session,
+      ...cookiesOf(start)
+        .split(/[=.;]/)
+        .filter((v) => v.length > 20),
+    ])
+      if (value) expect(output).not.toContain(value);
   });
 });
 

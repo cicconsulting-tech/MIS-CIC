@@ -1,7 +1,9 @@
 import type { ErrorCode, ErrorResponse } from "@cic/contracts";
 import type { Context } from "hono";
+import { routePath } from "hono/route";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { AppError, NotFoundError, ValidationError } from "../../kernel/app-error";
+import { errorCategory } from "../logging/error-category";
 import { log } from "../logging/logger";
 import type { HttpEnv } from "./http-env";
 
@@ -41,9 +43,10 @@ export function handleError(error: Error, c: Context<HttpEnv>): Response {
 
   log("error", "http.unhandled", {
     requestId,
-    errorName: error.name,
-    errorMessage: error.message,
-    stack: error.stack,
+    category: errorCategory(error),
+    method: c.req.method,
+    route: routePath(c, -1),
+    status: STATUS.INTERNAL,
   });
   const body: ErrorResponse = {
     error: {

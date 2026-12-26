@@ -526,7 +526,8 @@ Berlaku untuk semua tugas: test berhasil, input salah, tanpa login, peran salah,
   - Memulihkan klien tidak mengubah tanggal dibuatnya.
   - Dihitung di server, dan berbeda dari jumlah klien yang sedang di tahap Klien Baru. Beranda memakai hitungan yang sama dengan papan CRM (`startOfWeek` dan `NEW_SINCE`), bukan membuat yang kedua.
   - Query-nya hanya memakai batas awal. Batas akhirnya selalu terpenuhi, karena `created_at` diisi jam server dan tidak bisa berada di masa depan. Bila kelak tanggal itu bisa diisi dari impor, batas akhirnya wajib ditambahkan.
-- **Tergantung:** P4-09, P4-13. **Branch:** `feature/dashboard-summary`.
+- **Status:** dikerjakan di [Sprint Dashboard-01](SPRINT_DASHBOARD_01.md), atas permintaan pemilik proyek 27 Desember 2026. Kartu member baru menyusul bersama P4-13.
+- **Tergantung:** P4-09; P4-13 hanya untuk member baru. **Branch:** `feature/internal-dashboard`.
 
 ### P4-16 Tinjauan akhir dan UAT · M
 

@@ -4,6 +4,7 @@ import type {
   ConsultantFormOption,
   ConsultantListQuery,
   ConsultantSummary,
+  DashboardConsultants,
   LinkableUser,
   OwnConsultant,
   Page,
@@ -20,6 +21,10 @@ export interface ConsultantRepository {
   findByUserId(userId: string): Promise<Consultant | null>;
   /** Termasuk pilihan lama nonaktif untuk validasi saat penyuntingan. */
   loadReferences(selection: ConsultantSelection): Promise<ConsultantReferences>;
+}
+
+export interface ConsultantSummaryReader {
+  count(): Promise<DashboardConsultants>;
 }
 
 /** Daftar selalu tanpa kontak. Hak pencarian kontak ditentukan oleh use case, di luar input HTTP. */

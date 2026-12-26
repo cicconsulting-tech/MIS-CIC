@@ -37,6 +37,19 @@ const profile = {
   personalMeetingUrl: null as string | null,
 };
 const MANAGER = ["consultants.read", "consultants.manage", "consultants.private.read"];
+const SUMMARY = {
+  today: "2026-12-27",
+  consultants: {
+    total: 52,
+    available: 40,
+    expertise: {
+      consultants: 0,
+      assignments: 0,
+      top: [],
+      others: { categories: 0, assignments: 0 },
+    },
+  },
+};
 type Answer = Response | Promise<Response>;
 const json = (data: unknown) => Response.json({ data });
 const mismatch = () => denied(409, "ACTOR_MISMATCH", "Akun yang masuk sudah berganti.");
@@ -72,6 +85,12 @@ function start(
     {
       "GET /api/v1/me": () => server.me(),
       "GET /api/v1/me/consultant-profile": () => server.read?.() ?? json(server.current),
+      // Seperti server: bagian konsultan butuh cakupan all, dan pembuka layarnya harus disebut.
+      "GET /api/v1/dashboard/summary": () => {
+        if (!permissions.includes("consultants.read"))
+          return denied(403, "FORBIDDEN", "Ditolak server.");
+        return askedBy("/dashboard/summary").at(-1) === "u1" ? json(SUMMARY) : mismatch();
+      },
       "PATCH /api/v1/me/consultant-profile": save,
       "PUT /api/v1/me/consultant-profile/availability": save,
       "GET /api/v1/regions/provinces": () =>
@@ -91,6 +110,11 @@ function start(
 }
 const requests = (method: string) =>
   vi.mocked(fetch).mock.calls.filter(([, init]) => (init?.method ?? "GET") === method);
+/** Pengguna yang disebut setiap permintaan baca ke alamat ini, menurut urutannya. */
+const askedBy = (path: string) =>
+  requests("GET")
+    .filter(([url]) => String(url).split("?")[0] === `/api/v1${path}`)
+    .map(([, init]) => new Headers(init?.headers).get(EXPECTED_ACTOR_HEADER));
 const writes = () =>
   [...requests("PATCH"), ...requests("PUT")].map(([url, init]) => ({
     url: String(url).replace("/api/v1/me/consultant-profile", ""),
@@ -304,13 +328,48 @@ describe("sakelar Bersedia", () => {
     expect(writes()).toHaveLength(1);
   });
 
-  it("tidak meminta data untuk pengelola yang bukan konsultan", async () => {
-    start("/app", null, MANAGER);
-    await screen.findByRole("link", { name: "Konsultan" });
-    expect(screen.queryByRole("switch")).toBeNull();
-    // Beranda membaca ringkasannya sendiri; profil konsultan tidak ikut diminta.
-    const asked = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
-    expect([...new Set(asked)].sort()).toEqual(["/api/v1/dashboard/summary", "/api/v1/me"]);
+  /** Beranda dan sakelar header membaca alamat yang berbeda, masing-masing menurut izinnya. */
+  describe("yang dibaca saat Beranda dibuka", () => {
+    const home = async (permissions: string[]) => {
+      start("/app", profile, permissions);
+      await screen.findByRole("heading", { name: "Selamat datang, Rahma" });
+    };
+    const summaryShown = () =>
+      screen.findByRole("link", { name: /^Konsultan bersedia, dari 52\s*40$/ });
+
+    it.each([
+      ["pengelola", MANAGER],
+      ["yang hanya melihat semua konsultan", ["consultants.read"]],
+    ])("%s: ringkasan atas namanya, tanpa profil pribadi", async (_, permissions) => {
+      await home(permissions);
+      expect(await summaryShown()).toBeTruthy();
+      expect(askedBy("/dashboard/summary")).toEqual(["u1"]);
+      expect(askedBy("/me/consultant-profile")).toEqual([]);
+      expect(screen.queryByRole("switch")).toBeNull();
+    });
+
+    it("Konsultan: profil pribadinya, tanpa ringkasan Tim Pusat", async () => {
+      await home(CONSULTANT);
+      await toggle();
+      expect(askedBy("/me/consultant-profile")).toHaveLength(1);
+      expect(askedBy("/dashboard/summary")).toEqual([]);
+    });
+
+    it("pengelola sekaligus konsultan: keduanya", async () => {
+      await home([...MANAGER, ...CONSULTANT]);
+      await toggle();
+      expect(await summaryShown()).toBeTruthy();
+      expect(askedBy("/me/consultant-profile")).toHaveLength(1);
+      expect(askedBy("/dashboard/summary")).toEqual(["u1"]);
+    });
+
+    it("tanpa izin konsultan: tidak keduanya", async () => {
+      await home(["users.manage"]);
+      await screen.findByRole("link", { name: "Kelola pengguna" });
+      expect(askedBy("/me/consultant-profile")).toEqual([]);
+      expect(askedBy("/dashboard/summary")).toEqual([]);
+      expect(screen.queryByRole("switch")).toBeNull();
+    });
   });
 });
 

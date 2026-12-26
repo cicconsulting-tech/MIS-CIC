@@ -210,9 +210,10 @@ sesi peminta. Respons memakai `Cache-Control: no-store`.
 
 | Endpoint | Izin (scope `all`) | Jawaban |
 |---|---|---|
-| `GET /api/v1/dashboard/summary` | `clients.read`, lalu setiap bagian menurut izinnya | `{ today, clients?, consultants? }` |
+| `GET /api/v1/dashboard/summary` | `clients.read`, lalu setiap bagian menurut izinnya | `{ today, clients?, agenda?, consultants? }` |
 
 - `clients`: `newThisWeek`, `agreement`, `stages` (semua tahap dengan `isOnBoard`), dan `followUps?`. Hitungannya memakai query papan CRM.
 - `clients.followUps` hanya untuk yang punya `clients.notes.read`: `never` dan `overdue` untuk semua PIC, dan `mine.today` serta `mine.overdue` (`total` dan paling banyak 10 `items`) untuk pengguna yang masuk. PIC diambil dari sesi, tidak pernah dari input.
-- `consultants`: `total` dan `available`, tanpa profil terarsip.
+- `agenda` juga hanya untuk yang punya `clients.notes.read`: `overdue`, `today`, dan `upcoming` (sampai `until`, 10 hari ke depan, WIB), masing-masing `total` dan paling banyak 5, 10, dan 10 `items`. Setiap item punya `kind`; sekarang hanya `follow_up`, dari semua PIC. Sumber lain menambah jenisnya di `agendaItemSchema` bersama fitur dan izinnya sendiri.
+- `consultants`: `total` dan `available`, tanpa profil terarsip, dan `expertise` dari konsultan yang bersedia (paling banyak 50).
 - Bagian yang tidak diizinkan **tidak ada**, bukan nol. Tanpa satu pun bagian: 403.

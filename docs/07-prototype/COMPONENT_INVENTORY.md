@@ -86,7 +86,8 @@ Setiap komponen di bawah, kecuali yang tertulis lain, punya **test wajib**: tamp
 | `JourneyTracker`, `ResultCard` | portal | 9 | `StatusBadge` |
 | `LandingSections`, `LandingSettingsForm` | landing | 9 | `PublicLayout`, `Switch` |
 | `CompensationTable`, `InstallmentList` | finance | 10 | `DataTable` |
-| `RegionMap`, `ExpertiseDonut`, `JourneyFunnel` | reporting | 11 | `IndonesiaMap`, `Sparkline` |
+| `UpcomingAgenda`, `ClientJourney`, `ExpertiseDonut` | home | 4, dibuat di Sprint Dashboard-01 | `Panel`, `StatusBadge`, `LoadingSkeleton` |
+| `RegionMap` | reporting | 11 | `IndonesiaMap`, `Sparkline` |
 
 ## 5. Implementasi Phase 2B.2 (22 Desember 2026)
 

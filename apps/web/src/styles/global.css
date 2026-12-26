@@ -100,6 +100,9 @@
   --color-chart-6: #9db7e0;
   --color-chart-7: #ffd1a8;
 
+  /* Titik jenis agenda; hanya non-teks. */
+  --color-agenda-follow-up: #14a37f;
+
   /* Sudut: kontrol, kotak, panel atau modal, bottom sheet */
   --radius-control: 10px;
   --radius-card: 14px;

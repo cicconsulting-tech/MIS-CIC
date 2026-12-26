@@ -84,6 +84,7 @@ function parseCommands(text) {
   let word = "";
   let started = false;
   let quote = "";
+  let argumentArray = false;
   const endWord = () => {
     if (started) commands.at(-1).push(word);
     word = "";
@@ -96,9 +97,23 @@ function parseCommands(text) {
     } else if (char === '"' || char === "'") {
       quote = char;
       started = true;
+    } else if (
+      char === "(" &&
+      word === "@" &&
+      /^start-process$/i.test(commands.at(-1)[0] ?? "") &&
+      /^-(?:argumentlist|args)$/i.test(commands.at(-1).at(-1) ?? "")
+    ) {
+      word = "";
+      started = false;
+      argumentArray = true;
+    } else if (char === ")" && argumentArray) {
+      endWord();
+      argumentArray = false;
     } else if (/[;&|\n(){}]/.test(char)) {
       endWord();
       commands.push([]);
+    } else if (char === "," && /^start-process$/i.test(commands.at(-1)[0] ?? "")) {
+      endWord();
     } else if (/\s/.test(char)) {
       endWord();
     } else {
@@ -179,26 +194,147 @@ function ghProblem(args) {
   return null;
 }
 
+const WRANGLER =
+  /(^|[\\/])(?:wrangler(?:\.(?:exe|cmd|bat|ps1|cjs|mjs|js)|@[^\\/\s]+)?|wrangler[\\/]wrangler-dist[\\/]cli\.js)$/i;
+const SHELL = /(^|[\\/])(?:bash|sh|zsh|pwsh|powershell|cmd)(?:\.exe)?$/i;
+const SHELL_COMMAND = /^(?:-[a-z]*c|-command|\/c|\/k)$/i;
+const NPM = /(^|[\\/])npm(?:\.(?:exe|cmd|ps1))?$/i;
+const OUTPUT_ONLY =
+  /^(?:echo|printf|write-(?:output|host|information|verbose|debug|warning|error))$/i;
+
+function wrappedCommand(words) {
+  const shell = words.findIndex((word) => SHELL.test(word));
+  if (shell !== -1) {
+    const flag = words.findIndex((word, index) => index > shell && SHELL_COMMAND.test(word));
+    if (flag !== -1) return words[flag + 1];
+  }
+
+  const npm = words.findIndex((word) => NPM.test(word));
+  if (npm !== -1 && words[npm + 1] === "exec") {
+    for (let index = npm + 2; index < words.length && words[index] !== "--"; index++) {
+      const word = words[index];
+      if (word === "--call" || word === "-c") return words[index + 1];
+      if (word.startsWith("--call=")) return word.slice("--call=".length);
+    }
+  }
+}
+
+function startProcessWranglerArgs(words) {
+  if (!/^start-process$/i.test(words[0])) return null;
+  const filePath = words.findIndex((word) => /^-filepath$/i.test(word));
+  const executable = words[filePath === -1 ? 1 : filePath + 1];
+  if (!WRANGLER.test(executable ?? "")) return null;
+
+  const args = words.findIndex((word) => /^-(?:argumentlist|args)$/i.test(word));
+  // Start-Process menggabungkan elemen ArgumentList dengan spasi sebelum proses baru membacanya.
+  return args === -1 ? [] : parseCommands(words.slice(args + 1).join(" ")).flat();
+}
+
+const WRANGLER_VALUE_OPTIONS = new Set([
+  "--config",
+  "-c",
+  "--cwd",
+  "--env",
+  "-e",
+  "--persist-to",
+  "--command",
+  "--file",
+  "--output",
+  "--table",
+  "--from",
+  "--filter",
+]);
+
+function wranglerProblem(args) {
+  const names = [];
+  const flags = [];
+  for (let index = 0; index < args.length; index++) {
+    const argument = args[index];
+    if (argument === "--") {
+      names.push(...args.slice(index + 1));
+      break;
+    }
+    if (!argument.startsWith("-")) {
+      names.push(argument);
+      continue;
+    }
+    let [name, value] = argument.split("=", 2);
+    if (
+      name === "--local" &&
+      value === undefined &&
+      /^(?:true|false)$/.test(args[index + 1] ?? "")
+    ) {
+      value = args[++index];
+    }
+    flags.push({ name, value });
+    if (
+      value === undefined &&
+      WRANGLER_VALUE_OPTIONS.has(name) &&
+      !args[index + 1]?.startsWith("-")
+    )
+      index++;
+  }
+
+  const [group, action, subcommand] = names;
+  const remote = flags.some(({ name }) => name === "--remote" || name === "--preview");
+  const cloud = /^(deploy|deployments|rollback|versions|secret|delete|triggers)$/;
+  if (remote || cloud.test(group)) {
+    return `Perintah Wrangler ke Cloudflare tidak diizinkan lewat Claude. ${OWNER_ONLY}`;
+  }
+  if (group !== "d1") return null;
+
+  const local =
+    flags.some(
+      ({ name, value }) => name === "--local" && (value === undefined || value === "true"),
+    ) &&
+    !flags.some(
+      ({ name, value }) =>
+        name === "--no-local" || (name === "--local" && value !== undefined && value !== "true"),
+    );
+  const localOperation =
+    action === "execute" ||
+    action === "export" ||
+    (action === "migrations" && (subcommand === "apply" || subcommand === "list"));
+  const localOnly = action === "migrations" && subcommand === "create";
+  const help = flags.some(({ name }) => name === "--help" || name === "-h");
+  if (help || localOnly || (local && localOperation)) return null;
+  return `Wrangler D1 hanya diizinkan untuk operasi lokal. ${OWNER_ONLY}`;
+}
+
 /** Alasan perintah ditolak, atau null bila boleh. Ini pagar pengaman, bukan sandbox. */
 export function commandProblem(text, currentBranch) {
   for (const words of parseCommands(text)) {
     if (words.some((word) => /^LEFTHOOK(_EXCLUDE)?=/i.test(word))) {
       return "Pemeriksaan sebelum commit dan push tidak boleh dimatikan.";
     }
-    const program = words.findIndex((word) =>
-      /(^|[\\/])(git|gh|wrangler)(\.exe|\.cmd)?$/i.test(word),
-    );
+    // Hanya abaikan bagian shell ini; perintah berikutnya tetap diperiksa.
+    if (OUTPUT_ONLY.test(words[0])) continue;
+    const payload = wrappedCommand(words);
+    if (payload && /\s/.test(payload)) {
+      const problem = commandProblem(payload, currentBranch);
+      if (problem) return problem;
+    }
+    const processArgs = startProcessWranglerArgs(words);
+    if (processArgs) {
+      const problem = wranglerProblem(processArgs);
+      if (problem) return problem;
+      continue;
+    }
+
+    // pnpm, npm, npx, dan pemanggilan lewat path tetap menyebut executable/package Wrangler.
+    for (const [index, word] of words.entries()) {
+      if (!WRANGLER.test(word)) continue;
+      const problem = wranglerProblem(words.slice(index + 1));
+      if (problem) return problem;
+    }
+
+    const program = words.findIndex((word) => /(^|[\\/])(git|gh)(\.exe|\.cmd)?$/i.test(word));
     if (program === -1) continue;
     const args = words.slice(program + 1);
     const name = words[program].toLowerCase();
 
     let problem = null;
-    if (/wrangler/.test(name)) {
-      const risky = /^(deploy|deployments|rollback|versions|secret|delete|triggers)$/;
-      if (args.includes("--remote") || args.some((arg) => risky.test(arg))) {
-        problem = `Deploy dan database di Cloudflare tidak diubah lewat Claude. ${OWNER_ONLY}`;
-      }
-    } else if (/gh(\.exe|\.cmd)?$/.test(name)) {
+    if (/gh(\.exe|\.cmd)?$/.test(name)) {
       problem = ghProblem(args);
     } else {
       // Opsi umum sebelum nama perintah, misalnya `git -C folder push`.

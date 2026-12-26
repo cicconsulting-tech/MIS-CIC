@@ -2,23 +2,25 @@
 
 **Tujuan:** semua fitur [EOR](EARLY_OPERATIONAL_RELEASE.md) terpasang dan terverifikasi di development, untuk membuka gerbang A pada 7–8 Januari 2027. Aturan mainnya di [GIT_WORKFLOW bagian 9](../05-development/GIT_WORKFLOW.md#9-batch-uat-dan-pemasangan-development).
 
+**Status sprint:** **Deployed, belum Verified** sejak 26 Desember 2026. Development menjalankan `0e289db` dengan migration `0010`: 10 migration dan 23 trigger, smoke test 8 dari 8. Yang tersisa ada di [Batch UAT M1](BATCH_UAT_M1.md#langkah-pemilik). Production tetap **NO-GO**, walau PR #126 sudah digabung ke `main`; alasannya di [PROGRESS](PROGRESS.md#lingkungan).
+
 ## Tugas
 
 | Tugas | Status | Pull Request | Tinjauan independen |
 |---|---|---|---|
-| P4-08A Jumlah kartu per kolom | Integrated | #116 | Codex: GO, `26452f0` |
-| TD-08 dan penutupan impor/ekspor massal | Integrated | #120 | Claude: GO, `bd8dac1`; dua temuan ringan di TD-22 |
-| TD-18 Perpindahan yang menunggu | **Integrated, belum Verified** | #119, #121, #122 | **Tertunda.** Codex: NO-GO untuk #119; perbaikannya baru diperiksa penulisnya sendiri |
-| [P4-09 Follow up](PHASE_4_PLAN.md#p4-09-follow-up--m) | **Integrated, belum Verified**, dengan migration `0010` | #124 | **Tertunda**, di akhir sprint |
+| P4-08A Jumlah kartu per kolom | Deployed | #116 | Codex: GO, `26452f0` |
+| TD-08 dan penutupan impor/ekspor massal | Deployed | #120 | Claude: GO, `bd8dac1`; dua temuan ringan di TD-22 |
+| TD-18 Perpindahan yang menunggu | **Deployed, belum Verified** | #119, #121, #122 | Codex: NO-GO untuk #119, lalu tanpa temuan sedang atau lebih di `0e289db`, menurut pemilik proyek |
+| [P4-09 Follow up](PHASE_4_PLAN.md#p4-09-follow-up--m) | **Deployed, belum Verified**, dengan migration `0010` | #124 | Codex: tanpa temuan sedang atau lebih di `0e289db`, menurut pemilik proyek |
 
 ## Akhir sprint
 
 Dimulai sesudah semua tugas Integrated. Berurutan:
 
-- [ ] Tinjauan independen Codex untuk TD-18 (`git diff 2843c95..a77e21b -- apps/web/src/features/clients`) dan P4-09. Temuan sedang atau lebih diperbaiki dulu.
+- [x] Tinjauan independen Codex untuk TD-18 (`git diff 2843c95..a77e21b -- apps/web/src/features/clients`) dan P4-09. Temuan sedang atau lebih diperbaiki dulu.
 - [ ] `pnpm check` lulus di komputer sendiri pada commit yang akan dipasang, dan CI-nya hijau.
-- [ ] Pemeriksaan sebelum memasang satu batch, termasuk titik pemulihan D1.
-- [ ] **Sebelum migration `0010`**, pemilik akun menjalankan query baca ini di Console database tujuan. Lanjut hanya bila hasilnya `0, 0, 0`. Bila tidak, berhenti: jangan mengubah atau menghapus datanya, dan putuskan lebih dulu bersama pemilik proyek.
+- [x] Pemeriksaan sebelum memasang satu batch, termasuk titik pemulihan D1.
+- [x] **Sebelum migration `0010`**, pemilik akun menjalankan query baca ini di Console database tujuan. Lanjut hanya bila hasilnya `0, 0, 0`. Bila tidak, berhenti: jangan mengubah atau menghapus datanya, dan putuskan lebih dulu bersama pemilik proyek.
 
   ```sql
   SELECT (SELECT COUNT(*) FROM client_followups) AS semua,
@@ -28,7 +30,7 @@ Dimulai sesudah semua tugas Integrated. Berurutan:
       WHERE f.done_at IS NULL AND (c.archived_at IS NOT NULL
         OR c.crm_stage_id IN ('stage-completed', 'stage-lost'))) AS klien_berhenti;
   ```
-- [ ] Satu pemasangan development atas persetujuan pemilik proyek, lalu smoke test.
+- [x] Satu pemasangan development atas persetujuan pemilik proyek, lalu smoke test.
 - [ ] **Data acuan siap di development:** Super Admin memastikan Asal Kelas, Angkatan, dan Expertise masing-masing punya pilihan aktif, lewat **Kategori & Pilihan** dan [panduannya](../04-infrastructure/MASTER_DATA_SETUP.md). Tidak lewat kode, seed, atau Console. Daftar resminya ditentukan Super Admin; di production diisi sesudah data asli diizinkan (E13 di EOR).
 - [ ] [Batch UAT M1](BATCH_UAT_M1.md), beserta CPU dan pemeriksaan keamanan (E5 sampai E9 di EOR).
 - [ ] Perbaikan temuan dan uji ulang yang terdampak saja.

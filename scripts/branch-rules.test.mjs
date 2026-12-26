@@ -181,6 +181,19 @@ const wrappers = {
   "Start-Process, array": (command) =>
     `Start-Process -WindowStyle Hidden -FilePath npx -ArgumentList @(${list(command)}) -Wait`,
   "Start-Process, titik dua": (command) => `saps npx -ArgumentList:"${command}"`,
+  "Start-Process, hasil disimpan": (command) =>
+    `$p = Start-Process npx -ArgumentList "${command}" -PassThru`,
+  "Start-Process, disimpan tanpa spasi": (command) =>
+    `$p=Start-Process npx -ArgumentList "${command}" -PassThru`,
+  "Start-Process, dibuang ke $null": (command) => `$null = Start-Process npx "${command}"`,
+  "Start-Process, variabel berkurung": (command) =>
+    `\${p} = Start-Process npx -ArgumentList ${list(command)}`,
+  "Start-Process, variabel bertipe dan berantai": (command) =>
+    `[object]$a = $script:b = Start-Process wrangler -ArgumentList "${argumentsOf(command)}"`,
+  "Start-Process, nama modul lengkap": (command) =>
+    `Microsoft.PowerShell.Management\\Start-Process npx -ArgumentList "${command}"`,
+  "Start-Process, modul dan variabel": (command) =>
+    `$p = Microsoft.PowerShell.Management\\Start-Process npx "${command}" -Wait`,
   "Start-Process, shell bersarang": (command) =>
     `Start-Process powershell -ArgumentList "-Command ${command}"`,
 };

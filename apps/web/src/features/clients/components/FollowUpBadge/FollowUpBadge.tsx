@@ -1,6 +1,6 @@
 import type { FollowUpMarker } from "@cic/contracts";
 import { StatusBadge, type StatusTone } from "@/components/atoms/Badge";
-import { formatDay } from "../../labels";
+import { formatDay } from "@/lib/calendar-day";
 
 const looks: Record<FollowUpMarker["status"], { label: string; tone: StatusTone }> = {
   never: { label: "Belum di-follow up", tone: "attention" },

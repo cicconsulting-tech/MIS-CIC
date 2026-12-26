@@ -24,10 +24,7 @@ const stages = (lead: number, agreement: number, lost: number) => [
 const followUps = {
   never: 2,
   overdue: 7,
-  mine: {
-    today: { total: 1, items: [item("k1", "Kopi Satu", "2026-12-27")] },
-    overdue: { total: 12, items: [item("k2", "Toko Dua", "2026-12-20")] },
-  },
+  mine: { today: 1, overdue: 12, next: item("k2", "Toko Dua", "2026-12-20") },
 };
 const clients = {
   newThisWeek: 3,
@@ -55,10 +52,15 @@ const agenda = {
     ],
   },
 };
-const expertise = [
-  { id: "e1", label: "Pemasaran", total: 15 },
-  { id: "e2", label: "SDM", total: 11 },
-];
+const expertise = {
+  consultants: 20,
+  assignments: 40,
+  top: [
+    { id: "e1", label: "Pemasaran", isActive: true, total: 15 },
+    { id: "e2", label: "SDM", isActive: false, total: 5 },
+  ],
+  others: { categories: 53, assignments: 20 },
+};
 const FULL = {
   today: "2026-12-27",
   clients,
@@ -77,7 +79,9 @@ function open(permissions = CENTRAL, reply: Replies[string] = () => ok(FULL)) {
       "GET /api/v1/me": () => ok(user),
       // Seperti server: izinnya diperiksa di setiap permintaan.
       [`GET ${URL}`]: () =>
-        user.scopes["clients.read"] === "all" ? reply() : denied(403, "FORBIDDEN", "Ditolak."),
+        [user.scopes["clients.read"], user.scopes["consultants.read"]].includes("all")
+          ? reply()
+          : denied(403, "FORBIDDEN", "Ditolak."),
     },
     client,
   );
@@ -106,14 +110,26 @@ describe("Beranda Tim Pusat", () => {
     expect(screen.getByText(/Ringkasan per 27 Des 2026/)).toBeTruthy();
   });
 
-  it("follow up saya memisahkan hari ini dan terlambat, dan menyebut yang tidak tampil", async () => {
+  it("follow up saya: dua angka dan satu pintasan, bukan daftar", async () => {
     open();
     const mine = within(await panel("Follow up saya"));
-    expect((await mine.findByRole("link", { name: /Kopi Satu/ })).getAttribute("href")).toBe(
-      "/app/klien/k1",
+    const next = await mine.findByRole("link", { name: /lewat tenggat.*Toko Dua.*20 Des 2026/i });
+    expect(next.getAttribute("href")).toBe("/app/klien/k2");
+    expect(mine.getAllByRole("link")).toHaveLength(1);
+    expect(mine.queryByRole("list")).toBeNull();
+    expect(mine.getAllByRole("definition").map(({ textContent }) => textContent)).toEqual([
+      "1",
+      "12",
+    ]);
+  });
+
+  it("follow up saya tanpa yang lewat tenggat mengarah ke yang hari ini", async () => {
+    const mine = { today: 2, overdue: 0, next: item("k1", "Kopi Satu", "2026-12-27") };
+    open(CENTRAL, () =>
+      ok({ ...FULL, clients: { ...clients, followUps: { ...followUps, mine } } }),
     );
-    expect(mine.getByRole("link", { name: /Toko Dua.*20 Des 2026/ })).toBeTruthy();
-    expect(mine.getByText(/Menampilkan 1 dari 12/)).toBeTruthy();
+    const found = within(await panel("Follow up saya"));
+    expect(await found.findByRole("link", { name: /Berikutnya hari ini.*Kopi Satu/ })).toBeTruthy();
   });
 
   it("setiap tahap membuka Data Klien dengan saringannya, termasuk tahap akhir", async () => {
@@ -144,25 +160,33 @@ describe("Beranda Tim Pusat", () => {
     expect(found.queryByText(/rapat|konsultasi|tenggat QA/i)).toBeNull();
   });
 
-  it("expertise menyebut angkanya dan membuka konsultan dengan saringannya", async () => {
+  it("expertise: unit hitung, jumlah orang, persentase, nonaktif, dan Lainnya", async () => {
     open();
     const found = within(await panel("Expertise konsultan"));
-    expect((await found.findByRole("link", { name: "Pemasaran · 15" })).getAttribute("href")).toBe(
-      "/app/konsultan?expertise=e1",
-    );
+    const first = await found.findByRole("link", { name: "Pemasaran · 15 (37,5%)" });
+    expect(first.getAttribute("href")).toBe("/app/konsultan?expertise=e1");
+    expect(found.getAllByRole("listitem").map(({ textContent }) => textContent)).toEqual([
+      "Pemasaran · 15 (37,5%)",
+      "SDM (nonaktif) · 5 (12,5%)",
+      "Lainnya (53 expertise) · 20 (50%)",
+    ]);
+    expect(found.queryByRole("link", { name: /Lainnya/ })).toBeNull();
+    expect(
+      found.getByText((_, element) =>
+        /^40 penetapan expertise dari 20 konsultan bersedia$/.test(
+          element?.tagName === "P" ? (element.textContent ?? "") : "",
+        ),
+      ),
+    ).toBeTruthy();
+    expect(found.getByText(/dihitung sekali per konsultan/)).toBeTruthy();
   });
 
-  it("expertise yang lebih dari tujuh digabung, tanpa warna yang berulang", async () => {
-    const many = Array.from({ length: 10 }, (_, index) => ({
-      id: `e${index}`,
-      label: `Bidang ${index}`,
-      total: 10 - index,
-    }));
-    open(CENTRAL, () => ok({ ...FULL, consultants: { ...FULL.consultants, expertise: many } }));
-    const found = within(await panel("Expertise konsultan"));
-    expect(await found.findByText(/4 lainnya/)).toBeTruthy();
-    expect(found.getAllByRole("listitem")).toHaveLength(7);
-    expect(found.getByText("4 lainnya ·", { exact: false }).textContent).toBe("4 lainnya · 10");
+  it("bersedia tanpa expertise tidak disebut tidak ada yang bersedia", async () => {
+    const none = { categories: 0, assignments: 0 };
+    const empty = { consultants: 0, assignments: 0, top: [], others: none };
+    open(CENTRAL, () => ok({ ...FULL, consultants: { total: 4, available: 3, expertise: empty } }));
+    expect(await screen.findByText(/3 konsultan bersedia, tetapi belum ada/)).toBeTruthy();
+    expect(screen.queryByText("Belum ada konsultan yang bersedia.")).toBeNull();
   });
 
   // Tailwind hanya menyertakan variabel yang namanya tertulis utuh. Tanpa itu, donat tampil kosong
@@ -186,18 +210,26 @@ describe("Beranda Tim Pusat", () => {
       ok({
         ...FULL,
         agenda: { until: "2027-01-06", overdue: none, today: none, upcoming: none },
-        consultants: { total: 0, available: 0, expertise: [] },
+        consultants: {
+          total: 0,
+          available: 0,
+          expertise: {
+            consultants: 0,
+            assignments: 0,
+            top: [],
+            others: { categories: 0, assignments: 0 },
+          },
+        },
         clients: {
           newThisWeek: 0,
           agreement: { reached: 0, total: 0 },
           stages: stages(0, 0, 0),
-          followUps: { never: 0, overdue: 0, mine: { today: none, overdue: none } },
+          followUps: { never: 0, overdue: 0, mine: { today: 0, overdue: 0, next: null } },
         },
       }),
     );
     expect(await screen.findByText(/Belum ada klien/)).toBeTruthy();
-    expect(screen.getByText("Tidak ada yang jatuh tempo hari ini.")).toBeTruthy();
-    expect(screen.getByText("Tidak ada yang terlambat.")).toBeTruthy();
+    expect(screen.getByText(/Tidak ada follow up Anda/)).toBeTruthy();
     expect(screen.getByText("Tidak ada agenda dari hari ini sampai Rabu, 6 Jan.")).toBeTruthy();
     expect(screen.getByText("Belum ada konsultan yang bersedia.")).toBeTruthy();
     expect(screen.getByText("–")).toBeTruthy();
@@ -256,6 +288,26 @@ describe("Beranda menurut izin", () => {
     await act(async () => answer(ok({ ...withoutAgenda, clients: rest })));
     expect(await screen.findByText("12,5%")).toBeTruthy();
     expect(main().queryByText(/follow up|agenda/i)).toBeNull();
+  });
+
+  it("tanpa izin klien, bagian konsultan berdiri sendiri, juga saat memuat", async () => {
+    let answer: (response: Response) => void = () => {};
+    open(
+      ["consultants.read"],
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    await screen.findByText("Memuat expertise konsultan…");
+    const nothingAboutClients = () =>
+      expect(main().queryByText(/klien|follow up|agenda|konversi/i)).toBeNull();
+    nothingAboutClients();
+    await act(async () => answer(ok({ today: FULL.today, consultants: FULL.consultants })));
+    expect(
+      await screen.findByRole("link", { name: /^Konsultan bersedia, dari 52\s*40$/ }),
+    ).toBeTruthy();
+    nothingAboutClients();
   });
 
   it("konsultan hanya mendapat aksi cepatnya, dan ringkasannya tidak diminta", async () => {

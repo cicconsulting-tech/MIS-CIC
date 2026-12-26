@@ -94,8 +94,9 @@ const mismatchedReader = new WeakMap<QueryClient, string | null>();
 /**
  * Membaca data pribadi, dan membuang data lamanya dari cache bila server menolak akses.
  *
- * `actorHeaders` hanya untuk pembacaan lewat POST, misalnya pencarian yang isinya tidak boleh ada di
- * alamat: server memeriksanya seperti penulisan, dan akun yang berganti ditangani sama.
+ * `actorHeaders` untuk route baca yang memakai `sameActor`: pencarian lewat POST, dan pembacaan yang
+ * isinya milik satu orang. Cookie bisa sudah milik orang lain selagi `/me` di sini belum tahu, jadi
+ * server memeriksanya seperti penulisan, dan akun yang berganti ditangani sama.
  */
 export function usePrivateRead() {
   const client = useQueryClient();

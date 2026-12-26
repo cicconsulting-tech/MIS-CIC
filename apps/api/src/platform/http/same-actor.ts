@@ -8,7 +8,8 @@ import type { HttpEnv } from "./http-env";
  * jadi tanpa ini isian satu pengguna bisa tersimpan atas nama pengguna lain yang masuk sesudahnya.
  *
  * Dibandingkan dengan aktor dari request yang sama, sehingga tidak ada jeda antara pemeriksaan dan
- * penyimpanan. Ini bukan pengganti login atau izin, dan header yang tidak ada juga ditolak.
+ * penyimpanan. Dipakai juga oleh pembacaan yang isinya milik satu orang, supaya data pengguna yang
+ * sekarang masuk tidak tampil di layar pengguna sebelumnya. Ini bukan pengganti login atau izin, dan header yang tidak ada juga ditolak.
  */
 export const sameActor = createMiddleware<HttpEnv>(async (c, next) => {
   if (c.req.header(EXPECTED_ACTOR_HEADER) !== c.get("actor").userId)

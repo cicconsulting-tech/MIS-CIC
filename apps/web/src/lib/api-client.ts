@@ -57,7 +57,7 @@ async function request(path: string, options: RequestOptions): Promise<unknown> 
   throw new ApiError(message, response.status, code, requestId, fields);
 }
 
-type GetOptions = Pick<RequestOptions, "signal" | "acceptStatus">;
+type GetOptions = Pick<RequestOptions, "headers" | "signal" | "acceptStatus">;
 
 /** Membaca data. `path` ditulis tanpa `/api/v1`. */
 export async function apiGet<T>(

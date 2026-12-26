@@ -10,10 +10,15 @@ import { MyFollowUps } from "./components/MyFollowUps";
 import { QuickActions } from "./components/QuickActions";
 import { UpcomingAgenda } from "./components/UpcomingAgenda";
 
-/** Ringkasan hanya untuk Tim Pusat. Peran lain, misalnya Konsultan, mendapat aksi cepatnya saja. */
+/**
+ * Ringkasan untuk yang boleh melihat semua klien atau semua konsultan; masing-masing berdiri sendiri.
+ * Peran lain, misalnya Konsultan, mendapat aksi cepatnya saja. Syaratnya sama dengan di API.
+ */
 export default function HomePage() {
   const { data: me } = useMe();
   const can = useCan();
+  const seesClients = can("clients.read", "all");
+  const seesConsultants = can("consultants.read", "all");
   return (
     <>
       <PageHeader
@@ -22,10 +27,11 @@ export default function HomePage() {
       />
       <div className="flex flex-col gap-4">
         <QuickActions />
-        {can("clients.read", "all") && (
+        {(seesClients || seesConsultants) && (
           <CentralSummary
-            seesFollowUps={can("clients.notes.read", "all")}
-            seesConsultants={can("consultants.read", "all")}
+            seesClients={seesClients}
+            seesFollowUps={seesClients && can("clients.notes.read", "all")}
+            seesConsultants={seesConsultants}
           />
         )}
       </div>
@@ -33,17 +39,17 @@ export default function HomePage() {
   );
 }
 
-type Props = { seesFollowUps: boolean; seesConsultants: boolean };
+type Props = { seesClients: boolean; seesFollowUps: boolean; seesConsultants: boolean };
 
 /**
  * Izinnya diterima dari luar, bukan dibaca lewat `useCan`: kunci izin berubah saat cache dikosongkan,
  * dan komponen yang memakai keduanya meminta `/me` lagi sesudah pengguna keluar.
  */
-function CentralSummary({ seesFollowUps, seesConsultants }: Props) {
+function CentralSummary({ seesClients, seesFollowUps, seesConsultants }: Props) {
   const { data, error, isError, isPending, refetch } = useDashboardSummary();
   if (isError) return <ErrorNotice error={error} onRetry={() => refetch()} />;
   // Sesudah dimuat, isinya mengikuti jawaban server. Izin hanya menentukan kerangka saat memuat.
-  const showsClients = isPending || data.clients !== undefined;
+  const showsClients = isPending ? seesClients : data.clients !== undefined;
   const showsConsultants = isPending ? seesConsultants : data.consultants !== undefined;
   const showsAgenda = isPending ? seesFollowUps : data.agenda !== undefined;
   const showsFollowUps = isPending ? seesFollowUps : data.clients?.followUps !== undefined;
@@ -54,6 +60,7 @@ function CentralSummary({ seesFollowUps, seesConsultants }: Props) {
       </p>
       <DashboardFigures
         summary={data}
+        seesClients={seesClients}
         seesFollowUps={seesFollowUps}
         seesConsultants={seesConsultants}
       />
@@ -66,7 +73,7 @@ function CentralSummary({ seesFollowUps, seesConsultants }: Props) {
         )}
         <div className="grid items-start gap-4 wide:auto-cols-fr wide:grid-flow-col">
           {showsClients && <ClientJourney stages={data?.clients?.stages} />}
-          {showsConsultants && <ExpertiseDonut expertise={data?.consultants?.expertise} />}
+          {showsConsultants && <ExpertiseDonut consultants={data?.consultants} />}
         </div>
       </div>
     </div>

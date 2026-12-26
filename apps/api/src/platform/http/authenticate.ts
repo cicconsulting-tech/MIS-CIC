@@ -1,4 +1,4 @@
-import type { Permission } from "@cic/contracts";
+import type { Permission, Scope } from "@cic/contracts";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import type { Actor } from "../../kernel/actor";
@@ -24,6 +24,20 @@ export function authenticate(resolveActor: ActorResolver) {
 export function requires(permission: Permission) {
   return createMiddleware<HttpEnv>(async (c, next) => {
     if (!c.get("actor").permissions.has(permission)) {
+      throw new ForbiddenError("Anda tidak punya izin untuk membuka atau mengubah data ini.");
+    }
+    await next();
+  });
+}
+
+/**
+ * Cukup salah satu izin, dengan cakupan yang disebut. Hanya untuk route yang isinya gabungan beberapa
+ * modul; use case tetap memeriksa izin setiap bagiannya.
+ */
+export function requiresAny(scope: Scope, ...permissions: Permission[]) {
+  return createMiddleware<HttpEnv>(async (c, next) => {
+    const granted = c.get("actor").permissions;
+    if (!permissions.some((permission) => granted.get(permission) === scope)) {
       throw new ForbiddenError("Anda tidak punya izin untuk membuka atau mengubah data ini.");
     }
     await next();

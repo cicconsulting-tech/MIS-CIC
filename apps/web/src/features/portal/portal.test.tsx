@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "@/app/query-client";
 import { meData, openApp } from "../../../test/render-app";
@@ -23,24 +23,45 @@ describe("portal Member", () => {
     expect(screen.queryByRole("navigation", { name: "Menu utama" })).toBeNull();
   });
 
-  it("pergantian sesi Member ke internal menutup Perangkat portal", async () => {
+  it("pergantian sesi Member ke internal membuang respons Perangkat yang terlambat", async () => {
     const client = createQueryClient();
+    const pending = Promise.withResolvers<Response>();
     openApp(
       "/portal/perangkat",
       {
         "GET /api/v1/me": () => Response.json({ data: member }),
-        "GET /api/v1/me/sessions": () =>
-          Response.json({ data: [], meta: { page: 1, pageSize: 25, total: 0 } }),
+        "GET /api/v1/me/sessions": () => pending.promise,
       },
       client,
     );
     await screen.findByRole("heading", { name: "Perangkat masuk" });
-    const request = vi
-      .mocked(fetch)
-      .mock.calls.find(([url]) => String(url).includes("/me/sessions"));
-    expect(new Headers(request?.[1]?.headers).get("X-Expected-Actor")).toBe("m1");
+    await waitFor(() => {
+      const request = vi
+        .mocked(fetch)
+        .mock.calls.find(([url]) => String(url).includes("/me/sessions"));
+      expect(new Headers(request?.[1]?.headers).get("X-Expected-Actor")).toBe("m1");
+    });
     await act(async () => client.setQueryData(["me"], { data: internal }));
     await screen.findByRole("heading", { name: "Selamat datang, Alya" });
+    await act(async () =>
+      pending.resolve(
+        Response.json({
+          data: [
+            {
+              id: "1.fixture",
+              current: true,
+              browser: "Perangkat Member Lama",
+              os: null,
+              createdAt: 1000,
+              lastSeenAt: 1000,
+            },
+          ],
+          meta: { page: 1, pageSize: 25, total: 1 },
+        }),
+      ),
+    );
     expect(screen.queryByRole("heading", { name: "Perangkat masuk" })).toBeNull();
+    expect(screen.queryByText("Perangkat Member Lama")).toBeNull();
+    expect(JSON.stringify(client.getQueriesData({}))).not.toContain("Perangkat Member Lama");
   });
 });

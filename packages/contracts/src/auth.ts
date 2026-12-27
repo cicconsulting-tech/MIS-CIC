@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { realmSchema } from "./realm";
 
 export const loginOptionsSchema = z.object({
   data: z.object({
@@ -21,3 +22,18 @@ export const loginFailureSchema = z.enum([
   "belum-disiapkan",
 ]);
 export type LoginFailure = z.infer<typeof loginFailureSchema>;
+
+/** Pintu masuk, dikirim ke `GET /auth/google/start`. Tanpa `door` berarti internal. */
+export const loginStartQuerySchema = z.object({ door: realmSchema.default("internal") });
+
+/** Alasan di pintu internal sesudah pintu member ada: `/app/masuk?gagal=...`. */
+export const internalDoorFailureSchema = z.enum([...loginFailureSchema.options, "salah-pintu"]);
+export type InternalDoorFailure = z.infer<typeof internalDoorFailureSchema>;
+
+/** Alasan di pintu member: `/portal/masuk?gagal=...`. */
+export const memberDoorFailureSchema = z.enum([
+  ...internalDoorFailureSchema.options,
+  "pendaftaran-ditutup",
+  "email-tidak-didukung",
+]);
+export type MemberDoorFailure = z.infer<typeof memberDoorFailureSchema>;

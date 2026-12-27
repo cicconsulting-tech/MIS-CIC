@@ -33,7 +33,7 @@ Codex mendapat Member karena persiapannya sudah ia kerjakan. Claude mendapat Pro
 | P4-13 Database Member | **Belum** | Menunggu temuan Medium dinyatakan selesai oleh Codex |
 | P6-01 Proyek pra-assessment | **Sesudah GO Codex** atas bagian 4B | Peran ketua, konsultan, dan QA. Proyek dikelola pemegang `projects.manage` saja; PIC belum ada |
 | P6-02 Delegasi | Sesudah P6-01 | Satu fitur pada satu waktu |
-| P6-03 Proyek Saya | Sesudah P6-02 | Q-57: tanpa delegasi, yang tampil hanya kode, nama proyek, tim, status, dan tanggal |
+| P6-03 Proyek Saya | Sesudah P6-02 | Q-57: tanpa delegasi, yang tampil hanya kode, jenis, status, tim, dan tanggal |
 | P6-04 Proyek pendampingan | **Tidak** | Q-55: isi syarat administrasi. Server menolak jenis `engagement` sampai tugas ini digabung |
 | P6-05 PIC dan Supervising Lead | **Tidak** | Q-54 |
 
@@ -54,7 +54,7 @@ Tidak satu pun yang ditahan mengharuskan pekerjaan sebelumnya dibongkar: peran b
 
 | File | Aturan |
 |---|---|
-| Seluruh `packages/contracts/`, dan daftar jenis audit | **Pemiliknya Claude**, juga sesudah PR pembuka. Codex meminta perubahan lewat Claude; perubahannya satu PR kecil yang ditinjau Codex sebelum digabung |
+| Seluruh `packages/contracts/`, dan daftar jenis audit | **Pemiliknya Claude**, juga sesudah PR pembuka. Codex meminta perubahan lewat Claude; kecuali dua hal di bagian 4, perubahannya satu PR kecil yang ditinjau Codex sebelum digabung |
 | `app.ts`, `composition-root.ts`, `routes.tsx`, `navigation.ts`, `access.integration.test.ts` | Diubah di commit terakhir setiap PR. Yang digabung kedua mengambil `development` terbaru dulu |
 | `AppLayout.tsx`, `DashboardLayout`, `package.json`, `pnpm-lock.yaml` | Tidak diubah |
 | Dokumen sprint, PROGRESS, roadmap | Claude |
@@ -94,7 +94,7 @@ Trigger di `0011`:
 
 | Kebutuhan | Dipenuhi oleh |
 |---|---|
-| P4-13: urutan dan pengenal tanpa waktu daftar | `members.list_key`. Harus ada sejak `0011`, karena menambahkannya nanti berarti mengisi ulang baris yang ada |
+| P4-13: urutan tanpa waktu daftar | `members.list_key`. Harus ada sejak `0011`, karena menambahkannya nanti berarti mengisi ulang baris yang ada |
 | P4-13: urutan nama dan tanggal, saringan provinsi | `ix_users_realm_name` yang sudah ada, `ix_members_created`, dan `ix_members_city` |
 | P4-13: status dan versi | `users.status` dan `users.version`. Tanpa kolom baru |
 | P4-12: isi teks persetujuan | Disimpan di kode menurut versinya, ditinjau lewat PR, dan teks lama tidak diubah. Database hanya menyimpan versinya. Daftarnya **kosong** sampai Q-36 dijawab, jadi pendaftaran memang tidak bisa dibuka |
@@ -120,6 +120,13 @@ Trigger di `0011`:
 ## 4. Kontrak API
 
 Urutan pemeriksaan untuk route setelah login: 401, 403 realm, 403 izin, 409 pembuka layar, lalu 400. Penulisan memakai `version`; pembuatan proyek memakai `requestId`.
+
+Bentuk isian dan jawabannya ada di `packages/contracts`: `realm.ts`, `auth.ts`, `me.ts`, `members.ts` (P4-12), `projects.ts` (P6-01), dan kunci izin di `permissions.ts`. Skema P4-13, P6-02, dan P6-03 menyusul lewat PR kontrak kecil saat tugasnya dibuka.
+
+**Dua perubahan yang sudah disepakati di PR fitur,** tanpa PR kontrak terpisah:
+
+- P4-11 menghapus `.optional()` dari `realm` di `/me` pada PR yang sama saat server mulai mengirimnya.
+- Jenis audit ditambahkan oleh PR fiturnya beserta namanya di layar, karena setiap jenis langsung tampil sebagai saringan di Riwayat Aktivitas. Kuncinya: `member.registered`, `project.created`, `project.updated`, `project.status-changed`, `project.member-added`, `project.member-removed`, dan `project.lead-changed`.
 
 ### 4A. Realm dan sesi (Codex, P4-11)
 
@@ -216,7 +223,7 @@ Metode lain di alamat itu, dan alamat `/public/*` lain, tidak ada. **Data wilaya
 
 | `/members/search` | Super Admin, Operasional, Manajemen | Marketing |
 |---|---|---|
-| Pengenal | `id` dan `version`, untuk menonaktifkan | **`key`** dari `list_key` saja. Tanpa `id`, `userId`, dan `version` |
+| Pengenal | `id` dan `version`, untuk menonaktifkan | **Tidak ada.** Layar memakai nomor baris |
 | Kolom | Nama, WA, usaha, jenis bisnis, kota, provinsi, status, **email, kecamatan, alamat, tanggal daftar** | Nama, WA, usaha, jenis bisnis, kota, provinsi, status |
 | `q` mencari | Nama, WA, usaha, kota, email, kecamatan | Nama, WA, usaha, kota |
 | Saringan | `province`, `sector`, `status` | Sama |
@@ -230,8 +237,8 @@ Kolom yang tidak diizinkan tidak di-`SELECT` dan tidak ada di jawaban.
 **Waktu daftar tidak boleh tersirat bagi Marketing:**
 
 - ID member dan akun adalah UUIDv7, yang memuat waktu dibuat. Keduanya tidak dikirim dan tidak dipakai mengurutkan, begitu juga `rowid`.
-- `key` acak dan tetap, jadi halaman berikutnya konsisten dan layar punya kunci baris. Ia tidak diterima sebagai saringan atau alamat mana pun.
-- Skemanya ketat: saringan tanggal, `id`, `key`, dan urutan lain ditolak 400 untuk semua peran.
+- `list_key` acak dan tetap, jadi halaman berikutnya konsisten. Ia hanya dipakai di dalam query, dan tidak pernah dikirim atau diterima.
+- Skemanya ketat: saringan tanggal, `id`, `listKey`, dan urutan lain ditolak 400 untuk semua peran.
 - P4-14 tidak boleh mengirim `clients.member_id` ke Marketing.
 
 Sisa yang diterima: orang yang membuka daftar setiap hari bisa menyadari ada nama baru. Itu melekat pada hak melihat daftar.
@@ -259,13 +266,15 @@ Sisa yang diterima: orang yang membuka daftar setiap hari bisa menyadari ada nam
 | `GET /projects` dan `GET /projects/{id}` | Cakupan `all` | Cakupan `assigned` |
 |---|---|---|
 | Proyek | Semua | Hanya yang diikuti sebagai anggota aktif, termasuk yang sudah ditutup |
-| Kolom proyek | Kode, nama, jenis, status, tanggal, ketua, **alasan status, klien (ID, nama usaha), dan tanda klien Tidak lanjut atau terarsip** | Kode, nama, jenis, status, tanggal, ketua |
+| Kolom proyek | Kode, jenis, status, tanggal, ketua, **nama proyek, alasan status, klien (ID, nama usaha), dan tanda klien Tidak lanjut atau terarsip** | Kode, jenis, status, tanggal, ketua |
 | Anggota (rincian) | Nama, peran proyek, Pusat atau Daerah, tanggal masuk | Sama. Tanpa WA dan email |
-| `q` mencari | Kode, nama proyek, **nama usaha** | Kode dan nama proyek |
+| `q` mencari | Kode, **nama proyek, nama usaha** | Kode saja |
 | Saringan | `type`, `status`, **`clientId`** | `type`, `status`; `clientId` 403 |
 | `version` dan tindakan | Hanya pemegang `projects.manage` | – |
 
-Urutannya tetap: terbaru dibuat, lalu ID. Halaman 10, 25, atau 50. `total` dihitung dari syarat yang sama dengan datanya, jadi tidak membocorkan klien. Proyek di luar cakupan dijawab 404. Tanpa klien di kolom kanan adalah sikap sementara Q-57, dan formulir mengingatkan supaya nama proyek tidak memuat nama usaha.
+Urutannya tetap: terbaru dibuat, lalu ID. Halaman 10, 25, atau 50. `total` dihitung dari syarat yang sama dengan datanya, jadi tidak membocorkan klien. Proyek di luar cakupan dijawab 404. Keanggotaan diperiksa di query yang sama dengan datanya, jadi permintaan sesudah dikeluarkan dijawab 404 dan layar membuang data lamanya.
+
+Tanpa klien **dan tanpa nama proyek** di kolom kanan adalah sikap sementara Q-57. Nama proyek adalah teks bebas yang bisa menyebut nama usaha, dan server tidak bisa memastikan isinya; karena itu tidak dikirim, bukan sekadar diperingatkan di formulir.
 
 **Aturan penulisan** (P6-01):
 
@@ -274,7 +283,8 @@ Urutannya tetap: terbaru dibuat, lalu ID. Halaman 10, 25, atau 50. `total` dihit
 | Pemilih anggota | `lead` dan `consultant`: konsultan aktif, tidak terarsip, dan bersedia. `qa`: akun aktif berperan sistem QA. Satu peran per orang di satu proyek |
 | Pemeriksaan ulang | Kelayakan klien dan kesediaan anggota diperiksa lagi **di dalam batch** penulisannya, bukan hanya sebelumnya |
 | Versi | Semua perubahan memakai `version` proyek dan menaikkannya, termasuk anggota dan ketua. Dua perubahan bersamaan: satu berhasil, satu 409 |
-| Ganti ketua | Satu batch. Pengirim menyebut nasib ketua lama: menjadi `consultant` atau keluar. Ketua tidak bisa dikeluarkan lewat `/remove` |
+| Tepat satu ketua | Index unik mencegah dua ketua; server mencegah nol ketua. Proyek dan ketuanya dibuat dalam satu batch, dan ketua ditolak 422 di `/remove`; satu-satunya jalan adalah menggantinya |
+| Ganti ketua | Satu batch: ketua lama ditutup, calon diperiksa lagi, ketua baru ditulis. Gagal di langkah mana pun berarti ketua lama tetap. Pengirim menyebut nasib ketua lama: menjadi `consultant` atau keluar |
 | Perubahan peran atau keluar | Baris lama ditutup, baris baru dibuat bila perlu, dan delegasi orang itu dicabut di batch yang sama |
 | Kirim ulang | `requestId` yang sama dari pembuat yang sama mengembalikan proyek yang sudah ada |
 | `engagement` | Selalu 422 sampai P6-04 |
@@ -337,7 +347,7 @@ Selama P6-05 ditahan, hanya pemegang `projects.manage` yang mengelola. **Diusulk
 | M11 | Turnstile yang ditolak, tidak menjawab, atau galat tidak membuat apa pun, dan percobaannya tetap terhitung | Test |
 | M12 | Email yang tidak dijamin Google ditolak sebelum bukti dibuat | Test, V2 |
 | M13 | Pendaftaran tertutup bawaannya; hanya Super Admin yang membuka, dan tidak bisa tanpa versi teks persetujuan | V2 |
-| M14 | Marketing tidak menerima email, kecamatan, alamat, dan tanggal daftar lewat data, pencarian, saringan, urutan, atau jumlah. Tidak ada `id`, `userId`, `version`, cursor, waktu, atau UUIDv7 di jawabannya | Test, V3 |
+| M14 | Marketing tidak menerima email, kecamatan, alamat, dan tanggal daftar lewat data, pencarian, saringan, urutan, atau jumlah. Tidak ada `id`, `userId`, `listKey`, `version`, cursor, waktu, atau UUIDv7 di jawabannya | Test, V3 |
 | M15 | `0011` lalu `0012` berjalan dari nol dan di atas `0010` berisi data; peran internal yang ada tidak berubah | Test |
 | M16 | Beberapa member bernama sama dengan waktu daftar berbeda, termasuk yang ID-nya sengaja berurutan: urutan Marketing persis mengikuti `list_key`, dan melewati batas halaman tanpa baris hilang atau ganda. `list_key` bukan turunan ID atau waktu, dan tidak bisa diubah | Test |
 | M17 | Istilah pencarian, nama, WA, dan email sintetis tidak muncul di catatan server untuk `/members/search` yang berhasil dan yang gagal: 400, 401, 403, 409, 413, dan 500. Pesan galatnya juga tidak mengulang isiannya | Test |
@@ -349,8 +359,10 @@ Selama P6-05 ditahan, hanya pemegang `projects.manage` yang mengelola. **Diusulk
 | P6 | `assessment` ditolak untuk klien yang belum Layak. `engagement` selalu ditolak sampai P6-04; sesudahnya ditolak tanpa Akad atau tanpa konfirmasi administrasi, juga lewat API langsung | V10 |
 | P7 | Proyek pendampingan yang menyalin tim dari assessment tidak membawa satu pun delegasi (P6-04) | V11 |
 | P8 | Pembukaan data dicatat sekali per hari per orang, proyek, klien, dan kelompok, juga saat bersamaan; setiap perubahan delegasi dicatat; catatan tidak memuat isi data | V12 |
-| P9 | Cakupan `assigned` tidak menerima ID atau nama klien, alasan status, dan tanda klien, juga tidak bisa menebaknya lewat pencarian, saringan, atau jumlah | Test, V6 |
+| P9 | Cakupan `assigned` tidak menerima nama proyek, ID atau nama klien, alasan status, dan tanda klien, juga tidak bisa menebaknya lewat pencarian, saringan, atau jumlah | Test, V6 |
 | P10 | Klien yang menjadi tidak layak, atau konsultan yang menjadi tidak bersedia, tepat sebelum penyimpanan tetap ditolak tanpa sisa baris atau nomor kode | Test |
+| P11 | Tidak pernah ada proyek tanpa ketua: ketua tidak bisa dikeluarkan, penggantian yang gagal di tengah mempertahankan ketua lama, dan dua penggantian bersamaan menghasilkan satu ketua serta satu 409 | Test |
+| P12 | Anggota yang dikeluarkan mendapat 404 di daftar, rincian, dan jumlah pada permintaan berikutnya; jawaban yang terlambat tidak menampilkan kembali proyeknya | Test |
 | U1 | Kedua fitur rapi di 375 dan 1280 px, dan isolasi akun berlaku | V9 |
 
 Daftar Batch UAT dibuat saat sprint disetujui. Regresi penuh, satu pemasangan development, dan UAT dijalankan sekali di akhir.
@@ -383,7 +395,7 @@ Daftar Batch UAT dibuat saat sprint disetujui. Regresi penuh, satu pemasangan de
 
 ## 9. Penyelesaian temuan tinjauan
 
-Temuan Codex pada PR #151, SHA `4383af6f608bd927ae367dad757eabe6ed1d499e`. Kolom terakhir **disalin dari tinjauan ulang Codex** pada [PR #153](https://github.com/coreisecconsulting/MIS-CIC/pull/153), SHA `ef5e4f27b449585588e37be982b3ed95414a0667`; penulis tidak menyatakan temuannya sendiri selesai.
+Temuan Codex pada PR #151, SHA `4383af6f608bd927ae367dad757eabe6ed1d499e`. Kolom terakhir **disalin dari tinjauan ulang Codex** pada [PR #153](https://github.com/coreisecconsulting/MIS-CIC/pull/153), yang digabung pada SHA `ef5e4f27b449585588e37be982b3ed95414a0667`; penulis tidak menyatakan temuannya sendiri selesai.
 
 | Temuan | Yang diminta | Diperbaiki di | Acceptance | Verdict Codex |
 |---|---|---|---|---|
@@ -417,3 +429,10 @@ Temuan Codex pada PR #151, SHA `4383af6f608bd927ae367dad757eabe6ed1d499e`. Kolom
 | Isi pencarian tidak tercatat saat berhasil maupun gagal | 4A.3 | M17 | |
 | `0011` lengkap sebelum digabung | 3, kelengkapan `0011` | M15 | |
 | M7 menyebut pembatalan baris secara jelas | 6 | M7 | |
+
+**Tinjauan Codex atas kontrak Project Foundation** (NO-GO pada SHA yang sama), dikoreksi sesudahnya:
+
+| Temuan | Diperbaiki di | Acceptance | Verdict Codex |
+|---|---|---|---|
+| High: daftar terlingkup bisa mengungkap klien lewat `clientId`, pencarian, jumlah, atau nama proyek | 4B, yang dibaca menurut cakupan; `projects.ts` | P9, P12 | |
+| Medium: tepat satu ketua, dan kelayakan dijaga saat penulisan | 4B, aturan penulisan | P2, P10, P11 | |

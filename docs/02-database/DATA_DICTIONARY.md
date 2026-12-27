@@ -282,7 +282,7 @@ Profil pendaftar umum dari landing page.
 |---|---|---|---|---|---|
 | id | TEXT | tidak | - | PK | UUIDv7 |
 | user_id | TEXT | tidak | - | FK users, U | Akun login, satu banding satu |
-| list_key | TEXT | tidak | acak | U | 32 heksadesimal acak untuk urutan kedua dan pengenal bagi Marketing. Tidak memuat waktu, dan tidak bisa diubah |
+| list_key | TEXT | tidak | acak | U | 32 heksadesimal acak untuk urutan kedua. Tidak memuat waktu, tidak bisa diubah, dan tidak pernah dikirim |
 | city_code | TEXT | tidak | - | FK cities | Kota atau kabupaten |
 | district_name | TEXT | tidak | - | - | Kecamatan, teks bebas |
 | business_name | TEXT | tidak | - | - | Nama bisnis saat mendaftar |

@@ -1,3 +1,4 @@
+import { sessionPageSchema } from "@cic/contracts";
 import { act, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "@/app/query-client";
@@ -45,19 +46,21 @@ describe("portal Member", () => {
     await screen.findByRole("heading", { name: "Selamat datang, Alya" });
     await act(async () =>
       pending.resolve(
-        Response.json({
-          data: [
-            {
-              id: "1.fixture",
-              current: true,
-              browser: "Perangkat Member Lama",
-              os: null,
-              createdAt: 1000,
-              lastSeenAt: 1000,
-            },
-          ],
-          meta: { page: 1, pageSize: 25, total: 1 },
-        }),
+        Response.json(
+          sessionPageSchema.parse({
+            data: [
+              {
+                id: `1.${"A".repeat(43)}`,
+                current: true,
+                browser: "Perangkat Member Lama",
+                os: null,
+                createdAt: 1000,
+                lastSeenAt: 1000,
+              },
+            ],
+            meta: { page: 1, pageSize: 25, total: 1 },
+          }),
+        ),
       ),
     );
     expect(screen.queryByRole("heading", { name: "Perangkat masuk" })).toBeNull();

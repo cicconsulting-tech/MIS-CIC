@@ -280,8 +280,8 @@ semua klien tidak terarsip
 | `0008_client_notes_permissions.sql` | izin `clients.notes.read` dan `clients.notes.manage` | sesudah P4-03 |
 | `0009_client_integrity.sql` | trigger tambahan untuk klien, riwayat, dan daftar tahap | sesudah P4-03 |
 | `0010_client_followup_rules.sql` | alasan tanpa jadwal, waktu dihentikan, satu follow up aktif per klien, dan empat trigger | P4-09 |
-| `0011_members.sql` | members, consent_records, peran dan izin member | P4-11, P4-12 |
-| `0012_consultation_requests.sql` | programs, consultation_requests, `clients.member_id` | P4-14 |
+| `0011_members.sql` | realm peran, members, consent_records, bukti dan batas pendaftaran, sakelar, peran dan izin member; rinciannya di [SPRINT_MEMBER_PROJECT](SPRINT_MEMBER_PROJECT.md) | P4-11, dipakai P4-12 dan P4-13 |
+| `0013_consultation_requests.sql` | programs, consultation_requests, `clients.member_id`. `0012` dipakai Proyek | P4-14 |
 
 Berbeda dari rancangan tabel: ditambah `clients.created_by`, dan tanpa `owner_email`. `drive_folder_id`, `custom_fields_json`, `logo_file_id`, dan shift pilihan ditunda sampai fasenya. Kelompok pilihan baru hanya menambah nilai `set_key`.
 
@@ -483,9 +483,11 @@ Berlaku untuk semua tugas: test berhasil, input salah, tanpa login, peran salah,
 
 ### P4-11 Pintu masuk member · L · **risiko tertinggi**
 
+> P4-11 sampai P4-13 dikerjakan menurut kontrak yang lebih baru di [SPRINT_MEMBER_PROJECT](SPRINT_MEMBER_PROJECT.md). Bila berbeda, dokumen itu yang berlaku; misalnya status member di sprint itu hanya Aktif dan Nonaktif.
+
 - **Tujuan:** member dan Tim Pusat masuk lewat pintu berbeda dan tidak pernah tertukar.
-- **Database:** peran member di `0011`.
-- **Backend:** pintu dipilih saat mulai login dan diikat ke tantangan OAuth; masa sesi member sendiri (Q-11); akun member ditolak di semua route internal, dan sebaliknya.
+- **Database:** `0011` utuh, termasuk yang dipakai P4-12 dan P4-13.
+- **Backend:** pintu dipilih saat mulai login dan diikat ke tantangan OAuth; masa sesi member sendiri, 24 jam tidak aktif dan paling lama 7 hari (Q-11); akun member ditolak di semua route internal, dan sebaliknya.
 - **Frontend:** dua tab di halaman masuk; kerangka `/portal`. Akun contoh member untuk uji lokal.
 - **Selesai bila:** akun yang salah pintu ditolak dengan arahan ke pintu yang benar; mengganti pintu di tengah login ditolak; satu test memeriksa seluruh route internal terhadap sesi member.
 - **Tergantung:** P4-01. **Butuh tinjauan konteks baru.** **Branch:** `feature/member-login`.
@@ -509,7 +511,7 @@ Berlaku untuk semua tugas: test berhasil, input salah, tanpa login, peran salah,
 ### P4-14 Pengajuan konsultasi · L
 
 - **Tujuan:** pengajuan member langsung menjadi klien di CRM.
-- **Database:** migration `0012`.
+- **Database:** migration `0013`.
 - **Backend:** `GET` dan `POST /portal/requests`. Pengajuan pertama membuat satu klien di tahap awal dari data member; berikutnya memakai klien yang sama.
 - **Frontend:** beranda dan pengajuan di portal dengan langkah saat ini, serta tanda pengajuan di rincian klien.
 - **Keamanan:** pemilik diambil dari sesi; data member lain dijawab 404; portal tidak menampilkan catatan, kelayakan, atau follow up.

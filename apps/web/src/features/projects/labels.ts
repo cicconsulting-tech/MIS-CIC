@@ -13,6 +13,11 @@ export const statusLabels: Record<ProjectStatus, { label: string; tone: StatusTo
   completed: { label: "Selesai", tone: "info" },
   cancelled: { label: "Dibatalkan", tone: "danger" },
 };
+/** Pilihan saringan status. */
+export const statusChoices = [
+  { value: "all", label: "Semua status" },
+  ...Object.entries(statusLabels).map(([value, { label }]) => ({ value, label })),
+];
 export const roleLabels: Record<ProjectRole, string> = {
   lead: "Ketua",
   consultant: "Konsultan",

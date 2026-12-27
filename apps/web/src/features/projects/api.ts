@@ -1,10 +1,12 @@
 import {
   type AddProjectMember,
+  assignedProjectPageSchema,
   type ChangeProjectLead,
   type ChangeProjectStatus,
   type CreateProject,
   centralProjectPageSchema,
   createProjectResponseSchema,
+  delegatedClientResponseSchema,
   type ProjectRole,
   projectDetailResponseSchema,
   projectFormOptionsResponseSchema,
@@ -25,6 +27,7 @@ import {
 const PROJECTS = ["projects"];
 const LIST = [...PROJECTS, "list"];
 const DETAIL = [...PROJECTS, "detail"];
+const MINE = [...PROJECTS, "mine"];
 
 /** Layar Tim Pusat. Jawaban dengan cakupan lain ditolak skemanya. */
 export function useProjects(search: Record<string, string>) {
@@ -56,6 +59,49 @@ export function useProject(id: string) {
     queryFn: ({ queryKey, signal }) =>
       read(queryKey, (headers) =>
         apiGet(`/projects/${encodeURIComponent(id)}`, projectDetailResponseSchema, {
+          headers,
+          signal,
+        }),
+      ),
+    select: (response) => response.data,
+    enabled: authorization !== null,
+  });
+}
+
+/** Proyek yang diikuti. Jawaban yang membawa data Tim Pusat ditolak skemanya. */
+export function useMyProjects(search: Record<string, string>) {
+  const authorization = useAuthorizationKey();
+  const read = usePrivateRead();
+  return useQuery({
+    ...PRIVATE_DATA,
+    queryKey: [...MINE, authorization, search],
+    queryFn: ({ queryKey, signal }) =>
+      read(queryKey, (headers) =>
+        apiGet(`/projects?${new URLSearchParams(search)}`, assignedProjectPageSchema, {
+          headers,
+          signal,
+        }),
+      ),
+    placeholderData: (previous, last) =>
+      last?.queryKey[MINE.length] === authorization ? previous : undefined,
+    enabled: authorization !== null,
+  });
+}
+
+/**
+ * Data klien yang didelegasikan. Setiap pembacaan diperiksa server dan dicatat, jadi dimuat hanya
+ * sesudah diminta. `PRIVATE_DATA` dan `usePrivateRead` membuangnya dari cache saat bagian ini
+ * ditutup, akunnya berganti, atau server menolak aksesnya.
+ */
+export function useDelegatedClient(projectId: string) {
+  const authorization = useAuthorizationKey();
+  const read = usePrivateRead();
+  return useQuery({
+    ...PRIVATE_DATA,
+    queryKey: [...PROJECTS, "client", authorization, projectId],
+    queryFn: ({ queryKey, signal }) =>
+      read(queryKey, (headers) =>
+        apiGet(`/projects/${encodeURIComponent(projectId)}/client`, delegatedClientResponseSchema, {
           headers,
           signal,
         }),

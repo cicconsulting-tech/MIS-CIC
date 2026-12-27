@@ -221,6 +221,9 @@ export function auditDetails(
       add("Dari", known(PROJECT_STATUS, metadata.from));
       add("Ke", known(PROJECT_STATUS, metadata.to));
       break;
+    case "client.data-opened":
+      add("Data", known(DELEGATED_GROUPS, metadata.group));
+      break;
     case "project.delegation-changed":
       add("Sebelumnya", fieldNames(DELEGATED_GROUPS, metadata.from) ?? "Tanpa akses");
       add("Sekarang", fieldNames(DELEGATED_GROUPS, metadata.to) ?? "Tanpa akses");

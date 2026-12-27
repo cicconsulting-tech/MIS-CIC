@@ -8,7 +8,8 @@ import { ErrorNotice } from "@/components/molecules/ErrorNotice";
 import { Dialog } from "@/components/organisms/Dialog";
 import { formatDay } from "@/lib/calendar-day";
 import { useProject } from "../../api";
-import { groupLabels, originLabels, roleLabels, statusLabels, typeLabels } from "../../labels";
+import { groupLabels, statusLabels, typeLabels } from "../../labels";
+import { MemberLine } from "../MemberLine";
 import {
   AddMemberDialog,
   ChangeLeadDialog,
@@ -135,10 +136,7 @@ function Details({
               className="flex flex-wrap items-center justify-between gap-2 py-2.5"
             >
               <span className="min-w-0">
-                <span className="block font-medium break-words">{name}</span>
-                <span className="block text-small text-ink-soft">
-                  {`${roleLabels[role]} · ${originLabels[origin]} · sejak ${formatDay(joinedOn)}`}
-                </span>
+                <MemberLine name={name} role={role} origin={origin} joinedOn={joinedOn} />
                 {delegation !== undefined && (
                   <span className="block text-small text-ink-soft">
                     {`Akses data klien: ${delegation ? delegation.groups.map((group) => groupLabels[group]).join(", ") : "tidak ada"}`}

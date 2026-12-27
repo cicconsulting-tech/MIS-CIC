@@ -137,7 +137,10 @@ export function authServices(env: Env, request: Request): AuthServices {
     google: config.google && new GoogleOAuthLogin(config.google),
     loginWithGoogle: createLoginWithGoogle(deps),
     local: isLocalRequest(config, request)
-      ? { listUsers: () => deps.sessions.listLocalUsers(), login: createLoginAsLocalUser(deps) }
+      ? {
+          listUsers: (realm) => deps.sessions.listLocalUsers(realm),
+          login: createLoginAsLocalUser(deps),
+        }
       : null,
     logout: createLogout(deps),
   };

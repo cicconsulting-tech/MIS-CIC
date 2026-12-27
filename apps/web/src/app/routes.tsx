@@ -3,11 +3,14 @@ import type { RouteObject } from "react-router";
 import { Button } from "@/components/atoms/Button";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { RequirePermission } from "@/session/RequirePermission";
+import { RequireRealm } from "@/session/RequireRealm";
+import { AccountBoundary } from "./AccountBoundary";
 import { AppLayout } from "./AppLayout";
 
 const AuditLogsPage = lazy(() => import("../features/audit-logs/AuditLogsPage"));
 const ClientsPage = lazy(() => import("../features/clients/ClientsPage"));
 const ConsultantsPage = lazy(() => import("../features/consultants/ConsultantsPage"));
+const PortalLayout = lazy(() => import("../features/portal/PortalLayout"));
 const DevicesPage = lazy(() => import("../features/devices/DevicesPage"));
 const HomePage = lazy(() => import("../features/home/HomePage"));
 const LoginPage = lazy(() => import("../features/login/LoginPage"));
@@ -38,9 +41,30 @@ const crashed = (
 
 export const routes: RouteObject[] = [
   { path: "/app/masuk", element: <LoginPage />, errorElement: crashed },
+  { path: "/portal/masuk", element: <LoginPage door="member" />, errorElement: crashed },
+  {
+    path: "/portal",
+    element: (
+      <AccountBoundary>
+        <RequireRealm realm="member">
+          <PortalLayout />
+        </RequireRealm>
+      </AccountBoundary>
+    ),
+    errorElement: crashed,
+    children: [
+      { index: true, element: <PageHeader title="Portal Member" /> },
+      { path: "perangkat", element: <DevicesPage /> },
+      { path: "*", element: notFound },
+    ],
+  },
   {
     path: "/app",
-    element: <AppLayout />,
+    element: (
+      <RequireRealm realm="internal">
+        <AppLayout />
+      </RequireRealm>
+    ),
     errorElement: crashed,
     children: [
       { index: true, element: <HomePage /> },

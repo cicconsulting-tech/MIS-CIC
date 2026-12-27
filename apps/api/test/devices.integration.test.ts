@@ -195,7 +195,7 @@ describe("perangkat milik pengguna tanpa peran", () => {
       expect((await me(other)).status).toBe(401);
       const repo = new D1SessionRepository(env.DB);
       await expect(
-        repo.revokeOther("ana", await hashToken(token(own)), hash, Date.now()),
+        repo.revokeOther("ana", await hashToken(token(own)), hash, Date.now(), "internal"),
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
       expect((await audit()).results).toHaveLength(0);
     },

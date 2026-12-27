@@ -20,3 +20,15 @@ describe("masa berlaku sesi", () => {
     expect(needsTouch(session, 1_000 + 15 * 60_000)).toBe(true);
   });
 });
+
+it("sesi Member bertahan sampai sebelum 24 jam idle dan tetap berakhir pada batas absolut", () => {
+  const start = 1000;
+  const day = 2 * SESSION_IDLE_MS;
+  const week = 7 * day;
+  const times = { lastSeenAt: start, expiresAt: start + week };
+  expect(isSessionAlive(times, start + day - 1, "member")).toBe(true);
+  expect(isSessionAlive(times, start + day, "member")).toBe(false);
+  expect(
+    isSessionAlive({ ...times, lastSeenAt: start + week - 1000 }, start + week, "member"),
+  ).toBe(false);
+});

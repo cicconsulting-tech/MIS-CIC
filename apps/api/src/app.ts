@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import {
   auditServices,
   authServices,
@@ -14,6 +14,7 @@ import {
   resolveActor,
   systemServices,
 } from "./composition-root";
+import type { Actor, SessionActor } from "./kernel/actor";
 import { createAuditRoutes } from "./modules/audit/presentation/audit.routes";
 import { createClientRoutes } from "./modules/clients/presentation/clients.routes";
 import { createCrmRoutes } from "./modules/clients/presentation/crm.routes";
@@ -27,7 +28,7 @@ import { createRegionRoutes } from "./modules/master-data/presentation/regions.r
 import { createDashboardRoutes } from "./modules/reporting/presentation/dashboard.routes";
 import { createSystemRoutes } from "./modules/system/presentation/system.routes";
 import { accessLog } from "./platform/http/access-log";
-import { type ActorResolver, authenticate } from "./platform/http/authenticate";
+import { authenticate } from "./platform/http/authenticate";
 import { handleError, handleNotFound } from "./platform/http/error-handler";
 import type { HttpEnv } from "./platform/http/http-env";
 import { requestId } from "./platform/http/request-id";
@@ -36,7 +37,7 @@ import { securityHeaders } from "./platform/http/security-headers";
 
 /** Pengganti untuk test. */
 type Options = {
-  resolveActor?: ActorResolver;
+  resolveActor?: (c: Context<HttpEnv>) => Promise<Actor | SessionActor | null>;
   authServices?: (env: Env, request: Request) => AuthServices;
 };
 
@@ -52,7 +53,18 @@ export function createApp(options: Options = {}): Hono<HttpEnv> {
   app.route("/auth", createAuthRoutes(options.authServices ?? authServices));
 
   // Butuh login: semua route di bawah ini.
-  app.use("/api/v1/*", authenticate(options.resolveActor ?? resolveActor));
+  const testResolver = options.resolveActor;
+  app.use(
+    "/api/v1/*",
+    authenticate(
+      testResolver
+        ? async (c) => {
+            const actor = await testResolver(c);
+            return actor && ("realm" in actor ? actor : { ...actor, realm: "internal" });
+          }
+        : resolveActor,
+    ),
+  );
   app.route("/api/v1", createIdentityRoutes(identityServices));
   app.route("/api/v1/admin", createMasterDataRoutes(masterDataServices));
   app.route("/api/v1/admin", createAuditRoutes(auditServices));

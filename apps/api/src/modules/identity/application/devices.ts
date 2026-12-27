@@ -1,5 +1,5 @@
 import type { Page, SessionQuery, SignedInDevice } from "@cic/contracts";
-import type { Actor } from "../../../kernel/actor";
+import type { SessionActor } from "../../../kernel/actor";
 import { ConflictError, NotFoundError, UnauthenticatedError } from "../../../kernel/app-error";
 import { describeDevice } from "../domain/device";
 import type { SessionKey, SessionRepository } from "./ports";
@@ -30,12 +30,18 @@ async function context(token: string | undefined) {
 export function createDeviceServices(sessions: SessionRepository, now: () => number) {
   return {
     async listSessions(
-      actor: Actor,
+      actor: SessionActor,
       token: string | undefined,
       query: SessionQuery,
     ): Promise<Page<SignedInDevice>> {
       const { currentHash, publicId } = await context(token);
-      const { data, meta } = await sessions.listActive(actor.userId, currentHash, now(), query);
+      const { data, meta } = await sessions.listActive(
+        actor.userId,
+        currentHash,
+        now(),
+        query,
+        actor.realm,
+      );
       return {
         meta,
         data: await Promise.all(
@@ -49,14 +55,19 @@ export function createDeviceServices(sessions: SessionRepository, now: () => num
         ),
       };
     },
-    async revokeSession(actor: Actor, token: string | undefined, id: string) {
+    async revokeSession(actor: SessionActor, token: string | undefined, id: string) {
       const { currentHash, publicId } = await context(token);
-      const target = await sessions.findActive(actor.userId, id.slice(0, id.indexOf(".")), now());
+      const target = await sessions.findActive(
+        actor.userId,
+        id.slice(0, id.indexOf(".")),
+        now(),
+        actor.realm,
+      );
       if (!target || (await publicId(target)) !== id)
         throw new NotFoundError("Sesi tidak ditemukan atau sudah berakhir.");
       if (target.idHash === currentHash)
         throw new ConflictError("Gunakan menu Keluar untuk mengakhiri sesi ini.");
-      await sessions.revokeOther(actor.userId, currentHash, target.idHash, now());
+      await sessions.revokeOther(actor.userId, currentHash, target.idHash, now(), actor.realm);
     },
   };
 }

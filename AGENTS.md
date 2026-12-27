@@ -28,23 +28,18 @@ dan dokumen lain dibaca sesuai kebutuhan tugas.
    bersamaan. Jangan mengubah worktree atau menghentikan proses pihak lain.
 2. Ikuti [alur Git](docs/05-development/GIT_WORKFLOW.md). Jalankan `git fetch origin development`
    lalu buat satu branch `feature/*` atau `fix/*` dari `origin/development` terbaru.
-3. Tentukan berkas yang akan diubah. Koordinasikan perubahan bersama Claude sebelum
-   menyentuh area yang tumpang tindih, terutama
-   - `package.json`, `pnpm-lock.yaml` dan kontrak bersama di `packages/contracts/src/`.
-   - `apps/api/src/composition-root.ts`, registrasi route termasuk `apps/api/src/app.ts`,
-     dan `apps/api/test/access.integration.test.ts`.
-   - `apps/api/worker-configuration.d.ts` yang dihasilkan Wrangler dan diabaikan Git.
-     Jangan edit manual atau masukkan ke commit.
-   - Nomor dan isi migrasi di `database/migrations/`.
-4. Berikan ringkasan implementasi dan hasil pengujian kepada Claude melalui PR.
-   Claude menangani integrasi akhir [PROGRESS.md](docs/06-planning/PROGRESS.md)
-   dan [IMPLEMENTATION_ROADMAP.md](docs/06-planning/IMPLEMENTATION_ROADMAP.md).
+3. Ikuti [pembagian fitur dan file bersama](docs/05-development/GIT_WORKFLOW.md#sebelum-sprint-dimulai)
+   di dokumen sprint. Jangan menulis kode fitur sebelum pembagiannya disetujui pemilik.
+   `apps/api/worker-configuration.d.ts` dihasilkan Wrangler dan diabaikan Git. Jangan edit
+   manual atau masukkan ke commit.
+4. Codex dan Claude saling meninjau. Berikan ringkasan implementasi dan hasil pengujian lewat
+   PR, dan tulis verdict beserta exact SHA di PR yang ditinjau. Claude adalah integrator akhir.
 
 ## Verifikasi dan penyerahan
 
 - Untuk dokumentasi dan aset berisiko rendah, periksa perubahan dan tautan yang relevan.
   Periksa juga metadata dan hak distribusi aset sebelum publikasi.
-- Kelas risiko, pengujian terarah, tinjauan independen, status, Batch UAT dan bentuk laporan
+- Kelas risiko, pengujian terarah, tinjauan silang, status, Batch UAT dan bentuk laporan
   mengikuti [alur Git bagian 7 sampai 10](docs/05-development/GIT_WORKFLOW.md#7-pemeriksaan-menurut-risiko).
 - Untuk fitur bisnis, tambahkan pengujian otomatis sesuai
   [strategi pengujian](docs/05-development/TESTING_STRATEGY.md).

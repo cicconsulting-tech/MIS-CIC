@@ -60,7 +60,7 @@ Parameter seragam: `page`, `pageSize` (10, 25, 50), `q`, `sort=name:asc`, dan fi
 | Konsultan | `POST /consultants`, `POST /consultants/link`, `GET /consultants/linkable-users?q=`, `GET /consultants/form-options`, `GET /consultants`, `GET /consultants/filter-options`, `GET /consultants/{id}` (bagian 11); `PATCH /consultants/{id}`, `POST /consultants/{id}/archive`, `POST /consultants/{id}/restore`, `POST /consultants/export`, `POST /consultants/import` |
 | Member | `GET /members`, `POST /members/{id}/disable` |
 | Klien | `POST /clients`, `POST /clients/search`, `GET, PATCH /clients/{id}`, `POST /clients/{id}/archive`, `POST /clients/{id}/restore`, `POST /clients/{id}/stage`, `GET, POST /clients/{id}/followups`, `POST /clients/{id}/followups/{followUpId}/complete`, `GET, POST /clients/{id}/delegations`, `DELETE /delegations/{id}` |
-| Proyek | `GET, POST /projects`, `GET, PATCH /projects/{code}`, `POST /projects/{code}/close`, `GET, POST /projects/{code}/members`, `DELETE /projects/{code}/members/{id}`, `GET, POST /projects/{code}/tasks`, `PATCH /tasks/{id}` |
+| Proyek | `GET, POST /projects`, `GET /projects/form-options`, `GET /projects/member-options`, `GET, PATCH /projects/{id}`, `POST /projects/{id}/status`, `POST /projects/{id}/members`, `POST /projects/{id}/members/{memberId}/remove`, `POST /projects/{id}/lead` (bagian 16). Rencana: delegasi, data klien, dan tugas |
 | Penugasan | `GET, POST /assignments`, `GET /assignments/{id}`, `POST /assignments/{id}/transitions`, `POST /assignments/{id}/submissions`, `POST /submissions/{id}/lead-approval`, `POST /submissions/{id}/review` |
 | Hasil | `POST /clients/{id}/results`, `DELETE /results/{id}` |
 | Jadwal | `GET, PUT /availability`, `GET, POST /meetings`, `GET, PATCH /meetings/{id}`, `POST /meetings/{id}/cancel`, `GET, PUT /meetings/{id}/minutes` |
@@ -217,3 +217,15 @@ sesi peminta. Respons memakai `Cache-Control: no-store`.
 - `agenda` juga hanya untuk yang punya `clients.notes.read`: `overdue`, `today`, dan `upcoming` (sampai `until`, 10 hari ke depan, WIB), masing-masing `total` dan paling banyak 5, 10, dan 10 `items`. Setiap item punya `kind`; sekarang hanya `follow_up`, dari semua PIC. Sumber lain menambah jenisnya di `agendaItemSchema` bersama fitur dan izinnya sendiri.
 - `consultants`: `total` dan `available`, tanpa profil terarsip, dan `expertise` dari konsultan yang bersedia: `assignments` (semua penetapan), `consultants` (orang yang punya sedikitnya satu), `top` (paling banyak 7, dengan `isActive`), dan `others`.
 - Bagian yang tidak diizinkan **tidak ada**, bukan nol. Tanpa satu pun bagian: 403.
+
+## 16. Proyek (P6-01)
+
+Kontrak lengkapnya di [SPRINT_MEMBER_PROJECT bagian 4B](../06-planning/SPRINT_MEMBER_PROJECT.md).
+
+- `GET /projects` dan `GET /projects/{id}` membutuhkan `projects.read`. Jawabannya membawa `scope`. Cakupan `assigned` hanya memuat proyek yang diikuti, tanpa klien, nama proyek, dan alasan status; di luar itu 404. `clientId` darinya 403, dan `q` hanya mencari kode.
+- Semua penulisan dan pilihan formulir membutuhkan `projects.manage`, membawa `version` proyek, dan menjawab `{ version }` yang baru. Versi usang 409, proyek tertutup 422.
+- `POST /projects` membawa `requestId`: 201 `created`, atau 200 `existing`. Jenis `engagement` 422 sampai P6-04.
+- Klien dan calon yang tidak memenuhi syarat ditolak 400 di isiannya, dan diperiksa lagi di dalam batch penyimpanan.
+- Ketua hanya bisa diganti: `/remove` untuk ketua dijawab 422.
+- Audit `project.*` memuat ID, peran, status, dan nama kolom, tanpa nama proyek, klien, dan alasan.
+

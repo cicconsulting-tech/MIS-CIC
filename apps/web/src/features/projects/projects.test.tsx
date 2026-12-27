@@ -1,0 +1,242 @@
+import { EXPECTED_ACTOR_HEADER } from "@cic/contracts";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { denied, openApp, type Replies, signedIn } from "../../../test/render-app";
+
+const item = {
+  id: "p1",
+  code: "CIC-PRJ-2026-0001",
+  type: "assessment",
+  status: "preparation",
+  startsOn: null,
+  targetEndsOn: "2027-01-31",
+  leadName: "Ketua Contoh",
+  central: {
+    name: "Pra-assessment Contoh",
+    statusReason: null,
+    client: { id: "c1", businessName: "Usaha Contoh", isClosed: false },
+  },
+};
+const members = [
+  {
+    name: "Ketua Contoh",
+    role: "lead",
+    origin: "regional",
+    joinedOn: "2026-12-27",
+    memberId: "m1",
+  },
+  {
+    name: "Anggota Contoh",
+    role: "consultant",
+    origin: "central",
+    joinedOn: "2026-12-27",
+    memberId: "m2",
+  },
+];
+const manage = { version: 3, nextStatuses: ["running", "cancelled"] };
+const page = (scope = "all") =>
+  Response.json({ scope, data: [item], meta: { page: 1, pageSize: 25, total: 1 } });
+const open = (
+  path: string,
+  replies: Replies = {},
+  permissions = ["projects.read", "projects.manage"],
+) =>
+  openApp(path, {
+    ...signedIn(...permissions),
+    "GET /api/v1/projects": () => page(),
+    "GET /api/v1/projects/p1": () =>
+      Response.json({ data: { scope: "all", ...item, members, manage } }),
+    "GET /api/v1/projects/form-options": () =>
+      Response.json({
+        data: { clients: [{ id: "c1", code: "CIC-C-0001", businessName: "Usaha Contoh" }] },
+      }),
+    "GET /api/v1/projects/member-options": () =>
+      Response.json({ data: [{ userId: "k1", name: "Konsultan Satu", origin: "regional" }] }),
+    ...replies,
+  });
+const sent = (path: string) => {
+  const calls = vi
+    .mocked(fetch)
+    .mock.calls.filter(([url, init]) => url === path && init?.method !== "GET");
+  return calls.map(([, init]) => ({
+    body: JSON.parse(String(init?.body)),
+    actor: new Headers(init?.headers).get(EXPECTED_ACTOR_HEADER),
+  }));
+};
+const version = () => Response.json({ data: { version: 4 } });
+
+describe("Proyek", () => {
+  it("menampilkan daftar, dan kata pencarian tidak masuk ke alamat halaman", async () => {
+    const router = open("/app/proyek");
+    expect(await screen.findByRole("link", { name: "Pra-assessment Contoh" })).toBeTruthy();
+    expect(screen.getByText("Usaha Contoh")).toBeTruthy();
+    await userEvent.type(screen.getByRole("searchbox"), "usaha");
+    await waitFor(() =>
+      expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("q=usaha"))).toBe(
+        true,
+      ),
+    );
+    expect(router.state.location.search).toBe("");
+  });
+
+  it("tanpa izin mengelola tidak ada tombol tindakan", async () => {
+    open(
+      "/app/proyek/p1",
+      {
+        "GET /api/v1/projects/p1": () =>
+          Response.json({
+            data: {
+              scope: "all",
+              ...item,
+              members: members.map(({ memberId: _, ...rest }) => rest),
+            },
+          }),
+      },
+      ["projects.read"],
+    );
+    const panel = await screen.findByRole("dialog");
+    await within(panel).findByText("Anggota Contoh");
+    expect(
+      within(panel)
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["Tutup"]);
+    expect(screen.queryByRole("button", { name: "Proyek" })).toBeNull();
+  });
+
+  it("cakupan selain all tidak membuka halaman ini", async () => {
+    open("/app/proyek", {}, ["projects.read:own"]);
+    await screen.findByRole("heading", { level: 1 });
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/projects"))).toBe(
+      false,
+    );
+  });
+
+  it("jawaban dengan cakupan lain ditolak, bukan ditampilkan", async () => {
+    open("/app/proyek", { "GET /api/v1/projects": () => page("assigned") });
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByText("Usaha Contoh")).toBeNull();
+  });
+
+  it("membuat proyek, dan mencoba lagi memakai ID permintaan yang sama", async () => {
+    let attempts = 0;
+    const router = open("/app/proyek", {
+      "POST /api/v1/projects": () => {
+        attempts += 1;
+        return attempts === 1
+          ? denied(400, "VALIDATION_FAILED", "Periksa.", { clientId: "Pilih klien yang Layak." })
+          : Response.json(
+              { data: { status: "created", id: "p1", code: item.code } },
+              { status: 201 },
+            );
+      },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Proyek" }));
+    const save = () => userEvent.click(screen.getByRole("button", { name: "Buat proyek" }));
+    await screen.findByRole("option", { name: "Usaha Contoh (CIC-C-0001)" });
+    await save();
+    expect(sent("/api/v1/projects")).toHaveLength(0);
+    await userEvent.selectOptions(screen.getByLabelText("Klien"), "c1");
+    await userEvent.type(screen.getByLabelText("Nama proyek"), "Proyek Baru");
+    await userEvent.selectOptions(screen.getByLabelText("Ketua"), "k1");
+    await save();
+    expect(await screen.findByText("Pilih klien yang Layak.")).toBeTruthy();
+    await save();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/app/proyek/p1"));
+    const [first, second] = sent("/api/v1/projects");
+    expect(first).toEqual(second);
+    expect(first).toMatchObject({
+      actor: "u1",
+      body: {
+        type: "assessment",
+        clientId: "c1",
+        name: "Proyek Baru",
+        leadUserId: "k1",
+        startsOn: null,
+      },
+    });
+  });
+
+  it("membatalkan butuh alasan, dan mengirim versinya", async () => {
+    open("/app/proyek/p1", { "POST /api/v1/projects/p1/status": version });
+    await userEvent.click(await screen.findByRole("button", { name: "Batalkan" }));
+    await userEvent.click(screen.getByRole("button", { name: "Jadikan Dibatalkan" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("alasan");
+    await userEvent.type(screen.getByLabelText("Alasan"), "Klien mundur");
+    await userEvent.click(screen.getByRole("button", { name: "Jadikan Dibatalkan" }));
+    expect(await screen.findByText("Status proyek: Dibatalkan.")).toBeTruthy();
+    expect(sent("/api/v1/projects/p1/status")).toEqual([
+      { actor: "u1", body: { version: 3, status: "cancelled", reason: "Klien mundur" } },
+    ]);
+  });
+
+  it("ketua tidak punya tombol Keluarkan; anggota dikeluarkan lewat keanggotaannya", async () => {
+    open("/app/proyek/p1", { "POST /api/v1/projects/p1/members/m2/remove": version });
+    await userEvent.click(await screen.findByRole("button", { name: "Keluarkan Anggota Contoh" }));
+    expect(screen.queryByRole("button", { name: "Keluarkan Ketua Contoh" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Keluarkan" }));
+    expect(await screen.findByText("Anggota dikeluarkan.")).toBeTruthy();
+  });
+
+  it("mengganti ketua menyebut nasib ketua lama", async () => {
+    open("/app/proyek/p1", { "POST /api/v1/projects/p1/lead": version });
+    await userEvent.click(await screen.findByRole("button", { name: "Ganti ketua" }));
+    await screen.findByRole("option", { name: "Konsultan Satu (Daerah)" });
+    await userEvent.selectOptions(screen.getByLabelText("Ketua baru"), "k1");
+    await userEvent.selectOptions(screen.getByLabelText(/Sesudah diganti, Ketua Contoh/), "leave");
+    const dialogs = screen.getAllByRole("dialog");
+    await userEvent.click(
+      within(dialogs.at(-1) as HTMLElement).getByRole("button", { name: "Ganti ketua" }),
+    );
+    expect(await screen.findByText("Ketua proyek diganti.")).toBeTruthy();
+    expect(sent("/api/v1/projects/p1/lead")[0]?.body).toEqual({
+      version: 3,
+      userId: "k1",
+      previousLead: "leave",
+    });
+  });
+
+  it("versi usang: isian dan versinya tetap, dengan penjelasan", async () => {
+    open("/app/proyek/p1", {
+      "PATCH /api/v1/projects/p1": () => denied(409, "STALE_VERSION", "Berubah."),
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Ubah" }));
+    await userEvent.type(screen.getByLabelText("Nama proyek"), " X");
+    await userEvent.click(screen.getByRole("button", { name: "Simpan" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("diubah orang lain");
+    expect((screen.getByLabelText("Nama proyek") as HTMLInputElement).value).toBe(
+      "Pra-assessment Contoh X",
+    );
+  });
+
+  it("akun berganti: dialog dan data klien dibuang", async () => {
+    open("/app/proyek/p1", {
+      "POST /api/v1/projects/p1/status": () => denied(409, "ACTOR_MISMATCH", "Berganti."),
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Mulai" }));
+    await userEvent.click(screen.getByRole("button", { name: "Jadikan Berjalan" }));
+    expect(await screen.findByText(/Akun yang masuk berubah/)).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Jadikan Berjalan" })).toBeNull(),
+    );
+    expect(sent("/api/v1/projects/p1/status")).toHaveLength(1);
+  });
+
+  it("akses dicabut saat dimuat ulang: rincian lama hilang (P12)", async () => {
+    let gone = false;
+    open("/app/proyek/p1", {
+      "GET /api/v1/projects/p1": () =>
+        gone
+          ? denied(404, "NOT_FOUND", "Proyek ini tidak ditemukan.")
+          : Response.json({ data: { scope: "all", ...item, members, manage } }),
+      "POST /api/v1/projects/p1/status": () => {
+        gone = true;
+        return denied(404, "NOT_FOUND", "Proyek ini tidak ditemukan.");
+      },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Mulai" }));
+    await userEvent.click(screen.getByRole("button", { name: "Jadikan Berjalan" }));
+    await waitFor(() => expect(screen.queryByText("Anggota Contoh")).toBeNull());
+  });
+});

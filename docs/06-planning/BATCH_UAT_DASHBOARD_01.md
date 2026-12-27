@@ -7,8 +7,9 @@ Satu-satunya daftar yang dijalankan di akhir sprint. Sisa [Batch UAT M1](BATCH_U
 ## 1. Sebelum mulai
 
 - [x] DSH-01, DSH-02, WNW-01, dan UIF-01 Integrated dengan CI hijau, dan tinjauan independennya GO.
-- [ ] TD-26 (PR #144) mendapat GO independen, dan runner mengirim `X-Expected-Actor` di setiap GET.
-- [ ] Regresi penuh lokal (`pnpm check`) lulus pada commit yang akan dipasang.
+- [x] TD-26 (PR #144) mendapat GO independen.
+- [ ] Runner mengirim `X-Expected-Actor` di setiap GET.
+- [x] Regresi penuh lokal (`pnpm check`) lulus pada commit yang akan dipasang: `5d8ff6a`.
 - [ ] [Pemeriksaan sebelum memasang](SPRINT_DASHBOARD_01.md#sebelum-memasang) lengkap. Tidak ada migration baru sejak `0010`.
 - [ ] Pemilik proyek menyetujui pemasangannya. `/api/v1/health` menyebut commit itu, dan smoke test lulus 8 dari 8.
 

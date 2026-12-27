@@ -30,6 +30,7 @@ export const auditActionSchema = z.enum([
   "client.stage-changed",
   "client.followup-created",
   "client.followup-completed",
+  "member.registered",
   "project.created",
   "project.updated",
   "project.status-changed",

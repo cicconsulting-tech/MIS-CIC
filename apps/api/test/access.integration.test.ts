@@ -10,6 +10,8 @@ import { sameActor } from "../src/platform/http/same-actor";
  */
 const PUBLIC = new Set([
   "GET /api/v1/health",
+  "GET /api/v1/public/registration",
+  "POST /api/v1/public/members",
   "GET /auth/options",
   "GET /auth/google/start",
   "GET /auth/google/callback",
@@ -124,6 +126,7 @@ describe("setiap pembacaan dan penulisan terikat pada pengguna yang membuka laya
   it("tanpa pengecualian, selain route publik dan daftar tertutup di atas", async () => {
     expect(await unboundRoutes(powerful())).toEqual(UNBOUND);
     expect([...PUBLIC].filter((route) => !route.startsWith("GET "))).toEqual([
+      "POST /api/v1/public/members",
       "POST /auth/local",
       "POST /auth/logout",
     ]);

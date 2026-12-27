@@ -118,10 +118,11 @@ describe("fitur memakai pintu yang mengenal akun", () => {
       .filter((file) => pattern.test(sources[file] ?? ""))
       .sort();
 
-  it("useMutation langsung hanya untuk masuk dan keluar", () => {
+  it("useMutation langsung hanya untuk masuk, keluar, dan pendaftaran publik", () => {
     expect(Object.keys(sources).length).toBeGreaterThan(50);
     expect(using(/\buseMutation\b/)).toEqual([
       "./features/login/LoginPage.tsx",
+      "./features/member-registration/RegistrationPage.tsx",
       "./session/private-data.ts",
       "./session/session.ts",
     ]);
@@ -131,7 +132,12 @@ describe("fitur memakai pintu yang mengenal akun", () => {
     const guarded = using(/\buseGuardedWrite\b/);
     const sending = using(/\bapi(Send|Delete)\b/).filter((file) => file !== "./lib/api-client.ts");
     expect(sending.length).toBeGreaterThan(3);
-    expect(sending.filter((file) => !guarded.includes(file))).toEqual([]);
+    const publicRegistration = "./features/member-registration/RegistrationPage.tsx";
+    expect(sending.filter((file) => !guarded.includes(file))).toEqual([publicRegistration]);
+    expect([...(sources[publicRegistration] ?? "").matchAll(/\bapi(Send|Delete)\(/g)]).toHaveLength(
+      1,
+    );
+    expect(sources[publicRegistration]).toMatch(/apiSend\("POST",\s*"\/public\/members",/);
   });
 
   it("setiap berkas yang membaca data memakai usePrivateRead dan kunci akunnya", () => {
@@ -143,7 +149,7 @@ describe("fitur memakai pintu yang mengenal akun", () => {
     expect(using(/\bkeepPreviousData\b/)).toEqual([]);
   });
 
-  it("membaca tanpa menyebut pengguna hanya untuk /me, /health, dan data wilayah", () => {
+  it("membaca tanpa menyebut pengguna hanya pada daftar pengecualian yang disetujui", () => {
     const paths = Object.values(sources).flatMap((text) =>
       [...text.matchAll(/\bapiGetUnbound\(\s*[`"]([^`"?]*)/g)].map(([, path]) => path),
     );
@@ -151,6 +157,7 @@ describe("fitur memakai pintu yang mengenal akun", () => {
       "/health",
       "/health",
       "/me",
+      "/public/registration",
       "/regions/cities",
       "/regions/provinces",
     ]);

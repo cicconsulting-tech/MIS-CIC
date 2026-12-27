@@ -12,6 +12,7 @@ import {
   ownProfileServices,
   projectServices,
   regionServices,
+  registrationServices,
   resolveActor,
   systemServices,
 } from "./composition-root";
@@ -24,6 +25,10 @@ import { createConsultantImportRoutes } from "./modules/consultants/presentation
 import { createOwnProfileRoutes } from "./modules/consultants/presentation/own-profile.routes";
 import { type AuthServices, createAuthRoutes } from "./modules/identity/presentation/auth.routes";
 import { createIdentityRoutes } from "./modules/identity/presentation/identity.routes";
+import {
+  createRegistrationRoutes,
+  type RegistrationServices,
+} from "./modules/identity/presentation/member-registration.routes";
 import { createMasterDataRoutes } from "./modules/master-data/presentation/master-data.routes";
 import { createRegionRoutes } from "./modules/master-data/presentation/regions.routes";
 import { createProjectRoutes } from "./modules/projects/presentation/projects.routes";
@@ -41,6 +46,7 @@ import { securityHeaders } from "./platform/http/security-headers";
 type Options = {
   resolveActor?: (c: Context<HttpEnv>) => Promise<Actor | SessionActor | null>;
   authServices?: (env: Env, request: Request) => AuthServices;
+  registrationServices?: (env: Env, request: Request) => RegistrationServices;
 };
 
 export function createApp(options: Options = {}): Hono<HttpEnv> {
@@ -52,7 +58,9 @@ export function createApp(options: Options = {}): Hono<HttpEnv> {
 
   // Publik: hanya route di atas baris `authenticate`.
   app.route("/api/v1", createSystemRoutes(systemServices));
-  app.route("/auth", createAuthRoutes(options.authServices ?? authServices));
+  const registration = options.registrationServices ?? registrationServices;
+  app.route("/auth", createAuthRoutes(options.authServices ?? authServices, registration));
+  app.route("/api/v1/public", createRegistrationRoutes(registration));
 
   // Butuh login: semua route di bawah ini.
   const testResolver = options.resolveActor;

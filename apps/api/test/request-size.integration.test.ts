@@ -49,7 +49,11 @@ const WITHOUT_BODY = [
   "DELETE /api/v1/me/sessions/:id",
   "POST /auth/logout",
 ];
-const JSON_WRITES = WRITES.filter((route) => !WITHOUT_BODY.includes(route));
+// Pendaftaran wajib memiliki bukti Google; batas body diuji dengan bukti lokal di member-registration.integration.test.ts.
+const PUBLIC_MEMBER_REGISTRATION = "POST /api/v1/public/members";
+const JSON_WRITES = WRITES.filter(
+  (route) => !WITHOUT_BODY.includes(route) && route !== PUBLIC_MEMBER_REGISTRATION,
+);
 
 const send = (
   route: string,
@@ -78,6 +82,7 @@ describe("setiap endpoint tulis", () => {
   it("daftarnya lengkap", () => {
     expect(WITHOUT_BODY.filter((route) => !WRITES.includes(route))).toEqual([]);
     expect(JSON_WRITES.length).toBeGreaterThan(20);
+    expect(WRITES).toContain(PUBLIC_MEMBER_REGISTRATION);
   });
 
   it.each(JSON_WRITES)("%s berhenti membaca begitu melewati batas", async (route) => {

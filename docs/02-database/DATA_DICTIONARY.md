@@ -343,7 +343,7 @@ Usaha calon klien atau klien. Pembagian kolom per izin mengikuti `modules/client
 |---|---|---|---|---|---|
 | id | TEXT | tidak | - | PK | UUIDv7 |
 | code | TEXT | tidak | - | U | CIC-C-0001 |
-| member_id | TEXT | ya | - | FK members, U | Akun member pemilik; NULL bila belum punya akun. Belum ada di `0007`; ditambahkan di `0013` |
+| member_id | TEXT | ya | - | FK members, U | Akun member pemilik; NULL bila belum punya akun. Belum ada di `0007`; ditambahkan bersama P4-14 |
 | owner_name | TEXT | tidak | - | - | [identity] Nama owner |
 | owner_phone_e164 | TEXT | tidak | - | - | [identitas] Nomor WA owner. Boleh sama untuk beberapa usaha |
 | owner_position | TEXT | ya | - | - | [identity] Jabatan di bisnis |

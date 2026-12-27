@@ -9,6 +9,7 @@ export * from "./consultant-import";
 export * from "./consultants";
 export * from "./crm-board";
 export * from "./dashboard";
+export * from "./delegations";
 export * from "./errors";
 export * from "./health";
 export * from "./list";

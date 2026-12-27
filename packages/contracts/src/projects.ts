@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { activeDelegationSchema } from "./delegations";
 import { listQuerySchema, pageSchema } from "./list";
 import { visibleText } from "./text";
 
@@ -106,6 +107,11 @@ export const centralProjectDetailSchema = z.strictObject({
       ...memberFields,
       /** Keanggotaan, untuk mengeluarkan atau mengganti ketua. Hanya untuk pengelola. */
       memberId: z.string().optional(),
+      /**
+       * Hanya untuk pemegang `clients.delegate`. `null` berarti tanpa akses. Tidak ada untuk QA,
+       * karena haknya berasal dari peran sistemnya.
+       */
+      delegation: activeDelegationSchema.nullable().optional(),
     }),
   ),
   /** Hanya untuk pemegang `projects.manage`. */

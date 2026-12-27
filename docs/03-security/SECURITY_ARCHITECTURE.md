@@ -132,6 +132,7 @@ Resource di luar scope dijawab **404**, agar orang tidak bisa menebak data mana 
 | `GET /me` | Dipakai untuk mengetahui siapa yang masuk, jadi belum ada yang bisa disebut. Isinya hanya identitas dan izin pemilik sesi itu |
 | `GET /regions/provinces`, `GET /regions/cities` | Data wilayah resmi, sama untuk semua pengguna, tanpa data pribadi atau izin |
 | `GET /health`, `GET /auth/*`, `POST /auth/local`, `POST /auth/logout` | Publik: dipakai sebelum masuk, atau saat mengakhiri sesi |
+| `GET /public/registration`, `POST /public/members` | Belum memiliki sesi. Isian privat hanya ada setelah bukti Google singkat diperiksa. Formulir terikat ke bukti cookie melalui `X-Registration-Context`. Konteks tidak dapat menggantikan cookie. Penulisan memakai bukti sekali pakai, batas percobaan, dan Turnstile; kedua respons tidak dapat di-cache |
 | Data bocor lewat log | Log aplikasi hanya memuat kunci yang ditentukan di `platform/logging/logger.ts`: tanpa body, query string, pesan atau stack error, email, nomor WA, atau token. Cloudflare menghapus query string dari catatan pemanggilan (`observability.redact_query_string`) |
 
 **Ukuran permintaan.** Isi JSON dibatasi 192 KB (tepat sebesar itu masih diterima) di `validate("json")`, jadi berlaku untuk semua endpoint tulis tanpa dipasang satu per satu. Login, izin, dan pengirim diperiksa lebih dulu. Byte yang benar-benar datang dihitung, pembacaan berhenti begitu lewat, dan jawabannya 413. `request-size.integration.test.ts` memeriksanya untuk setiap endpoint tulis yang terdaftar.

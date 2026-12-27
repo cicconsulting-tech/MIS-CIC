@@ -69,6 +69,11 @@ export default function LoginPage({ door = "internal" }: { door?: Realm }) {
           {failures[failure.data]}
         </p>
       )}
+      {member && (
+        <a href="/portal/daftar" className="text-brand underline">
+          Pendaftaran Member
+        </a>
+      )}
       {options.isError && <ErrorNotice error={options.error} onRetry={() => options.refetch()} />}
       {options.data?.google && (
         <a

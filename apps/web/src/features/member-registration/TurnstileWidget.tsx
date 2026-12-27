@@ -1,0 +1,98 @@
+import { useEffect, useRef, useState } from "react";
+
+type Widget = {
+  render(
+    element: HTMLElement,
+    options: {
+      sitekey: string;
+      action: string;
+      callback: (token: string) => void;
+      "expired-callback": () => void;
+      "error-callback": () => void;
+    },
+  ): string;
+  remove(id: string): void;
+};
+const widget = () => (window as Window & { turnstile?: Widget }).turnstile;
+let loading: Promise<Widget> | undefined;
+
+function loadWidget(): Promise<Widget> {
+  const ready = widget();
+  if (ready) return Promise.resolve(ready);
+  loading ??= new Promise<Widget>((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.async = true;
+    const fail = () => {
+      script.remove();
+      loading = undefined;
+      reject(new Error("Pemeriksaan keamanan tidak tersedia."));
+    };
+    script.onload = () => {
+      const api = widget();
+      if (api) resolve(api);
+      else fail();
+    };
+    script.onerror = fail;
+    document.head.append(script);
+  });
+  return loading;
+}
+
+export function TurnstileWidget({
+  sitekey,
+  onToken,
+  onRetry,
+}: {
+  sitekey: string;
+  onToken: (token: string) => void;
+  onRetry: () => void;
+}) {
+  const container = useRef<HTMLDivElement>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let remove: (() => void) | undefined;
+    const fail = () => {
+      if (!active) return;
+      onToken("");
+      setFailed(true);
+    };
+    loadWidget()
+      .then((api) => {
+        if (!active || !container.current) return;
+        const id = api.render(container.current, {
+          sitekey,
+          action: "member-registration",
+          callback: (token) => {
+            if (active) onToken(token);
+          },
+          "expired-callback": () => {
+            if (active) onToken("");
+          },
+          "error-callback": fail,
+        });
+        remove = () => api.remove(id);
+      })
+      .catch(fail);
+    return () => {
+      active = false;
+      remove?.();
+    };
+  }, [onToken, sitekey]);
+
+  return (
+    <div>
+      <div ref={container} />
+      {failed && (
+        <p role="status" className="text-danger">
+          Pemeriksaan keamanan gagal.{" "}
+          <button type="button" className="underline" onClick={onRetry}>
+            Coba lagi
+          </button>
+        </p>
+      )}
+    </div>
+  );
+}

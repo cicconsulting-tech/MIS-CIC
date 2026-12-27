@@ -15,7 +15,7 @@
 
 **Commit sprint:** `ce732561bbb12453b971601b31d5ab3c65d69558` di `development`, memuat keempat tugas. [CI integrasinya](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/52019213356) lulus. Belum dipasang di lingkungan mana pun.
 
-**Sesudah perbaikan:** `b41d9737ad558d0f673e7691ee1aa502281c00ef` memuat PR #142 dan #143, dengan [CI integrasi](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/52030315900) lulus. TD-26 menyusul di `fix/read-account-isolation`. **`main` (`d01083b`) bukan kandidat rilis:** isinya masih sebelum perbaikan H1 dan TD-26.
+**Calon commit akhir:** `5d8ff6a2d62ba34ac87afeab9cb98722cfac407a`, memuat semua perbaikan (PR #142, #143, dan #144), dengan [CI integrasi](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/52036259362) lulus. Berubah bila tinjauan TD-26 meminta perbaikan. **`main` (`d01083b`) bukan kandidat rilis:** isinya masih sebelum perbaikan H1 dan TD-26.
 
 ## Pembagian file
 
@@ -85,7 +85,7 @@ Dilakukan 27 Desember 2026 pada `ce73256`. **Hasil awal: NO-GO**, 1 tinggi, 2 se
 | Dashboard dan penyelarasan prototype, PR #135 dan #139 | Codex | **NO-GO**: H1, M1, M2, dan L1 di bawah |
 | Perbaikan dashboard, PR #143 | Codex, pada `a74088b` | **GO** ruang lingkup kode; H1, M1, M2, dan L1 terverifikasi |
 | Perbaikan What's New dan favicon, PR #142 | Claude, pada `0962e44` | **GO**; L2 sampai L4 selesai. L5 tinggal uji di Safari atau iPhone (O2) |
-| Isolasi akun untuk pembacaan (TD-26) | Codex | Menunggu tinjauan |
+| Isolasi akun untuk pembacaan (TD-26), PR #144 | Codex, pada `bcc0d6a` | **Menunggu.** Digabung sebagai `5d8ff6a` sebelum tinjauannya; sampai GO, pemasangan dan status Verified tertahan |
 | Keamanan PR #129, #131, #132, dan #133 | Codex, pada baseline `03f8919` | **GO ruang lingkup kode**, tanpa temuan yang memblokir; [buktinya](#bukti-tinjauan-keamanan) |
 
 **GO ruang lingkup kode bukan kesiapan rilis.** GO berarti kodenya sudah ditinjau. Yang tetap belum terbukti:
@@ -138,16 +138,34 @@ Lanjutan H1, ditetapkan pemilik proyek sebagai perbaikan keamanan wajib sebelum 
 
 ## Akhir sprint
 
-Dimulai sesudah **semua** tugas Integrated. Berurutan:
+Berurutan. Satu langkah yang belum terpenuhi menahan langkah sesudahnya.
 
-- [x] Tinjauan What's New dan favicon oleh Claude, serta DSH-01 dan DSH-02 oleh Codex.
-- [x] Kedua Pull Request perbaikan mendapat GO dari yang bukan penulisnya, cukup selisihnya.
-- [ ] TD-26 mendapat GO Codex dan digabung, dan runner UAT disesuaikan.
-- [x] Tinjauan keamanan PR #129, #131, #132, dan #133 oleh Codex.
-- [x] Hasil tinjauan itu ditulis di Pull Request masing-masing, beserta commit yang ditinjau.
-- [ ] Regresi penuh lokal (`pnpm check`) pada commit akhir.
-- [ ] Satu pemasangan development atas persetujuan pemilik proyek, lalu smoke test.
-- [ ] [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md), satu putaran perbaikan, dan uji ulang yang terdampak saja.
+| # | Langkah | Keadaan, 27 Desember 2026 | Pemegang |
+|---|---|---|---|
+| 1 | Semua tugas dan perbaikan Integrated dengan CI hijau | ✅ `5d8ff6a`, [CI integrasi](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/52036259362) | – |
+| 2 | Tinjauan DSH-01, DSH-02, WNW-01, UIF-01, dan perbaikannya (PR #142 dan #143) | ✅ GO; [hasilnya](#tinjauan-akhir) | – |
+| 3 | Tinjauan keamanan PR #129, #131, #132, dan #133 | ✅ GO ruang lingkup kode, [tertulis](#bukti-tinjauan-keamanan) | – |
+| 4 | Tinjauan TD-26 | ⬜ **Menahan langkah 5 dan seterusnya** | Codex |
+| 5 | Regresi penuh lokal (`pnpm check`) dan pengujian lintas modul pada commit akhir | ⬜ | Claude |
+| 6 | Runner UAT mengirim `X-Expected-Actor` di setiap GET | ⬜ | Codex |
+| 7 | [Pemeriksaan sebelum memasang](#sebelum-memasang), lalu persetujuan pemasangan | ⬜ Tinggal titik pemulihan dan persetujuan | Pemilik proyek |
+| 8 | Satu pemasangan development, lalu smoke test | ⬜ Yang berjalan masih `097bb7d` | Pemilik proyek |
+| 9 | [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md), satu putaran perbaikan, dan uji ulang yang terdampak saja | ⬜ | Bersama |
+| 10 | Status Verified, dan TD yang sudah diperbaiki ditutup | ⬜ | Claude; disetujui pemilik proyek |
+
+### Sebelum memasang
+
+Isi [daftar periksa pemasangan](../05-development/GIT_WORKFLOW.md#9-batch-uat-dan-pemasangan-development), dari `097bb7d` ke `5d8ff6a`. Diperiksa lagi bila commit akhirnya berubah.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Migration yang belum terpasang | ✅ Tidak ada. Terakhir `0010`, sudah ada di `097bb7d` |
+| Worker lama cocok dengan skema | ✅ Skemanya sama |
+| Dependency, konfigurasi Worker, dan workflow | ✅ Tidak berubah |
+| CI pada commit yang dipasang | ✅ `5d8ff6a` |
+| Cara mundur | ✅ Pasang kembali Worker `097bb7d`; skemanya tetap. Tab versi baru perlu dimuat ulang, karena Beranda-nya memakai endpoint yang belum ada di sana. Perlindungan TD-26 dan H1 ikut hilang selama mundur |
+| Titik pemulihan D1: waktu, database, dan bookmark | ⬜ Dicatat pemilik proyek tepat sebelum memasang |
+| Pemberitahuan ke pengguna | ⬜ Minta memuat ulang halaman sesudah pemasangan |
 
 ## Yang masih terbuka
 
@@ -162,7 +180,7 @@ Satu saja yang terbuka berarti pemasangan production berikutnya tetap **NO-GO**.
 | R1 | INC-01, aktivitas tulis di production | Pelaku, izin, dan jenis datanya diketahui, dan penahanannya diputuskan | Pemilik proyek |
 | R2 | Izin untuk `f9967f4` | Ada izin tertulis. [Pengecualian rilis terbatas](../04-infrastructure/LIMITED_PRODUCTION_EXCEPTION.md) hanya untuk `7d0b29c` | Pemilik proyek |
 | R3 | [Verifikasi production](#verifikasi-production-f9967f4) belum lengkap | Semua barisnya terpenuhi | Pemilik proyek |
-| R4 | TD-26, isolasi akun untuk pembacaan. Tinjauan lain sudah GO dan tertulis | Tinjauan independennya GO, digabung ke `development`, lalu dibawa ke `main` | Claude; Codex sebagai peninjau |
+| R4 | TD-26, isolasi akun untuk pembacaan. Sudah di `development`, belum di `main` | Tinjauan independen PR #144 GO, lalu dibawa ke `main` | Codex; pemilik proyek |
 | R5 | Sprint EOR-01 dan Dashboard-01 belum Verified | Batch UAT gabungan lulus | Bersama |
 | R6 | TD-16, token Cloudflare | Token development diganti, dan token production punya masa berlaku. Paling lambat 25 Januari 2027 | Pemilik proyek |
 | R7 | TD-18, sisa lintas tab dan perangkat | **Diterima bersyarat untuk EOR**, 26 Desember 2026; ditinjau lagi paling lambat 25 Januari 2027. Batal bila kode perpindahan tahap berubah tanpa mengulang UAT-nya. Tidak menahan selama syaratnya terpenuhi | Pemilik proyek |

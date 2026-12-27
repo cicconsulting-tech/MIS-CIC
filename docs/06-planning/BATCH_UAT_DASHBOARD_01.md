@@ -6,9 +6,10 @@ Satu-satunya daftar yang dijalankan di akhir sprint. Sisa [Batch UAT M1](BATCH_U
 
 ## 1. Sebelum mulai
 
-- [ ] DSH-01, DSH-02, WNW-01, dan UIF-01 Integrated dengan CI hijau, dan tinjauan independennya GO.
+- [x] DSH-01, DSH-02, WNW-01, dan UIF-01 Integrated dengan CI hijau, dan tinjauan independennya GO.
+- [ ] TD-26 (PR #144) mendapat GO independen, dan runner mengirim `X-Expected-Actor` di setiap GET.
 - [ ] Regresi penuh lokal (`pnpm check`) lulus pada commit yang akan dipasang.
-- [ ] [Pemeriksaan sebelum memasang satu batch](../05-development/GIT_WORKFLOW.md#9-batch-uat-dan-pemasangan-development). Tidak ada migration baru sejak `0010`.
+- [ ] [Pemeriksaan sebelum memasang](SPRINT_DASHBOARD_01.md#sebelum-memasang) lengkap. Tidak ada migration baru sejak `0010`.
 - [ ] Pemilik proyek menyetujui pemasangannya. `/api/v1/health` menyebut commit itu, dan smoke test lulus 8 dari 8.
 
 **Commit yang diuji:** (diisi saat dijalankan). Hasil di commit lain tidak dihitung, kecuali yang disebut di bagian 6.
@@ -29,6 +30,7 @@ Satu-satunya daftar yang dijalankan di akhir sprint. Sisa [Batch UAT M1](BATCH_U
 | U10 | Agenda: follow up milik PIC lain besok, 10 hari lagi, dan 11 hari lagi; dibuka sebagai Manajemen | Dua yang pertama tampil di harinya dengan nama PIC; yang ketiga tidak. Tidak ada jenis kegiatan lain | Baru, DSH-02 | |
 | U11 | Expertise: bandingkan donat dengan Database Konsultan; ubah satu konsultan menjadi tidak bersedia | Setiap angka sama dengan daftar tersaring dan ikut berkurang; semua kategori ditambah Lainnya sama dengan jumlah penetapan; warna donat tampil | Baru, DSH-02 | |
 | U12 | Buka aplikasi sebelum pemasangan, biarkan tabnya, lalu buka menu lain sesudah pemasangan | Tampil pesan untuk memuat ulang halaman, tanpa data dan tanpa permintaan berulang; sesudah dimuat ulang normal | Baru, TD-26. Tab dibuka **sebelum** pemasangan | |
+| U13 | Setiap peran membuka semua menunya, satu rincian klien, dan satu rincian konsultan; Operasional membuka formulir tambah klien dan konsultan. Di CRM: **Muat lagi** sampai 50, lalu ganti akun selagi **Muat lagi** tertahan | Semua data dan pilihannya tampil sesuai peran, tanpa pesan memuat ulang; jawaban akun lama tidak tampil | A1, A7, serta bagian membaca dari M2, D3, dan D4, karena TD-26 mengubah cara membaca | |
 
 ## 3. Bagian pemilik: satu sesi browser dan Cloudflare
 
@@ -89,14 +91,14 @@ Satu-satunya daftar yang dijalankan di akhir sprint. Sisa [Batch UAT M1](BATCH_U
 
 ## 6. Yang tidak diulang
 
-Sudah lulus di Batch UAT M1, dan kode yang diujinya tidak berubah sampai `ce73256`. Diperiksa lagi terhadap commit akhir; bila kodenya berubah, skenarionya kembali ke daftar.
+Sudah lulus di Batch UAT M1, dan aturan serta penulisan yang diujinya tidak berubah dari `0e289db` sampai `5d8ff6a`. TD-26 mengubah **semua pembacaan** di antaranya, hanya dengan menambah pemeriksaan pembuka layar. Karena itu bagian membacanya diulang lewat U6 dan U13, dan sisanya tetap berlaku. Diperiksa lagi bila commit akhirnya berubah.
 
 | Skenario M1 | Alasan |
 |---|---|
-| A1 sampai A7, B1 sampai B6 | Papan dan perpindahan tidak berubah. Di `CrmPage.tsx` hanya letak pemformat konversi yang dipindah; tampilannya dicek U1. Sisa A7 (**Muat lagi** saat akun berganti) dijaga test |
+| A2 sampai A6, B1 sampai B6 | Aturan papan dan perpindahan tidak berubah. Di `CrmPage.tsx` hanya letak pemformat konversi yang dipindah; tampilannya dicek U1. A1 dan A7 pindah ke U13 |
 | C1, C2 | PR #133 hanya mengubah isi catatan galat, bukan jawabannya |
-| F1, F3 sampai F7 | Follow up tidak berubah, selain letak pemformat tanggal. F4 lulus lagi di `097bb7d` |
-| M1, M2, D2 sampai D5, D7 (3.5, 3.7) | Tidak berubah. 3.7 lulus lagi di `097bb7d` |
+| F1, F3 sampai F7 | Aturan dan penyimpanan follow up tidak berubah, selain letak pemformat tanggal. F4 lulus lagi di `097bb7d`, dan diulang sebagian oleh U2. Rinciannya dibaca lagi di U5 dan U6 |
+| M1, M2, D2 sampai D5, D7 (3.5, 3.7) | Penyimpanan dan izinnya tidak berubah. 3.7 lulus lagi di `097bb7d`. Bagian membacanya dicek U13, dan penolakan Konsultan di U3 |
 
 **C3** (impor dan ekspor ditolak di production) bukan bagian development; ada di [pemeriksaan production](SPRINT_DASHBOARD_01.md#verifikasi-production-f9967f4).
 

@@ -33,7 +33,7 @@ Codex mendapat Member karena persiapannya sudah ia kerjakan. Claude mendapat Pro
 | P4-13 Database Member | **Belum** | Menunggu temuan Medium dinyatakan selesai oleh Codex |
 | P6-01 Proyek pra-assessment | **Sesudah GO Codex** atas bagian 4B | Peran ketua, konsultan, dan QA. Proyek dikelola pemegang `projects.manage` saja; PIC belum ada |
 | P6-02 Delegasi | **Ya, disetujui 27 Desember 2026** | Kodenya digabung sesudah kontrak di bagian 4B.1 mendapat GO Codex |
-| P6-03 Proyek Saya | Sesudah P6-02 | Q-57: tanpa delegasi, yang tampil hanya kode, jenis, status, tim, dan tanggal |
+| P6-03 Proyek Saya | Provisional, bertumpuk di atas P6-02 | Q-57: tanpa delegasi, yang tampil hanya kode, jenis, status, tim, dan tanggal |
 | P6-04 Proyek pendampingan | **Tidak** | Q-55: isi syarat administrasi. Server menolak jenis `engagement` sampai tugas ini digabung |
 | P6-05 PIC dan Supervising Lead | **Tidak** | Q-54 |
 
@@ -123,7 +123,7 @@ Trigger di `0011`:
 
 Urutan pemeriksaan untuk route setelah login: 401, 403 realm, 403 izin, 409 pembuka layar, lalu 400. Penulisan memakai `version`; pembuatan proyek memakai `requestId`.
 
-Bentuk isian dan jawabannya ada di `packages/contracts`: `realm.ts`, `auth.ts`, `me.ts`, `members.ts` (P4-12), `projects.ts` (P6-01), dan kunci izin di `permissions.ts`. Skema P4-13, P6-02, dan P6-03 menyusul lewat PR kontrak kecil saat tugasnya dibuka.
+Bentuk isian dan jawabannya ada di `packages/contracts`: `realm.ts`, `auth.ts`, `me.ts`, `members.ts` (P4-12), `projects.ts` (P6-01), dan kunci izin di `permissions.ts`. Skema P4-13, dan P6-02 menyusul lewat PR kontrak kecil saat tugasnya dibuka; P6-03 berada di commit pertama PR-nya.
 
 **Dua perubahan yang sudah disepakati di PR fitur,** tanpa PR kontrak terpisah:
 
@@ -345,6 +345,18 @@ Modul `clients` menjawab memenuhi syarat atau tidak lewat `public.ts`; `projects
 | Berakhir sendiri | `revoked_at` terisi dan `revoked_by` kosong; kejadian penyebabnya punya auditnya sendiri | – |
 
 Masa simpan alasan mengikuti kebijakan retensi data klien, yang belum ditetapkan; sampai itu barisnya tidak dihapus.
+
+### 4B.2 Membuka data klien (Claude, P6-03)
+
+`GET /api/v1/projects/{id}/client` menjawab `{ groups }`, bentuknya `delegatedClientSchema`. Izin dasarnya `projects.read`; yang menentukan adalah delegasi milik orang itu, apa pun perannya.
+
+- **Isinya hanya kelompok yang dicentang.** Tanpa ID, kode, bidang, dan nama usaha. Kolom lain tidak di-`SELECT`, dan keuangan ditolak skemanya.
+- Proyek yang tidak ada, yang tidak diikuti, dan yang tanpa delegasi dijawab 404 yang sama.
+- Syarat akses, data, catatan harian, dan audit berada di satu batch. Bila catatannya gagal, datanya tidak dikirim. Delegasi yang diganti di tengah jalan dibaca ulang sekali.
+- Audit `client.data-opened`: satu baris per kelompok per hari WIB, berisi pembuka, proyek, dan kelompok.
+- **Layar `/app/proyek-saya`** untuk cakupan `assigned`. Data klien dimuat hanya sesudah tombol Lihat data ditekan, supaya catatannya berarti. Ditutup, akun berganti, atau akses ditolak: datanya dibuang dari layar dan cache. Tanpa polling; layar yang terbuka memeriksa ulang saat tabnya dibuka lagi.
+
+**Belum diputuskan (bagian Q-57):** apakah penerima delegasi boleh melihat **nama usaha dan nama proyek**. Sampai itu keduanya tidak dikirim, jadi konsultan mengenali proyeknya dari kode.
 
 ## 5. Matriks izin
 

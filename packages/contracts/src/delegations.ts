@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { clientDetailSchema } from "./clients";
 import { visibleText } from "./text";
 
 /**
@@ -38,3 +39,21 @@ export const activeDelegationSchema = z.strictObject({
   grantedOn: z.string(),
 });
 export type ActiveDelegation = z.infer<typeof activeDelegationSchema>;
+
+/**
+ * Data klien yang dibuka lewat delegasi (P6-03). Hanya kelompok yang dicentang, dan minimal satu.
+ * Tanpa ID, kode, dan nama usaha: yang bukan kelompok delegasi ditolak skemanya (Q-57).
+ */
+export const delegatedClientSchema = z.strictObject({
+  groups: z
+    .strictObject({
+      identity: clientDetailSchema.shape.groups.shape.identity,
+      business: clientDetailSchema.shape.groups.shape.business,
+      staffing: clientDetailSchema.shape.groups.shape.staffing,
+      operations: clientDetailSchema.shape.groups.shape.operations,
+      performance: clientDetailSchema.shape.groups.shape.performance,
+    })
+    .refine((groups) => Object.keys(groups).length > 0, "Tidak ada kelompok yang dibagikan."),
+});
+export type DelegatedClient = z.infer<typeof delegatedClientSchema>;
+export const delegatedClientResponseSchema = z.object({ data: delegatedClientSchema });

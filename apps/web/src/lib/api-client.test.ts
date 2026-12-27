@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, apiGet, apiSend } from "./api-client";
+import { ApiError, apiGet, apiGetUnbound, apiSend } from "./api-client";
 
+const headers = { "X-Expected-Actor": "u1" };
 const schema = { parse: (value: unknown) => value };
 const respond = (body: BodyInit, status: number) =>
   vi.mocked(fetch).mockResolvedValue(new Response(body, { status }));
@@ -8,13 +9,28 @@ const respond = (body: BodyInit, status: number) =>
 describe("apiGet", () => {
   it("mengembalikan data yang valid", async () => {
     respond('{"data":1}', 200);
-    expect(await apiGet("/contoh", schema)).toEqual({ data: 1 });
+    expect(await apiGet("/contoh", schema, { headers })).toEqual({ data: 1 });
+    expect(fetch).toHaveBeenCalledWith("/api/v1/contoh", {
+      method: "GET",
+      signal: null,
+      headers,
+    });
+  });
+
+  it("tanpa menyebut pengguna hanya lewat fungsi khususnya, dan tidak mengirim penanda", async () => {
+    respond('{"data":1}', 200);
+    // @ts-expect-error Pembukanya wajib disebut.
+    await expect(apiGet("/contoh", schema)).rejects.toBeInstanceOf(TypeError);
+    // @ts-expect-error Header kosong juga tidak diterima.
+    const forgotten = () => apiGet("/contoh", schema, { headers: {} });
+    expect(forgotten).toBeTypeOf("function");
+    expect(await apiGetUnbound("/contoh", schema)).toEqual({ data: 1 });
     expect(fetch).toHaveBeenCalledWith("/api/v1/contoh", { method: "GET", signal: null });
   });
 
   it("meneruskan pesan dan request ID dari server", async () => {
     respond('{"error":{"code":"NOT_FOUND","message":"Tidak ada","requestId":"r1"}}', 404);
-    await expect(apiGet("/contoh", schema)).rejects.toMatchObject({
+    await expect(apiGet("/contoh", schema, { headers })).rejects.toMatchObject({
       message: "Tidak ada",
       status: 404,
       requestId: "r1",
@@ -23,12 +39,12 @@ describe("apiGet", () => {
 
   it("tetap memberi pesan yang jelas bila response bukan JSON", async () => {
     respond("<html>", 502);
-    await expect(apiGet("/contoh", schema)).rejects.toBeInstanceOf(ApiError);
+    await expect(apiGet("/contoh", schema, { headers })).rejects.toBeInstanceOf(ApiError);
   });
 
   it("membedakan gangguan jaringan", async () => {
     vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
-    await expect(apiGet("/contoh", schema)).rejects.toMatchObject({ code: "NETWORK" });
+    await expect(apiGet("/contoh", schema, { headers })).rejects.toMatchObject({ code: "NETWORK" });
   });
 });
 

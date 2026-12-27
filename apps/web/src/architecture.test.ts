@@ -134,11 +134,36 @@ describe("fitur memakai pintu yang mengenal akun", () => {
     expect(sending.filter((file) => !guarded.includes(file))).toEqual([]);
   });
 
-  it("pencarian lewat POST selalu dibaca sebagai data pribadi", () => {
-    const searching = using(/\bapiSearch\b/).filter((file) => file !== "./lib/api-client.ts");
-    expect(searching.length).toBeGreaterThan(0);
-    const guarded = using(/\bactorHeaders\(\)/);
-    expect(searching.filter((file) => !guarded.includes(file))).toEqual([]);
+  it("setiap berkas yang membaca data memakai usePrivateRead dan kunci akunnya", () => {
+    const reading = using(/\bapi(Get|Search)\b/).filter((file) => file !== "./lib/api-client.ts");
+    expect(reading.length).toBeGreaterThan(7);
+    for (const door of [/\busePrivateRead\b/, /\buseAuthorizationKey\b/])
+      expect(reading.filter((file) => !using(door).includes(file))).toEqual([]);
+    // Pertahankan halaman lama hanya untuk akun dan izin yang sama, seperti di useClients.
+    expect(using(/\bkeepPreviousData\b/)).toEqual([]);
+  });
+
+  it("membaca tanpa menyebut pengguna hanya untuk /me, /health, dan data wilayah", () => {
+    const paths = Object.values(sources).flatMap((text) =>
+      [...text.matchAll(/\bapiGetUnbound\(\s*[`"]([^`"?]*)/g)].map(([, path]) => path),
+    );
+    expect(paths.sort()).toEqual([
+      "/health",
+      "/health",
+      "/me",
+      "/regions/cities",
+      "/regions/provinces",
+    ]);
+    // Alamat yang tidak ditulis langsung akan lolos dari daftar di atas.
+    const mentions = Object.values(sources).flatMap(
+      (text) => text.match(/\bapiGetUnbound\(/g) ?? [],
+    );
+    expect(mentions).toHaveLength(paths.length);
+    // Tidak ada yang memanggil API di luar klien bersama; peta landing membaca berkas statis.
+    expect(using(/\bfetch\(/)).toEqual([
+      "./features/landing/components/ConsultantSection/ConsultantMap.tsx",
+      "./lib/api-client.ts",
+    ]);
   });
 
   it("useNavigate langsung hanya di batas akun dan useAccountNavigate", () => {

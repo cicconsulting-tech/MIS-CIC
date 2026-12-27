@@ -45,15 +45,21 @@ export function createCrmRoutes(services: (env: Env) => CrmServices): Hono<HttpE
   const canRead = requires("clients.read");
 
   return new Hono<HttpEnv>()
-    .get("/board", canRead, validate("query", crmBoardQuerySchema), async (c) =>
+    .get("/board", canRead, sameActor, validate("query", crmBoardQuerySchema), async (c) =>
       c.json({ data: await services(c.env).getBoard(c.get("actor"), c.req.valid("query")) }),
     )
-    .get("/board/columns/:key", canRead, validate("query", crmColumnQuerySchema), async (c) => {
-      const { getColumn } = services(c.env);
-      const data = await getColumn(c.get("actor"), c.req.param("key"), c.req.valid("query"));
-      return c.json({ data });
-    })
-    .get("/settings", canManage, async (c) =>
+    .get(
+      "/board/columns/:key",
+      canRead,
+      sameActor,
+      validate("query", crmColumnQuerySchema),
+      async (c) => {
+        const { getColumn } = services(c.env);
+        const data = await getColumn(c.get("actor"), c.req.param("key"), c.req.valid("query"));
+        return c.json({ data });
+      },
+    )
+    .get("/settings", canManage, sameActor, async (c) =>
       c.json({ data: await services(c.env).getSettings(c.get("actor")) }),
     )
     .patch(

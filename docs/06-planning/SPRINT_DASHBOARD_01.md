@@ -15,6 +15,8 @@
 
 **Commit sprint:** `ce732561bbb12453b971601b31d5ab3c65d69558` di `development`, memuat keempat tugas. [CI integrasinya](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/52019213356) lulus. Belum dipasang di lingkungan mana pun.
 
+**Sesudah perbaikan:** `b41d9737ad558d0f673e7691ee1aa502281c00ef` memuat PR #142 dan #143, dengan [CI integrasi](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/52030315900) lulus. TD-26 menyusul di `fix/read-account-isolation`. **`main` (`d01083b`) bukan kandidat rilis:** isinya masih sebelum perbaikan H1 dan TD-26.
+
 ## Pembagian file
 
 | Area | Pemilik | Pihak lain |
@@ -74,17 +76,17 @@ Diminta pemilik proyek 27 Desember 2026. **What's New dan Agenda Terdekat adalah
 
 ## Tinjauan akhir
 
-Dilakukan 27 Desember 2026 pada `ce73256`. **Hasil gabungan: NO-GO**, 1 tinggi, 2 sedang, dan 5 rendah. GO menunggu tinjauan ulang selisih kedua Pull Request perbaikan.
+Dilakukan 27 Desember 2026 pada `ce73256`. **Hasil awal: NO-GO**, 1 tinggi, 2 sedang, dan 5 rendah. Kedua Pull Request perbaikannya kini GO dan sudah digabung; yang tersisa TD-26.
 
 | Bagian | Peninjau | Hasil |
 |---|---|---|
 | What's New, PR #136 | Claude, bukan penulisnya | **GO**, tanpa temuan sedang atau lebih; [rinciannya](https://github.com/coreisecconsulting/MIS-CIC/pull/136) |
 | Favicon, PR #138 | Claude, bukan penulisnya | **GO**, tanpa temuan sedang atau lebih; [rinciannya](https://github.com/coreisecconsulting/MIS-CIC/pull/138) |
 | Dashboard dan penyelarasan prototype, PR #135 dan #139 | Codex | **NO-GO**: H1, M1, M2, dan L1 di bawah |
-| Perbaikan dashboard, PR #143 | Codex, pada `7a85178` | H1, M1, M2, dan L1 **terverifikasi**. Satu-satunya yang menahan adalah satu test profil konsultan yang gagal di CI. Sesudahnya hanya test dan dokumentasi yang berubah |
-| Keamanan PR #129, #131, #132, dan #133 | Codex | Selesai, **GO ruang lingkup kode**. Dilaporkan pemilik proyek 27 Desember 2026. Teks hasil, commit yang ditinjau, dan temuan rendahnya belum ada di Pull Request, jadi belum bisa dirujuk |
-
-Perbaikan dashboard di `fix/dashboard-review-findings` (Claude); What's New dan favicon di branch Codex.
+| Perbaikan dashboard, PR #143 | Codex, pada `a74088b` | **GO** ruang lingkup kode; H1, M1, M2, dan L1 terverifikasi |
+| Perbaikan What's New dan favicon, PR #142 | Claude, pada `0962e44` | **GO**; L2 sampai L4 selesai. L5 tinggal uji di Safari atau iPhone (O2) |
+| Isolasi akun untuk pembacaan (TD-26) | Codex | Menunggu tinjauan |
+| Keamanan PR #129, #131, #132, dan #133 | Codex, pada baseline `03f8919` | **GO ruang lingkup kode**, tanpa temuan yang memblokir; [buktinya](#bukti-tinjauan-keamanan) |
 
 **GO ruang lingkup kode bukan kesiapan rilis.** GO berarti kodenya sudah ditinjau. Yang tetap belum terbukti:
 
@@ -94,6 +96,19 @@ Perbaikan dashboard di `fix/dashboard-review-findings` (Claude); What's New dan 
 | Log, PR #133 | `code` dan `state` tidak tampil di catatan Cloudflare | O5 |
 | Pagar perintah, PR #129 dan #131 | Izin login Cloudflare di komputer kerja masih perlu dibatasi; pagar bukan batas keamanan | TD-16 dan TD-24 |
 | Dashboard, What's New, dan favicon | Belum dipasang di lingkungan mana pun | Batch UAT gabungan |
+
+### Bukti tinjauan keamanan
+
+Ditulis Codex di setiap Pull Request pada 27 Desember 2026. Test lokalnya memakai Google tiruan dan D1 Miniflare; tidak ada perintah ke D1 remote.
+
+| PR | Commit yang ditinjau | Bukti | Belum diverifikasi di lingkungan |
+|---|---|---|---|
+| [#129](https://github.com/coreisecconsulting/MIS-CIC/pull/129#issuecomment-8107279796) | `c49188b` | 198 test skrip | Izin dan kredensial Cloudflare di komputer kerja |
+| [#131](https://github.com/coreisecconsulting/MIS-CIC/pull/131#issuecomment-8107280867) | `b6d6401` | 198 test skrip yang sama | Hook dan kredensial Windows operator |
+| [#132](https://github.com/coreisecconsulting/MIS-CIC/pull/132#issuecomment-8107281857) | `0b64b92` | 62 test API gabungan | O1 dengan akun Google sungguhan |
+| [#133](https://github.com/coreisecconsulting/MIS-CIC/pull/133#issuecomment-8107282742) | `8b9d0b8` | 62 test API dan 198 test skrip yang sama | O5 di Observability |
+
+### Temuan
 
 | # | Tingkat | Temuan | Perbaikan | Pemilik |
 |---|---|---|---|---|
@@ -108,7 +123,16 @@ Perbaikan dashboard di `fix/dashboard-review-findings` (Claude); What's New dan 
 
 **Aturan expertise, keputusan pemilik proyek 27 Desember 2026:** yang dihitung konsultan bersedia dan tidak diarsipkan. Unitnya pasangan konsultan dan expertise, masing-masing sekali. Pembaginya semua penetapan, termasuk yang tidak masuk tujuh besar. Expertise nonaktif yang masih melekat tetap dihitung dan ditandai. Jumlah yang sama diurutkan menurut urutan pilihan, lalu ID.
 
-**Belum diperiksa:** pembacaan data pribadi lain yang juga memakai GET, misalnya papan CRM dan rincian klien, belum menyebut pembukanya. Jenis celahnya sama dengan H1; lihat TD-26 di [TECHNICAL_DEBT](TECHNICAL_DEBT.md).
+### TD-26: isolasi akun untuk semua pembacaan
+
+Lanjutan H1, ditetapkan pemilik proyek sebagai perbaikan keamanan wajib sebelum rilis production berikutnya. Codex mereproduksi tujuh layar yang mencampur dua akun.
+
+- **Terikat sekarang: 20 GET.** Yang baru 19: `/crm/board`, `/crm/board/columns/:key`, `/crm/settings`, `/clients/:id` beserta `/stages` dan `/followups`, `/clients/filter-options` dan `/form-options`, `/consultants`, `/consultants/:id`, `/linkable-users`, `/filter-options`, dan `/form-options`, `/me/consultant-profile`, `/me/sessions`, `/admin/users`, `/roles`, `/options`, dan `/audit-logs`. `/dashboard/summary` sudah lebih dulu.
+- **Inventarisnya diambil dari route yang terdaftar**, bukan daftar tangan, jadi tidak ada GET lain yang terlewat, dan route baru yang lupa menggagalkan CI.
+- **Pengecualian** dan alasannya di [SECURITY_ARCHITECTURE](../03-security/SECURITY_ARCHITECTURE.md#pengecualian-isolasi-akun).
+- **Ikut diperbaiki:** pemulihan akun bisa berputar tanpa henti bila satu alamat terus ditolak dan yang lain diterima.
+- **Saat dipasang:** minta semua pengguna memuat ulang halaman. Tab lama mendapat pesan itu, tanpa data.
+- **Runner UAT** perlu mengirim `X-Expected-Actor` di setiap GET. Codex menyesuaikannya sebelum Batch UAT.
 
 **Catatan rilis.** Kedua fitur yang diumumkan memang ada di production `f9967f4` dan di development. Dashboard baru **belum** diumumkan, dan itu benar: catatannya ditambahkan bersama rilisnya, bukan sebelumnya. Tidak ada pembeda lingkungan di kode, jadi aturan ini dijaga saat menyiapkan rilis.
 
@@ -117,9 +141,10 @@ Perbaikan dashboard di `fix/dashboard-review-findings` (Claude); What's New dan 
 Dimulai sesudah **semua** tugas Integrated. Berurutan:
 
 - [x] Tinjauan What's New dan favicon oleh Claude, serta DSH-01 dan DSH-02 oleh Codex.
-- [ ] Kedua Pull Request perbaikan mendapat GO dari yang bukan penulisnya, cukup selisihnya.
-- [x] Tinjauan keamanan PR #129, #131, #132, dan #133 oleh Codex, menurut pemilik proyek.
-- [ ] Hasil tinjauan itu ditulis di Pull Request masing-masing, beserta commit yang ditinjau.
+- [x] Kedua Pull Request perbaikan mendapat GO dari yang bukan penulisnya, cukup selisihnya.
+- [ ] TD-26 mendapat GO Codex dan digabung, dan runner UAT disesuaikan.
+- [x] Tinjauan keamanan PR #129, #131, #132, dan #133 oleh Codex.
+- [x] Hasil tinjauan itu ditulis di Pull Request masing-masing, beserta commit yang ditinjau.
 - [ ] Regresi penuh lokal (`pnpm check`) pada commit akhir.
 - [ ] Satu pemasangan development atas persetujuan pemilik proyek, lalu smoke test.
 - [ ] [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md), satu putaran perbaikan, dan uji ulang yang terdampak saja.
@@ -137,7 +162,7 @@ Satu saja yang terbuka berarti pemasangan production berikutnya tetap **NO-GO**.
 | R1 | INC-01, aktivitas tulis di production | Pelaku, izin, dan jenis datanya diketahui, dan penahanannya diputuskan | Pemilik proyek |
 | R2 | Izin untuk `f9967f4` | Ada izin tertulis. [Pengecualian rilis terbatas](../04-infrastructure/LIMITED_PRODUCTION_EXCEPTION.md) hanya untuk `7d0b29c` | Pemilik proyek |
 | R3 | [Verifikasi production](#verifikasi-production-f9967f4) belum lengkap | Semua barisnya terpenuhi | Pemilik proyek |
-| R4 | Tinjauan independen. PR #129, #131, #132, dan #133: GO ruang lingkup kode menurut pemilik proyek, tetapi hasilnya belum tertulis. Kedua Pull Request perbaikan sprint: belum GO akhir | Hasil dan commit yang ditinjau ditulis di setiap Pull Request | Codex; Claude untuk What's New dan favicon |
+| R4 | TD-26, isolasi akun untuk pembacaan. Tinjauan lain sudah GO dan tertulis | Tinjauan independennya GO, digabung ke `development`, lalu dibawa ke `main` | Claude; Codex sebagai peninjau |
 | R5 | Sprint EOR-01 dan Dashboard-01 belum Verified | Batch UAT gabungan lulus | Bersama |
 | R6 | TD-16, token Cloudflare | Token development diganti, dan token production punya masa berlaku. Paling lambat 25 Januari 2027 | Pemilik proyek |
 | R7 | TD-18, sisa lintas tab dan perangkat | **Diterima bersyarat untuk EOR**, 26 Desember 2026; ditinjau lagi paling lambat 25 Januari 2027. Batal bila kode perpindahan tahap berubah tanpa mengulang UAT-nya. Tidak menahan selama syaratnya terpenuhi | Pemilik proyek |

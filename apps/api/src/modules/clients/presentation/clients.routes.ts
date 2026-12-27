@@ -71,13 +71,13 @@ export function createClientRoutes(services: (env: Env) => ClientServices): Hono
       .post("/search", canRead, sameActor, validate("json", clientSearchSchema), async (c) =>
         c.json(await services(c.env).searchClients(c.get("actor"), c.req.valid("json"))),
       )
-      .get("/filter-options", canRead, async (c) =>
+      .get("/filter-options", canRead, sameActor, async (c) =>
         c.json({ data: await services(c.env).listFilterOptions(c.get("actor")) }),
       )
-      .get("/form-options", canManage, async (c) =>
+      .get("/form-options", canManage, sameActor, async (c) =>
         c.json({ data: await services(c.env).listFormOptions(c.get("actor")) }),
       )
-      .get("/:id", canRead, async (c) =>
+      .get("/:id", canRead, sameActor, async (c) =>
         c.json({ data: await services(c.env).getClient(c.get("actor"), c.req.param("id")) }),
       )
       .patch("/:id", canManage, sameActor, validate("json", updateClientSchema), async (c) => {
@@ -85,7 +85,7 @@ export function createClientRoutes(services: (env: Env) => ClientServices): Hono
         const data = await updateClient(c.get("actor"), c.req.param("id"), c.req.valid("json"));
         return c.json({ data });
       })
-      .get("/:id/stages", canRead, async (c) =>
+      .get("/:id/stages", canRead, sameActor, async (c) =>
         c.json({ data: await services(c.env).getStages(c.get("actor"), c.req.param("id")) }),
       )
       // Izin perpindahannya tergantung tahap asal dan tujuan, jadi diperiksa use case.
@@ -101,7 +101,7 @@ export function createClientRoutes(services: (env: Env) => ClientServices): Hono
         },
       )
       // Isi follow up adalah catatan klien. Izin CRM-nya diperiksa use case.
-      .get("/:id/followups", canReadNotes, async (c) =>
+      .get("/:id/followups", canReadNotes, sameActor, async (c) =>
         c.json({ data: await services(c.env).getFollowUps(c.get("actor"), c.req.param("id")) }),
       )
       .post(

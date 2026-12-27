@@ -1,6 +1,6 @@
 import { meResponseSchema, type Permission, type Scope } from "@cic/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiGet, authPost } from "@/lib/api-client";
+import { apiGetUnbound, authPost } from "@/lib/api-client";
 
 const ME = ["me"];
 
@@ -8,7 +8,7 @@ const ME = ["me"];
 export function useMe() {
   return useQuery({
     queryKey: ME,
-    queryFn: ({ signal }) => apiGet("/me", meResponseSchema, { signal }),
+    queryFn: ({ signal }) => apiGetUnbound("/me", meResponseSchema, { signal }),
     select: (response) => response.data,
     staleTime: 60_000,
   });

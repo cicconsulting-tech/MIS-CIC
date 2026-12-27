@@ -188,7 +188,7 @@ Batas berkas 500 baris: bila `AppLayout.tsx` membesar, `AccountMenu` dan navigas
 | Header dan menu akun | Selesai: avatar dan nama dari `/me`; isi Keluar; Enter, Esc, klik di luar, dan Tab ke luar diuji. Peran tidak ditampilkan (`/me` belum mengirimnya) | Browser dan 3 test |
 | Isi dan V-10 | Selesai: `max-w-page` 1280 px. Isi tepat 1280 px di 1600 dan 1920 px; 1200 px di 1440 px | Browser |
 | Latar halaman | **Diputuskan: pilihan B**, kanvas abu muda `canvas` dengan permukaan putih (disetujui pemilik proyek; UI_DESIGN_SYSTEM 11.3) | Tangkapan layar lokal |
-| Favicon | Diganti: kotak `brand`, huruf C putih, dan titik `accent`. Tanpa logo, metadata, atau permintaan luar. `theme-color` tetap `#0b3f9a` | Berkas `public/favicon.svg` |
+| Favicon | Diganti: kotak `brand`, huruf C putih, dan titik `accent`. Tanpa logo, metadata, atau permintaan luar. `theme-color` tetap `#0b3f9a` | Sejak 27 Desember 2026 diganti logo resmi `images/logo/logo-mark-128.webp` (PR #138 dan #142) |
 | Navigasi HP | Selesai: bilah bawah 56 px, menu akun 44 × 44 px, isi tidak tertutup bilah, dialog tidak tertutup bilah. Lainnya hanya diuji dengan test (lihat COMPONENT_INVENTORY bagian 6) | Browser 375, 768, dan 860 px; 4 test |
 | Menu per izin | Tidak berubah: `navigation.ts` dan `useCan`, kini lewat `useNavigation()`. Konsultan mendapat "Tidak punya akses" di alamat langsung, dan API menjawab 403 | Browser dan test |
 

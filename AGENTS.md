@@ -17,6 +17,9 @@ dan dokumen lain dibaca sesuai kebutuhan tugas.
   belum memberi hak akses. Konsultan tidak boleh menelusuri atau mengakses basis data klien
   pusat secara bebas. Batasi akses pada sumber daya klien yang didelegasikan secara eksplisit
   dan kolom yang diizinkan. Delegasi harus bisa dicabut dan akses berhenti saat dicabut.
+- Isolasi akun wajib untuk setiap pembacaan dan penulisan setelah login, termasuk endpoint baru.
+  Ikuti [resep fitur bagian 2](docs/05-development/FEATURE_RECIPE.md#2-izin). Skrip yang memanggil
+  API langsung juga wajib mengirim `X-Expected-Actor`, termasuk untuk GET.
 
 ## Kerja paralel
 

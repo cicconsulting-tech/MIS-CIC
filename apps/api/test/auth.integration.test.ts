@@ -60,7 +60,9 @@ describe("login Google", () => {
     const cookie = response.headers.getSetCookie().find((value) => value.includes("session"));
     expect(cookie).toMatch(/^__Host-cic_session=.+HttpOnly.+Secure.+SameSite=Lax/);
 
-    const devices = await call("/api/v1/me/sessions", { headers: { Cookie: cookiesOf(response) } });
+    const devices = await call("/api/v1/me/sessions", {
+      headers: { Cookie: cookiesOf(response), [EXPECTED_ACTOR_HEADER]: "ana" },
+    });
     expect(await devices.json()).toMatchObject({
       data: [{ current: true, browser: "Chrome", os: "Android" }],
     });
@@ -354,7 +356,8 @@ describe("sesi", () => {
 
   it("mengikuti perubahan peran dan status pada request berikutnya", async () => {
     const cookie = cookiesOf(await loginAs(ana));
-    const users = () => call("/api/v1/admin/users", { headers: { Cookie: cookie } });
+    const users = () =>
+      call("/api/v1/admin/users", { headers: { Cookie: cookie, [EXPECTED_ACTOR_HEADER]: "ana" } });
     expect((await users()).status).toBe(200);
     await env.DB.exec("DELETE FROM user_roles WHERE user_id = 'ana'");
     expect((await users()).status).toBe(403);

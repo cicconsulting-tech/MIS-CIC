@@ -39,7 +39,7 @@ export class ConflictError extends AppError {
 }
 
 /**
- * Penulisan dikirim atas nama pengguna lain daripada yang sedang masuk. Kodenya sendiri, supaya
+ * Permintaan dikirim atas nama pengguna lain daripada yang sedang masuk. Kodenya sendiri, supaya
  * layar tidak membuang isian karena konflik biasa.
  */
 export class ActorMismatchError extends AppError {

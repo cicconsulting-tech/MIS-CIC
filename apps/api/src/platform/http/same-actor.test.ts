@@ -12,12 +12,14 @@ const app = new Hono<HttpEnv>()
     c.set("actor", { userId: "pengguna-a", name: "A", permissions: new Map() });
     await next();
   })
-  .post("/", sameActor, (c) => {
+  .on(["GET", "POST"], "/", sameActor, (c) => {
     save();
     return c.body(null, 204);
   });
 app.onError(handleError);
-const post = (headers: Record<string, string>) => app.request("/", { method: "POST", headers });
+const send = (method: string, headers: Record<string, string>) =>
+  app.request("/", { method, headers });
+const post = (headers: Record<string, string>) => send("POST", headers);
 
 describe("sameActor", () => {
   it("meneruskan penulisan dari pengguna yang membuka layarnya", async () => {
@@ -38,5 +40,20 @@ describe("sameActor", () => {
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ error: { code: "ACTOR_MISMATCH" } });
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it.each(["GET", "HEAD"])("%s: hanya pembuka yang sama yang dilayani", async (method) => {
+    save.mockClear();
+    expect((await send(method, { [EXPECTED_ACTOR_HEADER]: "pengguna-b" })).status).toBe(409);
+    expect((await send(method, {})).status).toBe(409);
+    expect(save).not.toHaveBeenCalled();
+    expect((await send(method, { [EXPECTED_ACTOR_HEADER]: "pengguna-a" })).status).toBe(204);
+  });
+
+  it("pembacaan tanpa penanda meminta halaman dimuat ulang, bukan ACTOR_MISMATCH", async () => {
+    // Versi lama aplikasi bisa meminta tanpa henti bila menerima ACTOR_MISMATCH di sini.
+    const { error } = (await (await send("GET", {})).json()) as { error: Record<string, string> };
+    expect(error).toMatchObject({ code: "CONFLICT" });
+    expect(error.message).toContain("Muat ulang halaman");
   });
 });

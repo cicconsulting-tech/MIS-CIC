@@ -100,6 +100,7 @@ Detail: `docs/01-architecture/`.
 - Periksa berurutan: permission, resource, keadaan, field. Di luar scope dijawab 404.
 - Kolom yang tidak diizinkan tidak boleh di-`SELECT`.
 - Tiga jaminan wajib: konsultan tidak bisa membaca database klien; anggota tidak melihat penghasilan anggota lain; member hanya melihat data yang dibagikan kepadanya.
+- **Isolasi akun wajib untuk baca dan tulis.** Setiap route setelah login memakai `sameActor` sesudah `requires(...)`; web membaca lewat `usePrivateRead` dan menulis lewat `useGuardedWrite`. Pengecualiannya daftar tertutup di `access.integration.test.ts` (`/me` dan data wilayah), dan hanya pemilik proyek yang boleh menambahnya.
 - Response privat memakai `no-store`. Tidak ada token di `localStorage`. Tidak ada `dangerouslySetInnerHTML`.
 - Layanan luar dipanggil lewat outbox, dengan `dedupe_key`.
 - Tindakan sensitif dicatat di `audit_logs` tanpa nilai sensitif.

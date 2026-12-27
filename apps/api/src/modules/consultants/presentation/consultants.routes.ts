@@ -60,10 +60,10 @@ export function createConsultantRoutes(services: (env: Env) => ConsultantService
   const canManage = requires("consultants.manage");
 
   return new Hono<HttpEnv>()
-    .get("/", canRead, validate("query", consultantListQuerySchema), async (c) =>
+    .get("/", canRead, sameActor, validate("query", consultantListQuerySchema), async (c) =>
       c.json(await services(c.env).listConsultants(c.get("actor"), c.req.valid("query"))),
     )
-    .get("/filter-options", canRead, async (c) =>
+    .get("/filter-options", canRead, sameActor, async (c) =>
       c.json({ data: await services(c.env).listFilterOptions(c.get("actor")) }),
     )
     .post("/", canManage, sameActor, validate("json", createConsultantSchema), async (c) => {
@@ -88,15 +88,20 @@ export function createConsultantRoutes(services: (env: Env) => ConsultantService
       const data = await services(c.env).linkConsultant(c.get("actor"), c.req.valid("json"));
       return c.json({ data }, 201);
     })
-    .get("/linkable-users", canManage, validate("query", linkableUserQuerySchema), async (c) =>
-      c.json({
-        data: await services(c.env).listLinkableUsers(c.get("actor"), c.req.valid("query")),
-      }),
+    .get(
+      "/linkable-users",
+      canManage,
+      sameActor,
+      validate("query", linkableUserQuerySchema),
+      async (c) =>
+        c.json({
+          data: await services(c.env).listLinkableUsers(c.get("actor"), c.req.valid("query")),
+        }),
     )
-    .get("/form-options", canManage, async (c) =>
+    .get("/form-options", canManage, sameActor, async (c) =>
       c.json({ data: await services(c.env).listFormOptions(c.get("actor")) }),
     )
-    .get("/:id", canRead, async (c) =>
+    .get("/:id", canRead, sameActor, async (c) =>
       c.json({ data: await services(c.env).getConsultant(c.get("actor"), c.req.param("id")) }),
     )
     .patch("/:id", canManage, sameActor, validate("json", updateConsultantSchema), async (c) =>

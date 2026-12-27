@@ -140,16 +140,16 @@ describe("pengguna yang membuka layarnya", () => {
   };
 
   it.each([
-    ["QA membuka, Marketing yang masuk", "marketing", "qa"],
-    ["Marketing membuka, QA yang masuk", "qa", "marketing"],
-    ["tanpa menyebut pembukanya", "marketing", null],
-  ] as const)("%s: ditolak 409 sebelum ringkasan dibaca", async (_, session, opener) => {
+    ["QA membuka, Marketing yang masuk", "marketing", "qa", "ACTOR_MISMATCH"],
+    ["Marketing membuka, QA yang masuk", "qa", "marketing", "ACTOR_MISMATCH"],
+    ["tanpa menyebut pembukanya", "marketing", null, "CONFLICT"],
+  ] as const)("%s: ditolak 409 sebelum ringkasan dibaca", async (_, session, opener, code) => {
     await followUp(await client({ businessName: "Milik Marketing" }), "marketing", day(0));
     const { response, reads } = await open(session, opener);
     expect(response.status).toBe(409);
     const text = await response.clone().text();
     expect(text).not.toMatch(/Milik Marketing|today|agenda/);
-    expect(await errorOf(response)).toMatchObject({ code: "ACTOR_MISMATCH" });
+    expect(await errorOf(response)).toMatchObject({ code });
     expect(reads).toEqual([]);
   });
 

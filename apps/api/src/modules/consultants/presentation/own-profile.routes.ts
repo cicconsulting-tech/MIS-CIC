@@ -24,7 +24,7 @@ export function createOwnProfileRoutes(services: (env: Env) => OwnProfileService
   const canManage = requires("consultants.manage");
 
   return new Hono<HttpEnv>()
-    .get("/", requires("consultants.read"), async (c) =>
+    .get("/", requires("consultants.read"), sameActor, async (c) =>
       c.json({ data: await services(c.env).getOwnConsultant(c.get("actor")) }),
     )
     .patch("/", canManage, sameActor, validate("json", updateOwnConsultantSchema), async (c) =>

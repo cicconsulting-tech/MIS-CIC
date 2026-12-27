@@ -2,6 +2,7 @@ import { type AuditLogPage, type AuditLogQuery, auditLogQuerySchema } from "@cic
 import { Hono } from "hono";
 import { requires } from "../../../platform/http/authenticate";
 import type { HttpEnv } from "../../../platform/http/http-env";
+import { sameActor } from "../../../platform/http/same-actor";
 import { validate } from "../../../platform/http/validate";
 
 export type AuditServices = {
@@ -13,6 +14,7 @@ export function createAuditRoutes(services: (env: Env) => AuditServices): Hono<H
   return new Hono<HttpEnv>().get(
     "/audit-logs",
     requires("audit-logs.read"),
+    sameActor,
     validate("query", auditLogQuerySchema),
     async (c) => c.json(await services(c.env).listAuditLogs(c.req.valid("query"))),
   );

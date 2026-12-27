@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 /** Huruf kosong: tampil sebagai spasi, tetapi tidak dihitung sebagai spasi. */
 const FILLERS = "\\u115F\\u1160\\u2800\\u3164\\uFFA0";
 /** Karakter kendali dan karakter tak terlihat, termasuk pembalik arah tulisan. */
@@ -13,3 +15,13 @@ export const HIDDEN_IN_PARAGRAPH = new RegExp(
 export const HIDDEN_MESSAGE = "Ada karakter yang tidak terlihat. Ketik ulang isiannya.";
 /** Benar bila tidak ada huruf, angka, tanda baca, atau simbol yang terlihat. */
 export const looksBlank = (value: string): boolean => !/[\p{L}\p{N}\p{P}\p{S}]/u.test(value);
+
+/** Satu baris teks wajib, tanpa karakter tersembunyi. */
+export const visibleText = (min: number, max: number, message: string) =>
+  z
+    .string()
+    .trim()
+    .min(min, message)
+    .max(max, `Maksimal ${max} huruf.`)
+    .refine((value) => !HIDDEN.test(value), HIDDEN_MESSAGE)
+    .refine((value) => !looksBlank(value), message);

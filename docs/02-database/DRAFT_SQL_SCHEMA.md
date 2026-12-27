@@ -222,6 +222,7 @@ CREATE INDEX ix_service_areas_province ON consultant_service_areas(province_code
 CREATE TABLE members (
   id TEXT PRIMARY KEY, -- UUIDv7
   user_id TEXT NOT NULL UNIQUE REFERENCES users(id), -- Akun login, satu banding satu
+  list_key TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))) CHECK (length(list_key) = 32 AND list_key NOT GLOB '*[^0-9a-f]*'), -- Kunci urutan acak; tidak memuat waktu daftar, tidak bisa diubah
   city_code TEXT NOT NULL REFERENCES cities(code), -- Kota atau kabupaten
   district_name TEXT NOT NULL, -- Kecamatan, teks bebas
   business_name TEXT NOT NULL, -- Nama bisnis saat mendaftar

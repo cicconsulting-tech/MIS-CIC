@@ -123,8 +123,8 @@ describe("membaca", () => {
     const startedByA = result.current;
     const sent: Record<string, string>[] = [];
     const attempt = () =>
-      startedByA([...NOTES, "x"], async (actorHeaders) => {
-        sent.push(actorHeaders());
+      startedByA([...NOTES, "x"], async (headers) => {
+        sent.push(headers);
         return "jawaban";
       });
     await act(() => attempt());

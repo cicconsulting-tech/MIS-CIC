@@ -6,6 +6,7 @@ import {
   consultantFilterOptionsResponseSchema,
   consultantListQuerySchema,
   consultantPageSchema,
+  EXPECTED_ACTOR_HEADER,
   type Permission,
   type Scope,
 } from "@cic/contracts";
@@ -84,7 +85,11 @@ async function actorWith(role: string): Promise<Actor> {
   };
 }
 const get = (actor: Actor, path = "") =>
-  createApp({ resolveActor: async () => actor }).request(`/api/v1/consultants${path}`, {}, env);
+  createApp({ resolveActor: async () => actor }).request(
+    `/api/v1/consultants${path}`,
+    { headers: { [EXPECTED_ACTOR_HEADER]: actor.userId } },
+    env,
+  );
 
 let operations: Actor;
 let qa: Actor;

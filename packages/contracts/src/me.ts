@@ -31,7 +31,9 @@ export type SignedInDevice = z.infer<typeof deviceSchema>;
 export const sessionPageSchema = pageSchema(deviceSchema);
 
 /**
- * Header wajib pada setiap penulisan data pribadi: ID pengguna yang membuka layarnya. Server
- * menolak dengan 409 `ACTOR_MISMATCH` bila berbeda dari pengguna yang sedang masuk.
+ * Header wajib pada setiap pembacaan dan penulisan setelah login: ID pengguna yang membuka layarnya.
+ * Server menolak dengan 409 `ACTOR_MISMATCH` bila berbeda dari pengguna yang sedang masuk. GET tanpa
+ * header dijawab 409 `CONFLICT` yang meminta halaman dimuat ulang. Pengecualiannya hanya `/me` dan
+ * data wilayah.
  */
 export const EXPECTED_ACTOR_HEADER = "X-Expected-Actor";

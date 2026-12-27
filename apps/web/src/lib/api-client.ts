@@ -1,4 +1,4 @@
-import { errorResponseSchema } from "@cic/contracts";
+import { type EXPECTED_ACTOR_HEADER, errorResponseSchema } from "@cic/contracts";
 
 export class ApiError extends Error {
   constructor(
@@ -57,13 +57,28 @@ async function request(path: string, options: RequestOptions): Promise<unknown> 
   throw new ApiError(message, response.status, code, requestId, fields);
 }
 
-type GetOptions = Pick<RequestOptions, "headers" | "signal" | "acceptStatus">;
+/** Pengguna yang membuka layarnya. Dibuat `usePrivateRead`; tanpa ini kodenya tidak lolos tipe. */
+export type ActorHeaders = Record<typeof EXPECTED_ACTOR_HEADER, string>;
+type BoundOptions = { headers: ActorHeaders; signal?: AbortSignal };
 
-/** Membaca data. `path` ditulis tanpa `/api/v1`. */
+/** Membaca data, atas nama pengguna yang membuka layarnya. `path` ditulis tanpa `/api/v1`. */
 export async function apiGet<T>(
   path: string,
   schema: Schema<T>,
-  options: GetOptions = {},
+  options: BoundOptions,
+): Promise<T> {
+  return schema.parse(await request(`/api/v1${path}`, options));
+}
+
+/**
+ * Membaca tanpa menyebut pengguna. Hanya untuk `/me`, `/health`, dan data wilayah, yang isinya bukan
+ * milik siapa pun atau justru menentukan siapa yang masuk; `architecture.test.ts` menjaga daftarnya,
+ * dan server menolak yang lain.
+ */
+export async function apiGetUnbound<T>(
+  path: string,
+  schema: Schema<T>,
+  options: Pick<RequestOptions, "signal" | "acceptStatus"> = {},
 ): Promise<T> {
   return schema.parse(await request(`/api/v1${path}`, options));
 }
@@ -76,7 +91,7 @@ export async function apiSearch<T>(
   path: string,
   body: unknown,
   schema: Schema<T>,
-  options: Pick<RequestOptions, "headers" | "signal">,
+  options: BoundOptions,
 ): Promise<T> {
   return schema.parse(await request(`/api/v1${path}`, { ...options, method: "POST", body }));
 }

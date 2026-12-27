@@ -5,28 +5,47 @@ import {
   userPageSchema,
   userResponseSchema,
 } from "@cic/contracts";
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiSend } from "@/lib/api-client";
-import { useGuardedWrite } from "@/session/private-data";
+import {
+  PRIVATE_DATA,
+  useAuthorizationKey,
+  useGuardedWrite,
+  usePrivateRead,
+} from "@/session/private-data";
 
 const USERS = ["users"];
 
 export function useUsers(query: string) {
+  const authorization = useAuthorizationKey();
+  const read = usePrivateRead();
   return useQuery({
-    queryKey: [...USERS, query],
-    queryFn: ({ signal }) => apiGet(`/admin/users?${query}`, userPageSchema, { signal }),
-    placeholderData: keepPreviousData,
     // Berisi nama dan email: dibuang saat pengguna atau izinnya berganti.
-    meta: { sensitive: true },
+    ...PRIVATE_DATA,
+    staleTime: 30_000,
+    queryKey: [...USERS, authorization, query],
+    queryFn: ({ queryKey, signal }) =>
+      read(queryKey, (headers) =>
+        apiGet(`/admin/users?${query}`, userPageSchema, { headers, signal }),
+      ),
+    // Halaman sebelumnya tetap tampil selagi memuat, kecuali milik akun atau izin lain.
+    placeholderData: (previous, last) =>
+      last?.queryKey[USERS.length] === authorization ? previous : undefined,
+    enabled: authorization !== null,
   });
 }
 
 export function useRoles() {
+  const authorization = useAuthorizationKey();
+  const read = usePrivateRead();
   return useQuery({
-    queryKey: ["roles"],
-    queryFn: ({ signal }) => apiGet("/admin/roles", roleListSchema, { signal }),
+    meta: PRIVATE_DATA.meta,
+    queryKey: ["roles", authorization],
+    queryFn: ({ queryKey, signal }) =>
+      read(queryKey, (headers) => apiGet("/admin/roles", roleListSchema, { headers, signal })),
     select: (response) => response.data,
     staleTime: Number.POSITIVE_INFINITY,
+    enabled: authorization !== null,
   });
 }
 

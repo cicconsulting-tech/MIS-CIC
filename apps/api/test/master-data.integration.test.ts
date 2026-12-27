@@ -12,7 +12,8 @@ import { addUser, admin } from "./fixtures";
 const app = createApp({ resolveActor: async () => admin });
 const OPTIONS = "/api/v1/admin/options";
 
-const get = (path: string) => app.request(path, {}, env);
+const get = (path: string) =>
+  app.request(path, { headers: { [EXPECTED_ACTOR_HEADER]: admin.userId } }, env);
 const send = (method: string, path: string, body: unknown, site = "same-origin") =>
   app.request(
     path,

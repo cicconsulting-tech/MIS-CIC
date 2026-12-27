@@ -18,9 +18,9 @@ export function useDashboardSummary() {
     staleTime: 60_000,
     queryKey: ["dashboard", "summary", authorization],
     queryFn: ({ queryKey, signal }) =>
-      read(queryKey, (actorHeaders) =>
+      read(queryKey, (headers) =>
         apiGet("/dashboard/summary", dashboardSummaryResponseSchema, {
-          headers: actorHeaders(),
+          headers,
           signal,
         }),
       ),

@@ -29,9 +29,10 @@ async function login(userId = "ana", userAgent = agent) {
   return cookie;
 }
 const token = (cookie: string) => cookie.slice(cookie.indexOf("=") + 1);
-const get = (Cookie: string, query = "") => app.request(url + query, { headers: { Cookie } }, env);
-const list = async (cookie: string) =>
-  sessionPageSchema.parse(await (await get(cookie)).json()).data;
+const get = (Cookie: string, query = "", as = "ana") =>
+  app.request(url + query, { headers: { Cookie, [EXPECTED_ACTOR_HEADER]: as } }, env);
+const list = async (cookie: string, as = "ana") =>
+  sessionPageSchema.parse(await (await get(cookie, "", as)).json()).data;
 const remove = (Cookie: string, id: string, site = "same-origin", as = "ana") =>
   app.request(
     `${url}/${id}`,
@@ -90,7 +91,7 @@ describe("perangkat milik pengguna tanpa peran", () => {
     const own = await login();
     const other = await login("budi");
     const [current] = await list(own);
-    const [foreign] = await list(other);
+    const [foreign] = await list(other, "budi");
     if (!current || !foreign) throw Error("Sesi tidak ada");
     expect((await remove(own, current.id)).status).toBe(409);
     expect((await remove(own, foreign.id)).status).toBe(404);

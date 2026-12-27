@@ -1,5 +1,10 @@
 import { env } from "cloudflare:workers";
-import { type CrmBoard, type CrmCard, crmBoardResponseSchema } from "@cic/contracts";
+import {
+  type CrmBoard,
+  type CrmCard,
+  crmBoardResponseSchema,
+  EXPECTED_ACTOR_HEADER,
+} from "@cic/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 import { STAGES, type StageKey, stageId } from "../src/modules/clients/domain/stages";
 import { startOfWeek } from "../src/modules/clients/domain/week";
@@ -377,7 +382,7 @@ describe("pemakaian D1", () => {
     const { createApp } = await import("../src/app");
     const response = await createApp().request(
       "/api/v1/crm/board",
-      { headers: { Cookie: "__Host-cic_session=sesi-qa" } },
+      { headers: { Cookie: "__Host-cic_session=sesi-qa", [EXPECTED_ACTOR_HEADER]: "qa" } },
       { ...env, DB: counted },
     );
     expect(response.status).toBe(200);

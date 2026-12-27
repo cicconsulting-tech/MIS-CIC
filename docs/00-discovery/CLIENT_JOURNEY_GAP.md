@@ -73,9 +73,9 @@ Aturan yang sudah berlaku tidak berubah: Akad tetap wajib sebelum tahap 8, 9, da
 
 ### Satu fondasi proyek, dua jenis
 
-**Usulan: satu modul `projects` dengan jenis `assessment` dan `engagement`.** Anggota, kode, status, delegasi, dan riwayatnya sama. Yang berbeda hanya syarat pembuatannya. Dua modul terpisah akan menggandakan aturan akses, bagian yang paling berisiko bila berbeda.
+**Disetujui 27 Desember 2026: satu modul `projects` dengan jenis `assessment` dan `engagement`.** Anggota, kode, status, delegasi, dan riwayatnya sama. Yang berbeda hanya syarat pembuatannya. Dua modul terpisah akan menggandakan aturan akses, bagian yang paling berisiko bila berbeda.
 
-**Usulan: pendampingan adalah proyek baru** yang menunjuk proyek assessment asalnya, bukan kelanjutannya.
+**Disetujui 27 Desember 2026: pendampingan adalah proyek baru** yang menunjuk proyek assessment asalnya, bukan kelanjutannya.
 
 | | Proyek baru, ditautkan | Melanjutkan proyek yang sama |
 |---|---|---|
@@ -101,10 +101,10 @@ Tautan asal tidak wajib, karena ada klien yang datang tanpa assessment. Susunan 
 |---|---|---|
 | Admin/PMO | Peran sistem | Operasional; Super Admin juga bisa. Tidak perlu peran baru |
 | Project Leader | Peran proyek | Ketua (`lead`): memimpin isi pekerjaan dan menyetujui hasil sebelum QA |
-| Project Manager | Peran proyek | PIC Pusat (`pic`): jadwal, anggota, dan administrasi |
+| Project Manager | Peran proyek, **menunggu owner** | Usulan: PIC Pusat (`pic`), untuk jadwal, anggota, dan administrasi |
 | Eksekutor | Peran proyek | Konsultan (`consultant`) |
 | Reviewer Pusat | Peran proyek | QA proyek (`qa`), hanya untuk pemegang peran sistem QA |
-| Supervising Lead | **Belum ada padanannya** | Usulan: peran proyek baru yang hanya melihat dan mengawasi |
+| Supervising Lead | **Belum ada padanannya; menunggu owner** | Usulan: peran proyek baru yang hanya melihat dan mengawasi |
 
 Peran proyek tidak pernah menambah izin sistem. "Konsultan Pusat" dan "Konsultan Daerah" di prototipe diusulkan sebagai keterangan, bukan peran (Q-29). Keuangan dan Koordinator Wilayah tetap ditunda.
 

@@ -36,15 +36,15 @@ INSERT INTO role_permissions (role_id, permission_key, scope) VALUES
 - Di layar, `useCan()(izin, "all")` atau `scope="own"` pada `RequirePermission` dan menu membedakan layar pengelola dan milik sendiri.
 - Di halaman, `RequirePermission` dan `useCan()` hanya menyembunyikan tampilan. Pengamannya tetap di API.
 
-**Fitur yang memuat data pribadi** (kontak, omzet, catatan) wajib memakai bagian yang sudah ada:
+**Isolasi akun, aturan arsitektur yang wajib.** Cookie sesi dipakai bersama semua tab, jadi setiap pembacaan **dan** penulisan setelah login menyebut pengguna yang membuka layarnya. Berlaku untuk semua fitur, juga yang tidak memuat data pribadi. Pakai bagian yang sudah ada:
 
-- API: pasang `sameActor` dari `platform/http` di setiap route tulis, sesudah `requires(...)` dan sebelum `validate(...)`.
-- Web, dari `@/session/private-data`: `PRIVATE_DATA` dan `usePrivateRead` untuk membaca, dengan `useAuthorizationKey()` di kunci cache; `useGuardedWrite` untuk menulis, dengan `headers` diteruskan ke `apiSend` atau `apiDelete`; dan `key={useAuthorizationKey()}` pada formulir.
-- **Semua** penulisan memakai `useGuardedWrite`, juga yang tanpa data pribadi.
+- API: pasang `sameActor` dari `platform/http` di setiap route, GET maupun tulis, sesudah `requires(...)` dan sebelum `validate(...)`.
+- Web, dari `@/session/private-data`: `usePrivateRead` untuk membaca, dengan `headers`-nya diteruskan ke `apiGet` atau `apiSearch`, dan `useAuthorizationKey()` di kunci cache serta `enabled`; `PRIVATE_DATA` untuk data pribadi (kontak, omzet, catatan), atau `meta: PRIVATE_DATA.meta` untuk pilihan dan pengaturan; `useGuardedWrite` untuk menulis, dengan `headers` diteruskan ke `apiSend` atau `apiDelete`; dan `key={useAuthorizationKey()}` pada formulir.
+- Halaman lama dipertahankan selagi memuat hanya untuk akun yang sama, seperti di `useClients`. Jangan memakai `keepPreviousData`.
 - Sesudah `await mutateAsync(...)`, **selalu** periksa `isCurrent()` sebelum menampilkan pesan, menutup layar, berpindah halaman, atau mengubah apa pun di luar komponennya. `AccountBoundary` membuang dialog dan isian akun lama, tetapi tidak menghentikan kode yang masih berjalan sesudah `await`. Pengecualiannya hanya toast biasa dan state komponen itu sendiri, bila hasilnya memang perlu diumumkan sesudah izin akun yang sama berubah.
 - Berpindah halaman lewat kode memakai `useAccountNavigate`, bukan `useNavigate`. Jangan memakai tautan `#bagian` biasa di dalam dashboard: browser mencatatnya di riwayat tanpa lewat router. Pindahkan fokus lewat kode, seperti "Langsung ke isi".
 - Bila `isActorMismatch(error)`, sampaikan `ACTOR_MISMATCH_MESSAGE` lewat `toast(..., { forAnyOwner: true })`; toast biasa hilang saat akun berganti.
-- Route tulis yang lupa `sameActor` menggagalkan `access.integration.test.ts`. Tidak ada daftar pengecualian.
+- Route yang lupa `sameActor`, atau membaca D1 sebelum memeriksanya, menggagalkan `access.integration.test.ts`. `apiGet` tanpa header tidak lolos pemeriksaan tipe, dan `apiGetUnbound` di luar daftarnya menggagalkan `architecture.test.ts`. Pengecualian dan alasannya ada di [SECURITY_ARCHITECTURE](../03-security/SECURITY_ARCHITECTURE.md#pengecualian-isolasi-akun); hanya pemilik proyek yang menambahnya.
 
 ## 3. Database
 
@@ -110,7 +110,7 @@ features/users/
 
 - Aturan bisnis dan use case: berhasil dan ditolak.
 - Repository: di D1 lokal, termasuk versi usang dan data ganda.
-- API: berhasil, input salah, dan data milik orang lain. Tanpa login dan tanpa izin sudah diperiksa otomatis untuk semua route.
+- API: berhasil, input salah, dan data milik orang lain. Tanpa login, tanpa izin, dan pembuka layar yang berbeda sudah diperiksa otomatis untuk semua route.
 - Halaman: alur utama dan satu kegagalan. Pakai `openApp` dari `apps/web/test/render-app.tsx`.
 
 ## 6. Selesai bila

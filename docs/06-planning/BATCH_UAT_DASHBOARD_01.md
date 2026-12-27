@@ -22,12 +22,13 @@ Satu-satunya daftar yang dijalankan di akhir sprint. Sisa [Batch UAT M1](BATCH_U
 | U3 | Konsultan: Beranda, dan `/api/v1/dashboard/summary` dipanggil langsung; ulangi tanpa login | Hanya aksi cepat; API 403; tanpa login 401 | G3 | |
 | U4 | Klien "UAT M1 F2", yang jatuh tempo 26 Desember, dan satu follow up baru yang jatuh tempo hari ini, dibuka oleh PIC-nya | Yang lama "Terlambat" di rincian, CRM, dan Follow up saya, dan "Lewat tenggat" di Agenda; yang baru "Hari ini" di keduanya | F2, G4 | |
 | U5 | Selesaikan follow up dari U4 lewat tautan di Beranda, lalu kembali ke Beranda | Hilang dari daftar, dan angkanya berkurang | G5 | |
-| U6 | Selagi Beranda terbuka: cabut `clients.notes.read`; lalu ganti akun di tab lain, dua arah (QA ke Marketing, dan sebaliknya), dan kembali ke tab pertama | Data lama tidak tersisa, dan isi akun baru tidak pernah tampil di bawah nama akun lama (H1); panel What's New tertutup, dan status dibacanya milik akun yang baru | G6, W1 | |
+| U6 | Selagi Beranda terbuka: cabut `clients.notes.read`; lalu ganti akun di tab lain, dua arah (QA ke Marketing, dan sebaliknya), dan kembali ke tab pertama. Ulangi pergantian akunnya di CRM, rincian klien, Database Konsultan, Pengguna, Riwayat Aktivitas, dan Perangkat (TD-26) | Data lama tidak tersisa, dan isi akun baru tidak pernah tampil di bawah nama akun lama (H1); panel What's New tertutup, dan status dibacanya milik akun yang baru | G6, W1 | |
 | U7 | Tekan setiap tahap, expertise, baris agenda dan follow up, serta setiap aksi cepat | Halaman dan saringannya benar | G7 | |
 | U8 | Beranda saat jaringan putus, lalu **Coba lagi**; dan di 375, 900, dan 1280 px | Pesannya jelas dan bisa dicoba lagi; aksi cepat tetap ada; tanpa gulir mendatar, termasuk header dengan ikon What's New | G8; D6 di layar kecil | |
 | U9 | What's New: buka, baca, muat ulang, dan tutup dengan Escape; QA membukanya juga | Penanda belum dibaca hilang dan tetap hilang; fokus kembali ke ikon; QA tidak melihat catatan tentang follow up | W1 | |
 | U10 | Agenda: follow up milik PIC lain besok, 10 hari lagi, dan 11 hari lagi; dibuka sebagai Manajemen | Dua yang pertama tampil di harinya dengan nama PIC; yang ketiga tidak. Tidak ada jenis kegiatan lain | Baru, DSH-02 | |
 | U11 | Expertise: bandingkan donat dengan Database Konsultan; ubah satu konsultan menjadi tidak bersedia | Setiap angka sama dengan daftar tersaring dan ikut berkurang; semua kategori ditambah Lainnya sama dengan jumlah penetapan; warna donat tampil | Baru, DSH-02 | |
+| U12 | Buka aplikasi sebelum pemasangan, biarkan tabnya, lalu buka menu lain sesudah pemasangan | Tampil pesan untuk memuat ulang halaman, tanpa data dan tanpa permintaan berulang; sesudah dimuat ulang normal | Baru, TD-26. Tab dibuka **sebelum** pemasangan | |
 
 ## 3. Bagian pemilik: satu sesi browser dan Cloudflare
 

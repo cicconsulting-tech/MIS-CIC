@@ -6,7 +6,7 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap se
 
 ## Fokus
 
-**[Sprint Dashboard-01](SPRINT_DASHBOARD_01.md):** semua tugas **Integrated** di `ce73256` (PR #135, #136, #138, #139) dengan CI hijau. [Tinjauan akhir](SPRINT_DASHBOARD_01.md#tinjauan-akhir) selesai dengan hasil **NO-GO**: 1 tinggi, 2 sedang, 5 rendah. Perbaikan dashboard (Claude) dan What's New serta favicon (Codex) dikerjakan di dua Pull Request; temuan dashboard sudah terverifikasi Codex. Tinjauan keamanan PR #129 dan #131 sampai #133: GO **ruang lingkup kode** saja, bukan verifikasi lingkungan atau kesiapan rilis. Sesudahnya: regresi penuh, satu pemasangan development, dan [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md).
+**[Sprint Dashboard-01](SPRINT_DASHBOARD_01.md):** semua tugas dan kedua perbaikannya (PR #142 dan #143) **Integrated** di `b41d973`, dan tinjauannya GO **ruang lingkup kode**, bukan verifikasi lingkungan atau kesiapan rilis. Yang berjalan: [TD-26](SPRINT_DASHBOARD_01.md#td-26-isolasi-akun-untuk-semua-pembacaan), isolasi akun untuk semua pembacaan, menunggu tinjauan Codex. Sesudahnya: regresi penuh, satu pemasangan development, dan [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md). `main` (`d01083b`) belum memuat perbaikan H1 dan **bukan kandidat rilis**.
 
 **[Early Operational Release (EOR)](EARLY_OPERATIONAL_RELEASE.md):** siap teknis 7–8 Januari 2027; data asli 11–15 Januari 2027, sementara, sesudah semua syaratnya terpenuhi.
 

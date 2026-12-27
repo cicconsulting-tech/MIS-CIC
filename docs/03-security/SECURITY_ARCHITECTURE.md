@@ -53,7 +53,7 @@ sequenceDiagram
 |---|---|
 | Token | 256 bit acak; D1 hanya menyimpan hash SHA-256 |
 | Cookie | `__Host-cic_session`; `HttpOnly; Secure; SameSite=Lax; Path=/` |
-| Masa berlaku | Usulan Q-11: internal 12 jam tidak aktif dan 7 hari maksimum; member 14 hari dan 30 hari |
+| Masa berlaku | Internal 12 jam tidak aktif dan 7 hari maksimum; member 24 jam dan 7 hari (Q-11, diputuskan 27 Desember 2026, belum ada di kode) |
 | Perpanjangan | `last_seen_at` diperbarui paling sering tiap 15 menit agar hemat penulisan |
 | Keluar semua perangkat | Mengisi `revoked_at` untuk semua sesi pengguna |
 | Pencabutan paksa | Semua sesi dicabut saat akun dinonaktifkan. Perubahan peran berlaku pada request berikutnya, karena izin dibaca dari database di setiap request |

@@ -1,6 +1,6 @@
 # Kesiapan Production
 
-**Diperbarui:** 26 Desember 2026, sesudah rilis terbatas · **Keputusan: tingkat B GO, hanya untuk `7d0b29c` sampai 25 Januari 2027; tingkat C NO-GO**
+**Diperbarui:** 27 Desember 2026 · **Keputusan: tingkat B GO, hanya untuk `7d0b29c` sampai 25 Januari 2027; tingkat C NO-GO.** Yang berjalan sekarang `8b4188e`: **Deployed, belum Verified**, dan [syaratnya belum lengkap](../06-planning/SPRINT_DASHBOARD_01.md#verifikasi-production-8b4188e)
 
 Menjawab satu pertanyaan: apa yang boleh dilakukan sekarang. Cara memasangnya ada di [PRODUCTION_RUNBOOK](PRODUCTION_RUNBOOK.md).
 

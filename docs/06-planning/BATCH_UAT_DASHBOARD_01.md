@@ -8,20 +8,20 @@ Satu-satunya daftar yang dijalankan di akhir sprint. Sisa [Batch UAT M1](BATCH_U
 
 - [x] DSH-01, DSH-02, WNW-01, dan UIF-01 Integrated dengan CI hijau, dan tinjauan independennya GO.
 - [x] TD-26 (PR #144) mendapat GO independen.
-- [ ] Runner mengirim `X-Expected-Actor` di setiap GET.
+- [x] Runner mengirim `X-Expected-Actor` di setiap GET.
 - [x] Regresi penuh lokal (`pnpm check`) lulus pada commit yang akan dipasang: `5d8ff6a`.
 - [ ] [Pemeriksaan sebelum memasang](SPRINT_DASHBOARD_01.md#sebelum-memasang) lengkap. Tidak ada migration baru sejak `0010`.
 - [ ] Pemilik proyek menyetujui pemasangannya. `/api/v1/health` menyebut commit itu, dan smoke test lulus 8 dari 8.
 
-**Commit yang diuji:** (diisi saat dijalankan). Hasil di commit lain tidak dihitung, kecuali yang disebut di bagian 6.
+**Commit yang diuji:** `22f0af5` untuk hasil yang menyebutnya, lalu `e73e1b1` untuk sisanya. PR #147 di antaranya hanya mengubah `/me`, kueri sesi, header, dan Keluar; yang terdampak (U6 dan U14) dijalankan di `e73e1b1`.
 
 ## 2. Bagian otomatis (runner, data fiktif)
 
 | # | Skenario | Lulus bila | Menggantikan | Hasil |
 |---|---|---|---|---|
 | U1 | Super Admin, Manajemen, Operasional, dan Marketing membuka Beranda, papan CRM, Data Klien, dan Database Konsultan | Klien baru, konversi, belum di-follow up, terlambat, jumlah per tahap, dan konsultan bersedia sama di semua layar | G1; tampilan angka CRM | |
-| U2 | QA: Beranda saat memuat dan sesudahnya, serta jawaban API-nya | Tidak ada isi, angka, atau judul follow up maupun agenda | G2 | |
-| U3 | Konsultan: Beranda, dan `/api/v1/dashboard/summary` dipanggil langsung; ulangi tanpa login | Hanya aksi cepat; API 403; tanpa login 401 | G3 | |
+| U2 | QA: Beranda saat memuat dan sesudahnya, serta jawaban API-nya | Tidak ada isi, angka, atau judul follow up maupun agenda | G2 | Lulus di `22f0af5` |
+| U3 | Konsultan: Beranda, dan `/api/v1/dashboard/summary` dipanggil langsung; ulangi tanpa login | Hanya aksi cepat; API 403; tanpa login 401 | G3 | Lulus di `22f0af5` |
 | U4 | Klien "UAT M1 F2", yang jatuh tempo 26 Desember, dan satu follow up baru yang jatuh tempo hari ini, dibuka oleh PIC-nya | Yang lama "Terlambat" di rincian, CRM, dan Follow up saya, dan "Lewat tenggat" di Agenda; yang baru "Hari ini" di keduanya | F2, G4 | |
 | U5 | Selesaikan follow up dari U4 lewat tautan di Beranda, lalu kembali ke Beranda | Hilang dari daftar, dan angkanya berkurang | G5 | |
 | U6 | Selagi Beranda terbuka: cabut `clients.notes.read`; lalu ganti akun di tab lain, dua arah (QA ke Marketing, dan sebaliknya), dan kembali ke tab pertama. Ulangi pergantian akunnya di CRM, rincian klien, Database Konsultan, Pengguna, Riwayat Aktivitas, dan Perangkat (TD-26) | Data lama tidak tersisa, dan isi akun baru tidak pernah tampil di bawah nama akun lama (H1); panel What's New tertutup, dan status dibacanya milik akun yang baru | G6, W1 | |
@@ -30,8 +30,8 @@ Satu-satunya daftar yang dijalankan di akhir sprint. Sisa [Batch UAT M1](BATCH_U
 | U9 | What's New: buka, baca, muat ulang, dan tutup dengan Escape; QA membukanya juga | Penanda belum dibaca hilang dan tetap hilang; fokus kembali ke ikon; QA tidak melihat catatan tentang follow up | W1 | |
 | U10 | Agenda: follow up milik PIC lain besok, 10 hari lagi, dan 11 hari lagi; dibuka sebagai Manajemen | Dua yang pertama tampil di harinya dengan nama PIC; yang ketiga tidak. Tidak ada jenis kegiatan lain | Baru, DSH-02 | |
 | U11 | Expertise: bandingkan donat dengan Database Konsultan; ubah satu konsultan menjadi tidak bersedia | Setiap angka sama dengan daftar tersaring dan ikut berkurang; semua kategori ditambah Lainnya sama dengan jumlah penetapan; warna donat tampil | Baru, DSH-02 | |
-| U12 | Buka aplikasi sebelum pemasangan, biarkan tabnya, lalu buka menu lain sesudah pemasangan | Tampil pesan untuk memuat ulang halaman, tanpa data dan tanpa permintaan berulang; sesudah dimuat ulang normal | Baru, TD-26. Tab dibuka **sebelum** pemasangan | |
-| U13 | Setiap peran membuka semua menunya, satu rincian klien, dan satu rincian konsultan; Operasional membuka formulir tambah klien dan konsultan. Di CRM: **Muat lagi** sampai 50, lalu ganti akun selagi **Muat lagi** tertahan | Semua data dan pilihannya tampil sesuai peran, tanpa pesan memuat ulang; jawaban akun lama tidak tampil | A1, A7, serta bagian membaca dari M2, D3, dan D4, karena TD-26 mengubah cara membaca | |
+| U12 | Buka aplikasi sebelum pemasangan, biarkan tabnya, lalu buka menu lain sesudah pemasangan | Tampil pesan untuk memuat ulang halaman, tanpa data dan tanpa permintaan berulang; sesudah dimuat ulang normal | Baru, TD-26. Tab dibuka **sebelum** pemasangan | Belum diuji dengan tab lama sungguhan. Tab `22f0af5` ke `e73e1b1` lulus, tetapi versi itu sudah memuat TD-26 |
+| U13 | Setiap peran membuka semua menunya, satu rincian klien, dan satu rincian konsultan; Operasional membuka formulir tambah klien dan konsultan. Di CRM: **Muat lagi** sampai 50, lalu ganti akun selagi **Muat lagi** tertahan | Semua data dan pilihannya tampil sesuai peran, tanpa pesan memuat ulang; jawaban akun lama tidak tampil | A1, A7, serta bagian membaca dari M2, D3, dan D4, karena TD-26 mengubah cara membaca | Lulus di `22f0af5` pada cakupan yang diuji Codex; pergantian akunnya di U6 |
 | U14 | Sesudah UIF-02 terpasang: Keluar dari menu samping di desktop dan dari menu akun di HP; ubah peran satu akun lalu kembali ke tabnya | Kembali ke halaman masuk, dan tombol Kembali tidak menampilkan data; peran di bawah nama mengikuti perubahan | Baru, UIF-02 | |
 
 ## 3. Bagian pemilik: satu sesi browser dan Cloudflare
@@ -102,7 +102,7 @@ Sudah lulus di Batch UAT M1, dan aturan serta penulisan yang diujinya tidak beru
 | F1, F3 sampai F7 | Aturan dan penyimpanan follow up tidak berubah, selain letak pemformat tanggal. F4 lulus lagi di `097bb7d`, dan diulang sebagian oleh U2. Rinciannya dibaca lagi di U5 dan U6 |
 | M1, M2, D2 sampai D5, D7 (3.5, 3.7) | Penyimpanan dan izinnya tidak berubah. 3.7 lulus lagi di `097bb7d`. Bagian membacanya dicek U13, dan penolakan Konsultan di U3 |
 
-**C3** (impor dan ekspor ditolak di production) bukan bagian development; ada di [pemeriksaan production](SPRINT_DASHBOARD_01.md#verifikasi-production-f9967f4).
+**C3** (impor dan ekspor ditolak di production) bukan bagian development; ada di [pemeriksaan production](SPRINT_DASHBOARD_01.md#verifikasi-production-8b4188e).
 
 ## 7. Hasil
 

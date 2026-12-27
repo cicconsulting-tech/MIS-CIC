@@ -37,11 +37,8 @@ export const projectListQuerySchema = listQuerySchema.extend({
 });
 export type ProjectListQuery = z.infer<typeof projectListQuerySchema>;
 
-/**
- * `central` hanya untuk cakupan `all`. Bagi cakupan `assigned` kelompok itu **tidak ada**, termasuk
- * nama proyek: isinya teks bebas yang bisa menyebut nama usaha klien (Q-57).
- */
-const projectFields = {
+/** Yang boleh dilihat setiap anggota proyek. */
+const assignedFields = {
   id: z.string(),
   code: z.string(),
   type: projectTypeSchema,
@@ -49,31 +46,64 @@ const projectFields = {
   startsOn: z.string().nullable(),
   targetEndsOn: z.string().nullable(),
   leadName: z.string(),
-  central: z
-    .strictObject({
-      name: z.string(),
-      statusReason: z.string().nullable(),
-      client: z.strictObject({
-        id: z.string(),
-        businessName: z.string(),
-        /** Klien Tidak lanjut atau terarsip; proyeknya perlu ditutup manual (Q-51). */
-        isClosed: z.boolean(),
-      }),
-    })
-    .optional(),
 };
-export const projectListItemSchema = z.strictObject(projectFields);
-export type ProjectListItem = z.infer<typeof projectListItemSchema>;
-export const projectPageSchema = pageSchema(projectListItemSchema);
+/**
+ * Tambahan untuk cakupan `all`. Nama proyek termasuk di sini: isinya teks bebas yang bisa menyebut
+ * nama usaha klien (Q-57).
+ */
+const centralFields = {
+  ...assignedFields,
+  central: z.strictObject({
+    name: z.string(),
+    statusReason: z.string().nullable(),
+    client: z.strictObject({
+      id: z.string(),
+      businessName: z.string(),
+      /** Klien Tidak lanjut atau terarsip; proyeknya perlu ditutup manual (Q-51). */
+      isClosed: z.boolean(),
+    }),
+  }),
+};
 
-export const projectDetailSchema = z.strictObject({
-  ...projectFields,
+export const assignedProjectListItemSchema = z.strictObject(assignedFields);
+export type AssignedProjectListItem = z.infer<typeof assignedProjectListItemSchema>;
+export const centralProjectListItemSchema = z.strictObject(centralFields);
+export type CentralProjectListItem = z.infer<typeof centralProjectListItemSchema>;
+
+/**
+ * Satu halaman hanya berisi satu cakupan. `scope` ditetapkan server dari izin pemilik sesi, tidak
+ * pernah dari permintaan; jawaban `assigned` yang membawa data Tim Pusat ditolak skemanya.
+ */
+export const assignedProjectPageSchema = pageSchema(assignedProjectListItemSchema)
+  .extend({ scope: z.literal("assigned") })
+  .strict();
+export const centralProjectPageSchema = pageSchema(centralProjectListItemSchema)
+  .extend({ scope: z.literal("all") })
+  .strict();
+export const projectPageSchema = z.discriminatedUnion("scope", [
+  assignedProjectPageSchema,
+  centralProjectPageSchema,
+]);
+export type ProjectPage = z.infer<typeof projectPageSchema>;
+
+const memberFields = {
+  name: z.string(),
+  role: projectRoleSchema,
+  origin: projectMemberOriginSchema,
+  joinedOn: z.string(),
+};
+export const assignedProjectDetailSchema = z.strictObject({
+  scope: z.literal("assigned"),
+  ...assignedFields,
+  members: z.array(z.strictObject(memberFields)),
+});
+export type AssignedProjectDetail = z.infer<typeof assignedProjectDetailSchema>;
+export const centralProjectDetailSchema = z.strictObject({
+  scope: z.literal("all"),
+  ...centralFields,
   members: z.array(
     z.strictObject({
-      name: z.string(),
-      role: projectRoleSchema,
-      origin: projectMemberOriginSchema,
-      joinedOn: z.string(),
+      ...memberFields,
       /** Keanggotaan, untuk mengeluarkan atau mengganti ketua. Hanya untuk pengelola. */
       memberId: z.string().optional(),
     }),
@@ -81,6 +111,11 @@ export const projectDetailSchema = z.strictObject({
   /** Hanya untuk pemegang `projects.manage`. */
   manage: z.strictObject({ version, nextStatuses: z.array(projectStatusSchema) }).optional(),
 });
+export type CentralProjectDetail = z.infer<typeof centralProjectDetailSchema>;
+export const projectDetailSchema = z.discriminatedUnion("scope", [
+  assignedProjectDetailSchema,
+  centralProjectDetailSchema,
+]);
 export type ProjectDetail = z.infer<typeof projectDetailSchema>;
 export const projectDetailResponseSchema = z.object({ data: projectDetailSchema });
 

@@ -3,7 +3,8 @@ import {
   createProjectSchema,
   loginStartQuerySchema,
   memberConsentTexts,
-  projectListItemSchema,
+  projectDetailResponseSchema,
+  projectPageSchema,
   publicRegistrationResponseSchema,
   registerMemberSchema,
 } from "@cic/contracts";
@@ -37,6 +38,17 @@ const item = {
   targetEndsOn: null,
   leadName: "Ketua Contoh",
 };
+const central = {
+  name: "Pra-assessment",
+  statusReason: null,
+  client: { id: "client-1", businessName: "Usaha Contoh", isClosed: false },
+};
+const member = {
+  name: "Ketua Contoh",
+  role: "lead",
+  origin: "central",
+  joinedOn: "2026-12-27",
+};
 
 describe("kontrak pendaftaran member", () => {
   it("menerima isian lengkap", () => {
@@ -49,6 +61,26 @@ describe("kontrak pendaftaran member", () => {
       expect(registerMemberSchema.safeParse({ ...registration, [key]: "x" }).success).toBe(false);
     },
   );
+
+  it("menerima alamat yang tidak dikirim, dikosongkan, atau diisi dengan benar", () => {
+    const { businessAddress: _, ...withoutAddress } = registration;
+    expect(registerMemberSchema.parse(withoutAddress).businessAddress).toBeNull();
+    expect(registerMemberSchema.parse(registration).businessAddress).toBeNull();
+    const filled = { ...registration, businessAddress: "  Jalan Contoh 1  " };
+    expect(registerMemberSchema.parse(filled).businessAddress).toBe("Jalan Contoh 1");
+  });
+
+  it.each([
+    ["kosong", ""],
+    ["spasi saja", "   "],
+    ["karakter tersembunyi", "Jalan\u202EContoh"],
+    ["terlalu panjang", "a".repeat(501)],
+    ["bukan teks", 12],
+  ])("menolak alamat yang %s", (_, businessAddress) => {
+    expect(registerMemberSchema.safeParse({ ...registration, businessAddress }).success).toBe(
+      false,
+    );
+  });
 
   it("menolak tanpa persetujuan dan nama yang tidak terlihat", () => {
     expect(registerMemberSchema.safeParse({ ...registration, consent: false }).success).toBe(false);
@@ -72,13 +104,52 @@ describe("kontrak pintu masuk", () => {
 });
 
 describe("kontrak proyek", () => {
-  it.each(["name", "client", "clientId", "statusReason"])(
-    "menolak %s di luar kelompok Tim Pusat",
-    (key) => {
-      expect(projectListItemSchema.safeParse(item).success).toBe(true);
-      expect(projectListItemSchema.safeParse({ ...item, [key]: "x" }).success).toBe(false);
-    },
-  );
+  const page = (scope: string, row: object) =>
+    projectPageSchema.safeParse({
+      scope,
+      data: [row],
+      meta: { page: 1, pageSize: 25, total: 1 },
+    }).success;
+  const detail = (scope: string, extra: object = {}) =>
+    projectDetailResponseSchema.safeParse({
+      data: { scope, ...item, members: [member], ...extra },
+    }).success;
+
+  it("menerima jawaban yang sah untuk kedua cakupan", () => {
+    expect(page("assigned", item)).toBe(true);
+    expect(page("all", { ...item, central })).toBe(true);
+    expect(detail("assigned")).toBe(true);
+    expect(detail("all", { central })).toBe(true);
+    const manage = { version: 1, nextStatuses: ["running"] };
+    expect(detail("all", { central, manage, members: [{ ...member, memberId: "m1" }] })).toBe(true);
+  });
+
+  it.each([
+    ["kelompok Tim Pusat", { central }],
+    ["kelompok Tim Pusat yang kosong", { central: null }],
+    ["nama proyek", { name: "x" }],
+    ["klien", { client: central.client }],
+    ["ID klien", { clientId: "client-1" }],
+    ["nama usaha", { businessName: "x" }],
+    ["alasan status", { statusReason: "x" }],
+  ])("cakupan assigned menolak %s di daftar dan rincian", (_, extra) => {
+    expect(page("assigned", { ...item, ...extra })).toBe(false);
+    expect(detail("assigned", extra)).toBe(false);
+  });
+
+  it("cakupan assigned menolak tindakan pengelola dan ID keanggotaan", () => {
+    expect(detail("assigned", { manage: { version: 1, nextStatuses: [] } })).toBe(false);
+    expect(detail("assigned", { members: [{ ...member, memberId: "m1" }] })).toBe(false);
+  });
+
+  it("menolak cakupan all tanpa data Tim Pusat, serta cakupan kosong atau tidak dikenal", () => {
+    expect(page("all", item)).toBe(false);
+    expect(detail("all")).toBe(false);
+    expect(page("own", item)).toBe(false);
+    expect(detail("own")).toBe(false);
+    const meta = { page: 1, pageSize: 25, total: 1 };
+    expect(projectPageSchema.safeParse({ data: [item], meta }).success).toBe(false);
+  });
 
   it("satu peran per orang, dan ketua kedua ditolak", () => {
     const withMember = (userId: string, role: string) =>

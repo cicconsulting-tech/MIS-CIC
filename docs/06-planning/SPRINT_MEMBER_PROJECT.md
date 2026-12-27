@@ -272,6 +272,8 @@ Sisa yang diterima: orang yang membuka daftar setiap hari bisa menyadari ada nam
 | Saringan | `type`, `status`, **`clientId`** | `type`, `status`; `clientId` 403 |
 | `version` dan tindakan | Hanya pemegang `projects.manage` | – |
 
+Jawaban daftar dan rincian membawa `scope`, `all` atau `assigned`, yang ditetapkan server dari izin pemilik sesi. Bentuk keduanya terpisah di `projects.ts`: yang `assigned` menolak semua isian Tim Pusat.
+
 Urutannya tetap: terbaru dibuat, lalu ID. Halaman 10, 25, atau 50. `total` dihitung dari syarat yang sama dengan datanya, jadi tidak membocorkan klien. Proyek di luar cakupan dijawab 404. Keanggotaan diperiksa di query yang sama dengan datanya, jadi permintaan sesudah dikeluarkan dijawab 404 dan layar membuang data lamanya.
 
 Tanpa klien **dan tanpa nama proyek** di kolom kanan adalah sikap sementara Q-57. Nama proyek adalah teks bebas yang bisa menyebut nama usaha, dan server tidak bisa memastikan isinya; karena itu tidak dikirim, bukan sekadar diperingatkan di formulir.

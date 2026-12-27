@@ -43,7 +43,8 @@ export const registerMemberSchema = z.strictObject({
   districtName: visibleText(2, 120, "Isi kecamatan."),
   businessName: visibleText(2, 160, "Isi nama usaha."),
   businessSectorOptionId: z.string().min(1, "Pilih jenis bisnis.").max(100),
-  businessAddress: visibleText(2, 500, "Isi alamat usaha.").nullable(),
+  /** Boleh tidak dikirim; tersimpan sebagai `null`. Bila diisi, tetap diperiksa. */
+  businessAddress: visibleText(2, 500, "Isi alamat usaha.").nullable().default(null),
   consentVersion: z.string().min(1).max(50),
   consent: z.literal(true, "Setujui dulu pemrosesan data Anda."),
   turnstileToken: z.string().min(1, "Selesaikan pemeriksaan keamanan.").max(2048),

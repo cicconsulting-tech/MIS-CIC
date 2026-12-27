@@ -127,6 +127,8 @@ import {
   createListProjectClients,
   createListProjects,
 } from "./modules/projects/application/read-projects";
+import { createSetDelegation } from "./modules/projects/application/set-delegation";
+import { D1ProjectDelegations } from "./modules/projects/infrastructure/d1-project-delegations";
 import { D1ProjectReader } from "./modules/projects/infrastructure/d1-project-reader";
 import { D1ProjectWriter } from "./modules/projects/infrastructure/d1-project-writer";
 import type { ProjectServices } from "./modules/projects/presentation/projects.routes";
@@ -287,6 +289,10 @@ export function projectServices(env: Env): ProjectServices {
     addMember: createAddProjectMember(writing),
     removeMember: createRemoveProjectMember(writing),
     changeLead: createChangeProjectLead(writing),
+    setDelegation: createSetDelegation({
+      ...writing,
+      delegations: new D1ProjectDelegations(env.DB),
+    }),
   };
 }
 

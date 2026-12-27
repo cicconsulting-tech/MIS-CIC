@@ -461,6 +461,25 @@ describe("pintu Member", () => {
     );
   });
 
+  it("member door responses agree for emails Google does not vouch for", async () => {
+    await addUser({ id: "member", realm: "member", roles: ["role-member"] });
+    for (const id of ["member", "ana", "not-registered"]) {
+      const response = await loginAs(
+        { sub: `g-${id}`, email: `${id}@contoh.test`, hostedDomain: null },
+        "member",
+      );
+      expect(response.headers.get("Location")).toBe("/portal/masuk?gagal=pendaftaran-ditutup");
+      expect(cookiesOf(response)).not.toMatch(/session=\S/);
+    }
+    const { results } = await env.DB.prepare(
+      "SELECT metadata_json FROM audit_logs WHERE action = 'session.denied'",
+    ).all<{ metadata_json: string }>();
+    expect(results.map((row) => JSON.parse(row.metadata_json))).toEqual([
+      { reason: "email-tidak-dijamin" },
+      { reason: "email-tidak-dijamin" },
+    ]);
+  });
+
   it("menolak pintu asing dan pintu yang disisipkan saat callback", async () => {
     expect((await call("/auth/google/start?door=other")).status).toBe(400);
     profile = ana;

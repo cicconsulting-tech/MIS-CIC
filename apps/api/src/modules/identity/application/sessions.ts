@@ -57,8 +57,9 @@ export function createLoginWithGoogle(deps: Dependencies) {
       if (denied !== "pendaftaran-ditutup") {
         await deps.sessions.recordDenied(denied, account?.id ?? null, deps.now());
       }
-      // Jawabannya sama dengan email yang memang tidak terdaftar.
-      return { ok: false, reason: denied === "email-tidak-dijamin" ? "belum-terdaftar" : denied };
+      // Gunakan jawaban akun tak dikenal dari pintu yang sama, tanpa mengubah audit.
+      const unknown = door === "member" ? "pendaftaran-ditutup" : "belum-terdaftar";
+      return { ok: false, reason: denied === "email-tidak-dijamin" ? unknown : denied };
     };
 
     const account = await read();

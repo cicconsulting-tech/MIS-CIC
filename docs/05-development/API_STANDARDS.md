@@ -210,10 +210,11 @@ sesi peminta. Respons memakai `Cache-Control: no-store`.
 
 | Endpoint | Izin (scope `all`) | Jawaban |
 |---|---|---|
-| `GET /api/v1/dashboard/summary` | `clients.read`, lalu setiap bagian menurut izinnya | `{ today, clients?, agenda?, consultants? }` |
+| `GET /api/v1/dashboard/summary` | `clients.read` atau `consultants.read`, lalu setiap bagian menurut izinnya | `{ today, clients?, agenda?, consultants? }` |
 
 - `clients`: `newThisWeek`, `agreement`, `stages` (semua tahap dengan `isOnBoard`), dan `followUps?`. Hitungannya memakai query papan CRM.
-- `clients.followUps` hanya untuk yang punya `clients.notes.read`: `never` dan `overdue` untuk semua PIC, dan `mine.today` serta `mine.overdue` (`total` dan paling banyak 10 `items`) untuk pengguna yang masuk. PIC diambil dari sesi, tidak pernah dari input.
+- `clients.followUps` hanya untuk yang punya `clients.notes.read`: `never` dan `overdue` untuk semua PIC, dan `mine` untuk pengguna yang masuk: jumlah `today` dan `overdue`, serta `next`, satu yang paling lama jatuh tempo atau null. PIC diambil dari sesi, tidak pernah dari input.
 - `agenda` juga hanya untuk yang punya `clients.notes.read`: `overdue`, `today`, dan `upcoming` (sampai `until`, 10 hari ke depan, WIB), masing-masing `total` dan paling banyak 5, 10, dan 10 `items`. Setiap item punya `kind`; sekarang hanya `follow_up`, dari semua PIC. Sumber lain menambah jenisnya di `agendaItemSchema` bersama fitur dan izinnya sendiri.
-- `consultants`: `total` dan `available`, tanpa profil terarsip, dan `expertise` dari konsultan yang bersedia (paling banyak 50).
+- `consultants`: `total` dan `available`, tanpa profil terarsip, dan `expertise` dari konsultan yang bersedia: `assignments` (semua penetapan), `consultants` (orang yang punya sedikitnya satu), `top` (paling banyak 7, dengan `isActive`), dan `others`.
+- Permintaan wajib membawa `X-Expected-Actor`, ID pengguna yang membuka layarnya. Berbeda dari yang masuk, atau tidak ada: 409 `ACTOR_MISMATCH` sebelum ringkasannya dibaca.
 - Bagian yang tidak diizinkan **tidak ada**, bukan nol. Tanpa satu pun bagian: 403.

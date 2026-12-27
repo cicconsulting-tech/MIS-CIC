@@ -22,12 +22,12 @@ Satu-satunya daftar yang dijalankan di akhir sprint. Sisa [Batch UAT M1](BATCH_U
 | U3 | Konsultan: Beranda, dan `/api/v1/dashboard/summary` dipanggil langsung; ulangi tanpa login | Hanya aksi cepat; API 403; tanpa login 401 | G3 | |
 | U4 | Klien "UAT M1 F2", yang jatuh tempo 26 Desember, dan satu follow up baru yang jatuh tempo hari ini, dibuka oleh PIC-nya | Yang lama "Terlambat" di rincian, CRM, dan Follow up saya, dan "Lewat tenggat" di Agenda; yang baru "Hari ini" di keduanya | F2, G4 | |
 | U5 | Selesaikan follow up dari U4 lewat tautan di Beranda, lalu kembali ke Beranda | Hilang dari daftar, dan angkanya berkurang | G5 | |
-| U6 | Selagi Beranda terbuka: cabut `clients.notes.read`, lalu ganti akun di tab lain | Data lama tidak tersisa di layar; panel What's New tertutup, dan status dibacanya milik akun yang baru | G6, W1 | |
+| U6 | Selagi Beranda terbuka: cabut `clients.notes.read`; lalu ganti akun di tab lain, dua arah (QA ke Marketing, dan sebaliknya), dan kembali ke tab pertama | Data lama tidak tersisa, dan isi akun baru tidak pernah tampil di bawah nama akun lama (H1); panel What's New tertutup, dan status dibacanya milik akun yang baru | G6, W1 | |
 | U7 | Tekan setiap tahap, expertise, baris agenda dan follow up, serta setiap aksi cepat | Halaman dan saringannya benar | G7 | |
 | U8 | Beranda saat jaringan putus, lalu **Coba lagi**; dan di 375, 900, dan 1280 px | Pesannya jelas dan bisa dicoba lagi; aksi cepat tetap ada; tanpa gulir mendatar, termasuk header dengan ikon What's New | G8; D6 di layar kecil | |
 | U9 | What's New: buka, baca, muat ulang, dan tutup dengan Escape; QA membukanya juga | Penanda belum dibaca hilang dan tetap hilang; fokus kembali ke ikon; QA tidak melihat catatan tentang follow up | W1 | |
 | U10 | Agenda: follow up milik PIC lain besok, 10 hari lagi, dan 11 hari lagi; dibuka sebagai Manajemen | Dua yang pertama tampil di harinya dengan nama PIC; yang ketiga tidak. Tidak ada jenis kegiatan lain | Baru, DSH-02 | |
-| U11 | Expertise: bandingkan donat dengan Database Konsultan; ubah satu konsultan menjadi tidak bersedia | Angkanya sama dengan daftar tersaring dan ikut berkurang; warna donat tampil | Baru, DSH-02 | |
+| U11 | Expertise: bandingkan donat dengan Database Konsultan; ubah satu konsultan menjadi tidak bersedia | Setiap angka sama dengan daftar tersaring dan ikut berkurang; semua kategori ditambah Lainnya sama dengan jumlah penetapan; warna donat tampil | Baru, DSH-02 | |
 
 ## 3. Bagian pemilik: satu sesi browser dan Cloudflare
 
@@ -48,22 +48,23 @@ Satu-satunya daftar yang dijalankan di akhir sprint. Sisa [Batch UAT M1](BATCH_U
 
 ## 5. Acceptance criteria dashboard (DSH-01 dan DSH-02)
 
-"Test" berarti dibuktikan CI dan **tidak diulang** di UAT. Nama berkasnya: [A] `dashboard.integration.test.ts`, [B] `client-summary.test.ts`, [C] `home.test.tsx`.
+"Test" berarti dibuktikan CI dan **tidak diulang** di UAT. Nama berkasnya: [A] `dashboard.integration.test.ts`, [B] `client-summary.test.ts`, [C] `home.test.tsx`, [D] `home-account.test.tsx`.
 
 | # | Kriteria | Bukti |
 |---|---|---|
 | **RBAC** | | |
-| R1 | Tanpa login 401. Konsultan dan cakupan selain `all` 403, tanpa angka | Test [A]; U3 |
+| R1 | Tanpa login 401. Tanpa `clients.read` maupun `consultants.read` cakupan `all`, termasuk Konsultan: 403, tanpa angka. Salah satunya cukup, dan hanya membuka bagiannya | Test [A], [C]; U3 |
 | R2 | Setiap bagian mengikuti izinnya sendiri. Yang tidak dimiliki tidak dibaca dari D1 dan tidak ada di jawaban, bukan nol | Test [A], [B] |
 | R3 | QA tidak menerima isi, angka, atau petunjuk follow up, juga bila ia PIC-nya | Test [A], [C]; U2 |
 | R4 | Tidak ada kontak, keuangan, atau catatan di jawaban peran mana pun; jawabannya `no-store` | Test [A] |
-| R5 | Izin dicabut atau akun berganti membuang data lama dari layar dan memori | Test [C]; U6 |
+| R5 | Izin dicabut atau akun berganti membuang data lama dan jawaban yang terlambat dari layar dan memori | Test [C], [D]; U6 |
+| R6 | Pembuka layar yang berbeda dari yang masuk ditolak 409 sebelum ringkasan dibaca, dan tidak diulang atas nama akun lain | Test [A], [D]; U6 |
 | **Statistik** | | |
 | S1 | Angka klien sama dengan papan CRM: minggu mulai Senin 00.00 WIB (Q-42), dan konversi menurut PHASE_4_PLAN 2E | Test [A], [B]; U1 |
 | S2 | Semua tahap tampil menurut urutannya, termasuk Selesai dan Tidak lanjut; arsip tidak dihitung | Test [A], [C] |
 | S3 | Tanpa klien, konversi tampil "–", bukan 0% | Test [C] |
 | S4 | Konsultan bersedia dan totalnya sama dengan Database Konsultan | Test [A]; U1 |
-| S5 | Expertise hanya menghitung konsultan yang bersedia dan tidak diarsipkan, dan angkanya selalu tertulis | Test [A], [C]; U11 |
+| S5 | Expertise dihitung per penetapan konsultan yang bersedia dan tidak diarsipkan. Pembaginya semua penetapan; tujuh kategori dan Lainnya; yang nonaktif ditandai; jumlah orang terpisah | Test [A], [C]; U11 |
 | **Agenda** | | |
 | A1 | Tanpa `clients.notes.read`, agenda tidak dibaca dan tidak ada di jawaban atau layar | Test [A], [C]; U2 |
 | A2 | Lewat tenggat, hari ini, dan mendatang sampai 10 hari, menurut WIB; berurut tanggal | Test [A], [B], [C]; U4, U10 |
@@ -74,14 +75,14 @@ Satu-satunya daftar yang dijalankan di akhir sprint. Sisa [Batch UAT M1](BATCH_U
 | F1 | "Follow up saya" hanya yang PIC-nya pengguna itu, diambil dari sesi | Test [A] |
 | F2 | "Hari ini" dan "Terlambat" berganti tepat 00.00 WIB; yang akan datang tidak tampil | Test [A], [B]; U4 |
 | F3 | Yang selesai atau dihentikan tidak tampil dan tidak dihitung | Test [A] untuk yang dihentikan; U5 untuk yang selesai |
-| F4 | Paling banyak 10 per bagian, terlama lebih dulu, dengan jumlah sebenarnya | Test [A], [C] |
+| F4 | Dua angka dan satu pintasan ke yang paling lama lewat tenggat, atau yang hari ini bila tidak ada; bukan daftar | Test [A], [C] |
 | **Tampilan** | | |
 | T1 | Keadaan memuat, kosong, dan gagal jelas; aksi cepat tetap ada saat ringkasan gagal | Test [C]; U8 |
 | T2 | Tanpa gulir mendatar di 375, 900, dan 1280 px; sasaran sentuh paling kecil 44 px | Chrome lokal; U8, H1 |
 | T3 | Aksi cepat memakai izin yang sama dengan menunya | Test [C]; U7 |
 | **Performa D1** | | |
 | P1 | Satu permintaan per pembukaan, tanpa pemuatan berkala. Klien dibaca dalam satu batch, tanpa query per baris | Test [A], [C] |
-| P2 | Baris dibaca paling banyak 4 per klien yang tidak diarsipkan, ditambah 100. **Batas ini usulan.** Terukur lokal untuk bagian klien: 1.068 pada 300 klien, 10.818 pada 3.300 | O5 |
+| P2 | Baris dibaca paling banyak 4 per klien yang tidak diarsipkan, ditambah 100. **Batas ini usulan.** Bagian konsultan: paling banyak 15 per konsultan, ditambah 100. Terukur lokal: 1.041 pada 300 klien, dan sekitar 6.800 pada 500 konsultan | O5 |
 | P3 | Follow up pribadi dan agenda dicari lewat index dan berhenti di batasnya | Test [A] |
 | P4 | p95 CPU di bawah 10 ms | O4 |
 

@@ -46,7 +46,7 @@ Syarat persetujuan data wilayah: tanpa login tetap ditolak (401); kedua endpoint
 
 **Klien, CRM, dan member (24 Desember 2026):** pemilik proyek memutuskan hak paling kecil: QA tanpa kontak pemilik dan data keuangan, Marketing tanpa omzet dan modal serta tanpa arsip, pemulihan, dan ekspor, dan konsultan tanpa akses sampai modul delegasi ada. Matriks lengkapnya **disetujui sementara** di [PHASE_4_PLAN](../06-planning/PHASE_4_PLAN.md) bagian 2B. Bila berbeda dengan tabel di bawah, yang lebih ketat yang berlaku.
 
-**Ringkasan Beranda (P4-15, 27 Desember 2026):** `GET /dashboard/summary` tanpa izin baru. Bagian klien membutuhkan `clients.read`, follow up ditambah `clients.notes.read`, dan konsultan `consultants.read`, semuanya cakupan `all`. Yang tidak dimiliki tidak dibaca dan tidak ada di jawaban. Konsultan ditolak 403.
+**Ringkasan Beranda (P4-15, 27 Desember 2026):** `GET /dashboard/summary` tanpa izin baru. Bagian klien membutuhkan `clients.read`, follow up ditambah `clients.notes.read`, dan konsultan `consultants.read`, semuanya cakupan `all`. Route-nya terbuka bila punya `clients.read` **atau** `consultants.read` dengan cakupan `all`, jadi bagian konsultan bisa berdiri sendiri. Yang tidak dimiliki tidak dibaca dan tidak ada di jawaban. Konsultan dan Member ditolak 403. Pengguna yang membuka layarnya harus sama dengan yang masuk (`sameActor`).
 
 ## 1. System-level permissions
 

@@ -282,11 +282,11 @@ Tanpa klien **dan tanpa nama proyek** di kolom kanan adalah sikap sementara Q-57
 
 | Hal | Aturan |
 |---|---|
-| Pemilih anggota | `lead` dan `consultant`: konsultan aktif, tidak terarsip, dan bersedia. `qa`: akun aktif berperan sistem QA. Satu peran per orang di satu proyek |
+| Pemilih anggota | `lead` dan `consultant`: akun aktif berperan Konsultan, profil tidak terarsip, dan bersedia. `qa`: akun aktif berperan sistem QA. Satu peran per orang di satu proyek |
 | Pemeriksaan ulang | Kelayakan klien dan kesediaan anggota diperiksa lagi **di dalam batch** penulisannya, bukan hanya sebelumnya |
 | Versi | Semua perubahan memakai `version` proyek dan menaikkannya, termasuk anggota dan ketua. Dua perubahan bersamaan: satu berhasil, satu 409 |
 | Tepat satu ketua | Index unik mencegah dua ketua; server mencegah nol ketua. Proyek dan ketuanya dibuat dalam satu batch, dan ketua ditolak 422 di `/remove`; satu-satunya jalan adalah menggantinya |
-| Ganti ketua | Satu batch: ketua lama ditutup, calon diperiksa lagi, ketua baru ditulis. Gagal di langkah mana pun berarti ketua lama tetap. Pengirim menyebut nasib ketua lama: menjadi `consultant` atau keluar |
+| Ganti ketua | Satu batch: ketua lama ditutup, calon diperiksa lagi, ketua baru ditulis. Gagal di langkah mana pun berarti ketua lama tetap. Pengirim menyebut nasib ketua lama: menjadi `consultant` atau keluar. Untuk tetap, akun, peran, dan profil konsultannya harus masih sah, juga saat batch berjalan; kesediaan tidak disyaratkan, dan kewenangan ketua berhenti (disetujui pemilik proyek 27 Desember 2026) |
 | Perubahan peran atau keluar | Baris lama ditutup, baris baru dibuat bila perlu, dan delegasi orang itu dicabut di batch yang sama |
 | Kirim ulang | `requestId` yang sama dari pembuat yang sama mengembalikan proyek yang sudah ada |
 | `engagement` | Selalu 422 sampai P6-04 |

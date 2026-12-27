@@ -4,6 +4,7 @@ import { auditLog } from "../../../platform/database/audit-log";
 import { D1UnitOfWork } from "../../../platform/database/d1-unit-of-work";
 import { incrementSequence } from "../../../platform/database/number-sequence";
 import { READY_FOR_ASSESSMENT } from "../../clients/public";
+import { VALID_CONSULTANT } from "../../consultants/public";
 import type {
   Candidate,
   LeadChange,
@@ -53,6 +54,14 @@ export class D1ProjectWriter implements ProjectWriter {
       .bind(JSON.stringify(candidates))
       .all<Candidate>();
     return results;
+  }
+
+  async canStayAsConsultant(userId: string): Promise<boolean> {
+    const found = await this.db
+      .prepare(`SELECT 1 FROM users u WHERE u.id = ? AND ${VALID_CONSULTANT} LIMIT 1`)
+      .bind(userId)
+      .first();
+    return found !== null;
   }
 
   async findState(id: string): Promise<ProjectState | null> {
@@ -106,7 +115,7 @@ export class D1ProjectWriter implements ProjectWriter {
           sequence,
         ),
     );
-    this.#seat(work, id, members, { actor, at, checked: true }).add(
+    this.#seat(work, id, members, { actor, at }).add(
       auditLog(this.db, {
         actor,
         action: "project.created",
@@ -151,7 +160,6 @@ export class D1ProjectWriter implements ProjectWriter {
     const work = this.#seat(this.#change(target), target.id, [seat], {
       actor,
       at: target.at,
-      checked: true,
     });
     const { userId, role } = seat;
     await this.#commit(this.#log(work, target, actor, "project.member-added", { userId, role }));
@@ -167,8 +175,9 @@ export class D1ProjectWriter implements ProjectWriter {
   async replaceLead(target: Target, { previous, next, promoted, stays }: LeadChange, actor: Actor) {
     const work = this.#leave(this.#change(target), target, previous);
     if (promoted) this.#leave(work, target, promoted);
-    this.#seat(work, target.id, [next], { actor, at: target.at, checked: true });
-    if (stays) this.#seat(work, target.id, [stays], { actor, at: target.at, checked: false });
+    this.#seat(work, target.id, [next], { actor, at: target.at });
+    if (stays)
+      this.#seat(work, target.id, [stays], { actor, at: target.at, condition: VALID_CONSULTANT });
     await this.#commit(
       this.#log(work, target, actor, "project.lead-changed", {
         from: previous.userId,
@@ -200,12 +209,12 @@ export class D1ProjectWriter implements ProjectWriter {
     );
   }
 
-  /** `checked` memeriksa kelayakannya lagi saat batch berjalan. Semua masuk, atau batchnya batal. */
+  /** Syaratnya diperiksa lagi saat batch berjalan. Semua masuk, atau batchnya batal. */
   #seat(
     work: D1UnitOfWork,
     projectId: string,
     seats: readonly Seat[],
-    { actor, at, checked }: { actor: Actor; at: number; checked: boolean },
+    { actor, at, condition = ELIGIBLE_AS_WANTED }: { actor: Actor; at: number; condition?: string },
   ): D1UnitOfWork {
     const wanted = JSON.stringify(seats);
     return work
@@ -215,7 +224,7 @@ export class D1ProjectWriter implements ProjectWriter {
             `INSERT INTO project_members (id, project_id, user_id, project_role, added_by, joined_at)
              SELECT json_extract(wanted.value, '$.id'), ?, u.id, json_extract(wanted.value, '$.role'), ?, ?
              FROM json_each(?) AS wanted JOIN users u ON u.id = json_extract(wanted.value, '$.userId')
-             ${checked ? `WHERE ${ELIGIBLE_AS_WANTED}` : ""}`,
+             WHERE ${condition}`,
           )
           .bind(projectId, actor.userId, at, wanted),
       )

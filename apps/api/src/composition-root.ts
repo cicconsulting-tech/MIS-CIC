@@ -4,6 +4,8 @@ import { uuidV7 } from "./kernel/uuid-v7";
 import { createListAuditLogs } from "./modules/audit/application/list-audit-logs";
 import { D1AuditLogReader } from "./modules/audit/infrastructure/d1-audit-log-reader";
 import type { AuditServices } from "./modules/audit/presentation/audit.routes";
+import { createOpenDelegatedClient } from "./modules/client-access/application/open-client";
+import { D1ClientAccess } from "./modules/client-access/infrastructure/d1-client-access";
 import {
   createGetClientStages,
   createMoveClientStage,
@@ -281,6 +283,11 @@ export function projectServices(env: Env): ProjectServices {
   return {
     listProjects: createListProjects({ reader }),
     getProject: createGetProject({ reader }),
+    openClient: createOpenDelegatedClient({
+      access: new D1ClientAccess(env.DB),
+      now,
+      dateOf: dateInWib,
+    }),
     listClients: createListProjectClients({ reader }),
     listCandidates: createListProjectCandidates({ reader }),
     createProject: createCreateProject({ ...writing, dateOf: dateInWib }),

@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import type { DelegableGroup } from "@cic/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { D1ClientAccess } from "../src/modules/client-access/public";
+import { D1ClientAccess } from "../src/modules/client-access/infrastructure/d1-client-access";
 import { errorOf, move, type Role, request, requestRacing, setArchived } from "./client-api";
 import {
   createProject,

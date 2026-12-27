@@ -56,6 +56,13 @@ export const navigation: NavigationItem[] = [
     permission: "projects.read",
     scope: "all",
   },
+  {
+    to: "/app/proyek-saya",
+    label: "Proyek Saya",
+    icon: FolderKanban,
+    permission: "projects.read",
+    scope: "assigned",
+  },
   { to: "/app/pengguna", label: "Pengguna", icon: Users, permission: "users.manage" },
   {
     to: "/app/kategori",

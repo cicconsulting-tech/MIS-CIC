@@ -6,6 +6,7 @@ import {
   consultantImportServices,
   consultantServices,
   crmServices,
+  dashboardServices,
   identityServices,
   masterDataServices,
   ownProfileServices,
@@ -23,6 +24,7 @@ import { type AuthServices, createAuthRoutes } from "./modules/identity/presenta
 import { createIdentityRoutes } from "./modules/identity/presentation/identity.routes";
 import { createMasterDataRoutes } from "./modules/master-data/presentation/master-data.routes";
 import { createRegionRoutes } from "./modules/master-data/presentation/regions.routes";
+import { createDashboardRoutes } from "./modules/reporting/presentation/dashboard.routes";
 import { createSystemRoutes } from "./modules/system/presentation/system.routes";
 import { accessLog } from "./platform/http/access-log";
 import { type ActorResolver, authenticate } from "./platform/http/authenticate";
@@ -57,6 +59,7 @@ export function createApp(options: Options = {}): Hono<HttpEnv> {
   app.route("/api/v1/regions", createRegionRoutes(regionServices));
   app.route("/api/v1/clients", createClientRoutes(clientServices));
   app.route("/api/v1/crm", createCrmRoutes(crmServices));
+  app.route("/api/v1/dashboard", createDashboardRoutes(dashboardServices));
   app.route("/api/v1/consultants", createConsultantRoutes(consultantServices));
   app.route("/api/v1/consultants/import", createConsultantImportRoutes(consultantImportServices));
   app.route("/api/v1/me/consultant-profile", createOwnProfileRoutes(ownProfileServices));

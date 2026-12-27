@@ -10,7 +10,7 @@ Lingkup dan syaratnya di [EARLY_OPERATIONAL_RELEASE](EARLY_OPERATIONAL_RELEASE.m
 |---|---|
 | **Wajib selesai sebelum gerbang A** | TD-08, TD-16, TD-18, TD-24; TD-14 dan TD-15 diulang di [Batch UAT M1](BATCH_UAT_M1.md) |
 | Tidak menahan, selama impor dan ekspor massal tertutup di production | TD-03, TD-04, TD-06, TD-07, TD-09 |
-| Tidak menahan | TD-12, TD-13, TD-17, TD-19, TD-20, TD-21, TD-22, TD-23 |
+| Tidak menahan | TD-12, TD-13, TD-17, TD-19, TD-20, TD-21, TD-22, TD-23, TD-25 |
 
 ## Daftar
 
@@ -35,6 +35,7 @@ Lingkup dan syaratnya di [EARLY_OPERATIONAL_RELEASE](EARLY_OPERATIONAL_RELEASE.m
 | TD-22 | Rendah | Di local dan development, tombol dan dialog impor/ekspor konsultan hilang bila pembacaan ulang `/health` gagal, walau hasil lamanya masih ada. `require-consultant-bulk-data.ts` juga diawali BOM | Dialog yang sedang berjalan bisa tertutup. Production tidak terdampak karena fiturnya tertutup | Pakai data `/health` yang masih tersimpan; tetap tertutup bila belum ada. Hapus BOM saat berkasnya disentuh | [Tinjauan PR #120](https://github.com/coreisecconsulting/MIS-CIC/pull/120#issuecomment-8088532918) |
 | TD-23 | Rendah | Halaman Riwayat Aktivitas melebar 9 px di layar 375 px, karena pilihan jenis kejadian lebih lebar daripada layarnya | Halaman bisa digulir mendatar sedikit di HP. Data dan izin tidak terpengaruh | Batasi lebar pilihannya di layar kecil | Batch UAT M1, D6 |
 | TD-24 | Sedang, ditetapkan pemilik; menahan gerbang A | **Temuan perkakas keamanan. Perbaikannya di PR #129 dan `fix/td24-start-process-assignment`; ditutup sesudah tinjauan independen GO.** Pagar perintah Claude di `scripts/branch-rules.mjs` tidak mengenali semua bentuk pemanggilan perintah Cloudflare. Pada 26 Desember 2026 Claude menjalankan dua query baca ke D1 remote, satu di development dan satu di production, yang seharusnya hanya boleh dilakukan pemilik | Pagar tidak bisa diandalkan sebagai satu-satunya pencegah. Kedua query hanya membaca jumlah migration dan trigger; tidak ada data yang berubah atau data pribadi yang dibaca. Query berikutnya ditolak pagar dan tidak diulang | Perbaiki pengenalan perintahnya beserta test, dan batasi izin login Cloudflare di komputer kerja, supaya pencegahannya tidak hanya bergantung pada pagar. Batas yang diterima: alias dinamis, isi berkas skrip, panggilan API dari program lain, dan teks yang disalurkan lewat `xargs` | Verifikasi pemasangan `0e289db`. Terpisah dari INC-01 |
+| TD-25 | Rendah | "Belum di-follow up" dihitung dengan membaca sekitar dua baris D1 per klien di papan, setiap kali Beranda atau papan CRM dibuka | Pada 3.300 klien, satu pembukaan Beranda membaca sekitar 10.400 baris, jadi sekitar 480 pembukaan menghabiskan kuota harian Free. Sampai sekitar 600 klien masih di bawah 2.000 baris | Ukur di development lebih dulu (O5 di [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md)). Tinjau bila klien mendekati 600; jalan keluarnya mungkin butuh migration, jadi perlu persetujuan | P4-09 dan PR #135 |
 
 ## Rincian TD-18
 

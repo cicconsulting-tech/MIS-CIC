@@ -7,6 +7,7 @@ import {
   createGetClientStages,
   createMoveClientStage,
 } from "./modules/clients/application/client-stages";
+import { createSummarizeClients } from "./modules/clients/application/client-summary";
 import { createCreateClient } from "./modules/clients/application/create-client";
 import { createGetCrmBoard, createGetCrmColumn } from "./modules/clients/application/crm-board";
 import {
@@ -33,17 +34,20 @@ import {
   createGetClient,
   createListClientFormOptions,
 } from "./modules/clients/application/read-client";
+import { dateInWib } from "./modules/clients/domain/week";
 import { D1ClientEditor } from "./modules/clients/infrastructure/d1-client-editor";
 import { D1ClientFollowUps } from "./modules/clients/infrastructure/d1-client-follow-ups";
 import { D1ClientListReader } from "./modules/clients/infrastructure/d1-client-list-reader";
 import { D1ClientReader } from "./modules/clients/infrastructure/d1-client-reader";
 import { D1ClientStages } from "./modules/clients/infrastructure/d1-client-stages";
+import { D1ClientSummary } from "./modules/clients/infrastructure/d1-client-summary";
 import { D1ClientWriter } from "./modules/clients/infrastructure/d1-client-writer";
 import { D1CrmBoard } from "./modules/clients/infrastructure/d1-crm-board";
 import { D1CrmSettings } from "./modules/clients/infrastructure/d1-crm-settings";
 import { requestEntryId } from "./modules/clients/infrastructure/request-entry-id";
 import type { ClientServices } from "./modules/clients/presentation/clients.routes";
 import type { CrmServices } from "./modules/clients/presentation/crm.routes";
+import { createSummarizeConsultants } from "./modules/consultants/application/consultant-summary";
 import {
   createCreateConsultant,
   createLinkConsultant,
@@ -76,6 +80,7 @@ import { D1ConsultantImportStore } from "./modules/consultants/infrastructure/d1
 import { D1ConsultantListReader } from "./modules/consultants/infrastructure/d1-consultant-list-reader";
 import { D1ConsultantRepository } from "./modules/consultants/infrastructure/d1-consultant-repository";
 import { D1ConsultantScreenReader } from "./modules/consultants/infrastructure/d1-consultant-screen-reader";
+import { D1ConsultantSummary } from "./modules/consultants/infrastructure/d1-consultant-summary";
 import type { ConsultantServices } from "./modules/consultants/presentation/consultants.routes";
 import type { ConsultantImportServices } from "./modules/consultants/presentation/import.routes";
 import type { OwnProfileServices } from "./modules/consultants/presentation/own-profile.routes";
@@ -104,6 +109,8 @@ import { D1OptionRepository } from "./modules/master-data/infrastructure/d1-opti
 import { D1RegionRepository } from "./modules/master-data/infrastructure/d1-region-repository";
 import type { MasterDataServices } from "./modules/master-data/presentation/master-data.routes";
 import type { RegionServices } from "./modules/master-data/presentation/regions.routes";
+import { createGetDashboardSummary } from "./modules/reporting/application/get-dashboard-summary";
+import type { DashboardServices } from "./modules/reporting/presentation/dashboard.routes";
 import { createCheckHealth } from "./modules/system/application/check-health";
 import { D1DatabaseProbe } from "./modules/system/infrastructure/d1-database-probe";
 import type { SystemServices } from "./modules/system/presentation/system.routes";
@@ -220,6 +227,23 @@ export function crmServices(env: Env): CrmServices {
     updateStage: createUpdateCrmStage(deps),
     updateColumn: createUpdateCrmColumn(deps),
     orderColumns: createOrderCrmColumns(deps),
+  };
+}
+
+export function dashboardServices(env: Env): DashboardServices {
+  // Satu waktu untuk seluruh jawaban, supaya tidak terbelah di pergantian hari.
+  const at = now();
+  return {
+    getSummary: createGetDashboardSummary({
+      summarizeClients: createSummarizeClients({
+        summary: new D1ClientSummary(env.DB),
+        now: () => at,
+      }),
+      summarizeConsultants: createSummarizeConsultants({
+        summary: new D1ConsultantSummary(env.DB),
+      }),
+      today: () => dateInWib(at),
+    }),
   };
 }
 

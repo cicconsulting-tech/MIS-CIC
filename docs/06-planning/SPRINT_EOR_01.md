@@ -2,7 +2,7 @@
 
 **Tujuan:** semua fitur [EOR](EARLY_OPERATIONAL_RELEASE.md) terpasang dan terverifikasi di development, untuk membuka gerbang A pada 7–8 Januari 2027. Aturan mainnya di [GIT_WORKFLOW bagian 9](../05-development/GIT_WORKFLOW.md#9-batch-uat-dan-pemasangan-development).
 
-**Status sprint:** **Deployed, belum Verified** sejak 26 Desember 2026. Development menjalankan `0e289db` dengan migration `0010`: 10 migration dan 23 trigger, smoke test 8 dari 8. Yang tersisa ada di [Batch UAT M1](BATCH_UAT_M1.md#langkah-pemilik). Production tetap **NO-GO**, walau PR #126 sudah digabung ke `main`; alasannya di [PROGRESS](PROGRESS.md#lingkungan).
+**Status sprint:** **Deployed, belum Verified** sejak 26 Desember 2026. Development menjalankan `0e289db` dengan migration `0010`: 10 migration dan 23 trigger, smoke test 8 dari 8. Yang tersisa dijalankan bersama Sprint Dashboard-01 lewat [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md). Production tetap **NO-GO**, walau PR #126 sudah digabung ke `main`; alasannya di [PROGRESS](PROGRESS.md#lingkungan).
 
 ## Tugas
 

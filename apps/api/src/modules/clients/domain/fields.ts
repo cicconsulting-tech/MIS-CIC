@@ -89,12 +89,15 @@ export function readableGroups(actor: Actor): FieldGroup[] {
 /** Saringan, urutan, dan kartu papan memakai kelompok ini, jadi tanpa salah satunya ditolak. */
 const LISTED: readonly FieldGroup[] = ["summary", "business", "system", "origin"];
 
+export function readsList(actor: Actor): boolean {
+  const readable = readableGroups(actor);
+  return LISTED.every((group) => readable.includes(group));
+}
+
 /** Untuk daftar dan papan. Mengembalikan semua kelompok yang boleh dilihat. */
 export function assertReadsList(actor: Actor): FieldGroup[] {
-  const readable = readableGroups(actor);
-  if (!LISTED.every((group) => readable.includes(group)))
-    throw new ForbiddenError("Anda tidak punya izin melihat daftar klien.");
-  return readable;
+  if (!readsList(actor)) throw new ForbiddenError("Anda tidak punya izin melihat daftar klien.");
+  return readableGroups(actor);
 }
 
 /** Kolom yang boleh di-`SELECT` untuk pengguna ini. */

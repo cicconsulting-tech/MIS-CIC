@@ -123,7 +123,7 @@ Berurutan dan tidak boleh dilompati. "Selesai" untuk satu tugas berarti **Integr
 
 ## 9. Batch UAT dan pemasangan development
 
-Pekerjaan dikelompokkan dalam sprint. Yang berjalan sekarang: [Sprint EOR-01](../06-planning/SPRINT_EOR_01.md).
+Pekerjaan dikelompokkan dalam sprint. Yang berjalan sekarang: [Sprint Dashboard-01](../06-planning/SPRINT_DASHBOARD_01.md); langkah penutup [Sprint EOR-01](../06-planning/SPRINT_EOR_01.md) masih terbuka.
 
 | Kapan | Yang dilakukan | Yang tidak dilakukan |
 |---|---|---|

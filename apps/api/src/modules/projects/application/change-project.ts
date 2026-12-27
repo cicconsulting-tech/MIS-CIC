@@ -18,6 +18,8 @@ import { PROJECT_NOT_FOUND } from "./read-projects";
 
 type Dependencies = { projects: ProjectWriter; newId: () => string; now: () => number };
 type Saved = { version: number };
+const CANNOT_STAY =
+  "Akun atau peran konsultan ketua lama sudah tidak sah. Pilih keluar dari proyek.";
 
 /**
  * Pola yang sama untuk semua perubahan: baca keadaannya, periksa, lalu simpan pada versi itu. Bila
@@ -82,10 +84,13 @@ async function whileEligible(
   projects: ProjectWriter,
   candidate: Candidate,
   save: () => Promise<void>,
+  staysId: string | null = null,
 ): Promise<void> {
   const check = async () => {
     if ((await projects.findIneligible([candidate])).length > 0)
       throw new ValidationError({ userId: NOT_ASSIGNABLE[candidate.role] });
+    if (staysId !== null && !(await projects.canStayAsConsultant(staysId)))
+      throw new ValidationError({ previousLead: CANNOT_STAY });
   };
   await check();
   try {
@@ -141,21 +146,22 @@ export function createChangeProjectLead(deps: Dependencies) {
       if (previous.userId === userId)
         throw new ValidationError({ userId: "Orang ini sudah menjadi ketua." });
       const next = { id: deps.newId(), userId, role: "lead" as const };
-      await whileEligible(deps.projects, next, () =>
+      const save = () =>
         deps.projects.replaceLead(
           target,
           {
             previous,
             next,
             promoted: members.find((member) => member.userId === userId) ?? null,
-            // Ini pekerjaan yang sedang berjalan, jadi kesediaannya tidak diperiksa lagi (BR-06).
+            // Pekerjaan yang sedang berjalan: akunnya harus sah, tetapi tidak perlu bersedia (BR-06).
             stays:
               previousLead === "consultant"
                 ? { id: deps.newId(), userId: previous.userId, role: "consultant" }
                 : null,
           },
           actor,
-        ),
-      );
+        );
+      const staysId = previousLead === "consultant" ? previous.userId : null;
+      await whileEligible(deps.projects, next, save, staysId);
     });
 }

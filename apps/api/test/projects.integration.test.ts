@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { dateInWib } from "../src/modules/clients/domain/week";
 import {
   auditOf,
@@ -385,6 +385,55 @@ describe("anggota dan ketua", () => {
     await saved(await lead(id, 1, "k2", "consultant"));
     await sql("UPDATE consultants SET is_available = 1 WHERE user_id = 'k3'").run();
     expect(await leads(id)).toEqual(["k2"]);
+  });
+
+  describe.each([
+    [
+      "akunnya nonaktif",
+      "UPDATE users SET status = 'disabled' WHERE id = 'k3'",
+      "UPDATE users SET status = 'active' WHERE id = 'k3'",
+    ],
+    [
+      "profilnya terarsip",
+      "UPDATE consultants SET archived_at = 1 WHERE user_id = 'k3'",
+      "UPDATE consultants SET archived_at = NULL WHERE user_id = 'k3'",
+    ],
+    [
+      "peran Konsultannya dicabut",
+      "DELETE FROM user_roles WHERE user_id = 'k3'",
+      "INSERT INTO user_roles (user_id, role_id, granted_at) VALUES ('k3', 'role-consultant', 0)",
+    ],
+  ])("ketua lama yang %s", (_, revoke, restore) => {
+    afterEach(async () => {
+      await sql(restore).run();
+    });
+
+    it("tidak bisa tetap di proyek, tetapi bisa diganti dan keluar", async () => {
+      const id = await newProject({ leadUserId: "k3" });
+      await sql(revoke).run();
+      const response = await untouched(id, () => lead(id, 1, "k2", "consultant"));
+      expect(response.status).toBe(400);
+      expect(Object.keys((await errorOf(response)).fields ?? {})).toEqual(["previousLead"]);
+      await saved(await lead(id, 1, "k2", "leave"));
+      expect((await seats(id)).map(({ userId }) => userId)).toEqual(["k2"]);
+      // Juga tidak bisa masuk lagi lewat pintu lain.
+      expect((await add(id, 2, "k3")).status).toBe(400);
+    });
+
+    it("tepat sebelum disimpan: ditolak dan ketuanya tetap", async () => {
+      const id = await newProject({ leadUserId: "k3" });
+      const response = await untouched(id, async () =>
+        requestRacing(
+          sql(revoke),
+          "POST",
+          `/projects/${id}/lead`,
+          { version: 1, userId: "k2", previousLead: "consultant" },
+          { size: 9 },
+        ),
+      );
+      expect(response.status).toBe(400);
+      expect(await leads(id)).toEqual(["k3"]);
+    });
   });
 
   it("dua penggantian bersamaan: satu berhasil, satu 409, dan ketuanya satu (P11)", async () => {

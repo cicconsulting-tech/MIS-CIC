@@ -18,7 +18,6 @@ const web = path.resolve(import.meta.dirname, "..");
 const outDir = "<folder-di-luar-repository>";
 const tunnelHost = "<nama-host-tunnel>";
 const assets = [
-  "favicon.svg",
   "fonts/inter-latin.woff2",
   "fonts/inter-latin-ext.woff2",
   "fonts/montserrat-latin.woff2",

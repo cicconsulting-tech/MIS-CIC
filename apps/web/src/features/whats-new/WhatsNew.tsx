@@ -1,17 +1,16 @@
-import type { Permission } from "@cic/contracts";
-import { releaseNotes, visibleReleaseNotes } from "./release-notes";
+import { type CanView, releaseNotes, visibleReleaseNotes } from "./release-notes";
 import { useReadNotes } from "./use-read-notes";
 import { WhatsNewPopover } from "./WhatsNewPopover";
 
-type Props = { accountId: string; permissions: readonly Permission[] };
+type Props = { accountId: string; can: CanView };
 
 export function WhatsNew(props: Props) {
   return <AccountUpdates key={props.accountId} {...props} />;
 }
 
-function AccountUpdates({ accountId, permissions }: Props) {
+function AccountUpdates({ accountId, can }: Props) {
   const { read, markRead } = useReadNotes(accountId);
-  const notes = visibleReleaseNotes(releaseNotes, permissions).map((note) => ({
+  const notes = visibleReleaseNotes(releaseNotes, can).map((note) => ({
     ...note,
     unread: !read.has(note.id),
   }));

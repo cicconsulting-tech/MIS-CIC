@@ -6,6 +6,7 @@ import { formatConversion } from "@/lib/conversion";
 type Props = {
   /** Undefined selama pemuatan pertama. */
   summary: DashboardSummary | undefined;
+  seesClients: boolean;
   seesFollowUps: boolean;
   seesConsultants: boolean;
 };
@@ -13,14 +14,14 @@ type Props = {
 const attention = (value: number) => (value > 0 ? "attention" : "neutral");
 
 /** Kartu mengikuti izin pengguna. Yang tidak boleh dilihat tidak ada, bukan nol. */
-export function DashboardFigures({ summary, seesFollowUps, seesConsultants }: Props) {
+export function DashboardFigures({ summary, seesClients, seesFollowUps, seesConsultants }: Props) {
   const loading = summary === undefined;
   const clients = summary?.clients;
   const followUps = clients?.followUps;
   const consultants = summary?.consultants;
   return (
     <div className="mb-4 grid-figures">
-      {(loading || clients) && (
+      {(loading ? seesClients : clients) && (
         <>
           <StatCard
             label="Klien baru minggu ini"

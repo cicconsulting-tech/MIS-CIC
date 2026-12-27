@@ -29,7 +29,7 @@ export function useOwnProfile() {
     staleTime: 30_000,
     queryKey: [...OWN, authorization],
     queryFn: ({ queryKey, signal }) =>
-      read(queryKey, () => apiGet(PATH, ownConsultantResponseSchema, { signal })),
+      read(queryKey, (headers) => apiGet(PATH, ownConsultantResponseSchema, { headers, signal })),
     select: (response) => response.data,
     enabled: authorization !== null,
   });

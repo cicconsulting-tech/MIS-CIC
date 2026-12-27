@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { type To, useNavigate } from "react-router";
-import { ApiError } from "@/lib/api-client";
+import { type ActorHeaders, ApiError } from "@/lib/api-client";
 
 /**
  * Perlindungan untuk fitur yang menampilkan atau menyimpan data pribadi. Dipakai semua modul, supaya
@@ -88,39 +88,38 @@ function currentAuthorization(client: QueryClient): string | null {
 export const isAccessError = (error: unknown) =>
   error instanceof ApiError && [401, 403, 404].includes(error.status);
 
-/** Akun yang pembacaannya terakhir ditolak karena dianggap berganti, sampai ada yang berhasil. */
-const mismatchedReader = new WeakMap<QueryClient, string | null>();
+/**
+ * Pembacaan yang terakhir ditolak karena akunnya dianggap berganti, sampai pembacaan yang sama
+ * berhasil. Keberhasilan pembacaan lain tidak menghapusnya: bila satu alamat terus ditolak dan yang
+ * lain diterima, layarnya akan dipulihkan dan meminta lagi tanpa henti.
+ */
+const mismatchedRead = new WeakMap<QueryClient, { actorId: string | null; target: string }>();
 
 /**
- * Membaca data pribadi, dan membuang data lamanya dari cache bila server menolak akses.
+ * Membaca data yang dijaga izin, dan membuang data lamanya dari cache bila server menolak akses.
  *
- * `actorHeaders` hanya untuk pembacaan lewat POST, misalnya pencarian yang isinya tidak boleh ada di
- * alamat: server memeriksanya seperti penulisan, dan akun yang berganti ditangani sama.
+ * Setiap pembacaan menyebut pengguna yang membuka layarnya, lewat `headers`. Cookie bisa sudah milik
+ * orang lain selagi `/me` di sini belum tahu, jadi server memeriksanya seperti penulisan, dan akun
+ * yang berganti ditangani sama. Pembacaannya tidak pernah diulang atas nama akun lain.
  */
 export function usePrivateRead() {
   const client = useQueryClient();
   const actorId = useAccountId();
-  return async <T>(
-    queryKey: QueryKey,
-    read: (actorHeaders: () => Record<string, string>) => Promise<T>,
-  ): Promise<T> => {
-    let named = false;
-    const actorHeaders = () => {
-      named = true;
-      return { [EXPECTED_ACTOR_HEADER]: sameActorOrCancel(client, actorId) };
-    };
+  const authorization = useAuthorizationKey();
+  return async <T>(queryKey: QueryKey, read: (headers: ActorHeaders) => Promise<T>): Promise<T> => {
+    // Kunci akunnya berganti setiap pemulihan, jadi tidak ikut dibandingkan.
+    const target = JSON.stringify(queryKey.filter((part) => part !== authorization));
     try {
-      const result = await read(actorHeaders);
-      // Hanya pembacaan yang menyebut penggunanya yang membuktikan server setuju lagi.
-      if (named) mismatchedReader.delete(client);
+      const result = await read({ [EXPECTED_ACTOR_HEADER]: sameActorOrCancel(client, actorId) });
+      if (mismatchedRead.get(client)?.target === target) mismatchedRead.delete(client);
       return result;
     } catch (error) {
       if (isActorMismatch(error)) {
         // Penolakan untuk akun yang sudah ditinggalkan tidak mengganggu akun yang sekarang. Satu
         // pemulihan per akun: bila server tetap menolak, galatnya ditampilkan, bukan dicoba terus.
         if (currentActorId(client) !== actorId) throw error;
-        if (mismatchedReader.get(client) !== actorId) {
-          mismatchedReader.set(client, actorId);
+        if (mismatchedRead.get(client)?.actorId !== actorId) {
+          mismatchedRead.set(client, { actorId, target });
           recoverFromMismatch(client);
         }
         // Identitasnya tetap diperiksa sekali, supaya "Coba lagi" berhasil bila akunnya berganti lagi.

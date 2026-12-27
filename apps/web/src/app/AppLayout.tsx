@@ -10,24 +10,26 @@ import { useCan, useLogout, useMe } from "@/session/session";
 import { AccountBoundary } from "./AccountBoundary";
 import { MainNav } from "./MainNav";
 import { useNavigation } from "./navigation";
+import { SidebarLogout } from "./SidebarLogout";
 
 const AvailabilitySwitch = lazy(
   () => import("../features/consultants/own-profile/AvailabilitySwitch"),
 );
 
 /**
- * Proses keluar dipegang komponen kecil ini, bukan `AppLayout`. Bila dipegang `AppLayout`,
+ * Proses keluar dipegang komponen kecil ini dan `SidebarLogout`, bukan `AppLayout`. Bila dipegang `AppLayout`,
  * perubahan status keluar membuat `AppLayout` dirender ulang setelah cache dikosongkan, sehingga
  * `/me` diminta lagi sebelum pindah ke halaman masuk.
  */
-function Account({ name }: { name: string }) {
-  const logout = useLogout();
+function Account({ name, roles }: { name: string; roles: readonly string[] }) {
+  const { logout, pending } = useLogout();
   return (
     <AccountMenu
       devicesHref="/app/perangkat"
       name={name}
-      onLogout={() => logout.mutate()}
-      pending={logout.isPending}
+      roles={roles}
+      onLogout={logout}
+      pending={pending}
     />
   );
 }
@@ -69,6 +71,7 @@ function Layout() {
       brand={<Brand />}
       compactBrand={<Brand variant="mark" />}
       navigation={<MainNav items={items} />}
+      sidebarFooter={<SidebarLogout />}
       account={
         <div className="flex items-center gap-2.5">
           {can("consultants.manage", "own") && (
@@ -76,8 +79,8 @@ function Layout() {
               <AvailabilitySwitch />
             </Suspense>
           )}
-          <WhatsNew accountId={me.data.id} permissions={me.data.permissions} />
-          <Account name={me.data.name} />
+          <WhatsNew accountId={me.data.id} can={can} />
+          <Account name={me.data.name} roles={me.data.roles} />
         </div>
       }
     >

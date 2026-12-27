@@ -3,11 +3,18 @@ import userEvent from "@testing-library/user-event";
 import { Activity, Bell, House, ListChecks, Users, Wallet } from "lucide-react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
-import { openApp, signedIn } from "../../test/render-app";
+import { createQueryClient } from "@/app/query-client";
+import { denied, meData, openApp, signedIn } from "../../test/render-app";
 import { MainNav } from "./MainNav";
 import type { NavigationItem } from "./navigation";
 
 const everything = signedIn("users.manage", "master-data.manage");
+/** Isi menu akun yang terbuka. Tombol Keluar di menu samping selalu ada, jadi tidak ikut dicari. */
+const inMenu = (trigger: HTMLElement) =>
+  within(document.getElementById(trigger.getAttribute("aria-controls") ?? "") as HTMLElement);
+const isOpen = (trigger: HTMLElement) => trigger.getAttribute("aria-controls") !== null;
+/** Tombol Keluar di bagian bawah menu samping. */
+const sidebarLogout = () => screen.findByRole("button", { name: "Keluar" });
 
 describe("kerangka aplikasi", () => {
   it("memakai header, menu utama, dan isi utama dengan tautan langsung ke isi", async () => {
@@ -86,11 +93,13 @@ describe("menu akun", () => {
     trigger.focus();
     await user.keyboard("{Enter}");
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
-    const logout = screen.getByRole("button", { name: "Keluar" });
-    expect(document.activeElement).toBe(logout);
+    expect(document.activeElement).toBe(
+      inMenu(trigger).getByRole("link", { name: "Perangkat masuk" }),
+    );
+    expect(inMenu(trigger).getByRole("button", { name: "Keluar" })).toBeTruthy();
 
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("button", { name: "Keluar" })).toBeNull();
+    expect(isOpen(trigger)).toBe(false);
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(trigger);
   });
@@ -101,55 +110,109 @@ describe("menu akun", () => {
     const trigger = await screen.findByRole("button", { name: "Menu akun Alya" });
 
     await user.click(trigger);
-    expect(screen.getByRole("button", { name: "Keluar" })).toBeTruthy();
+    expect(isOpen(trigger)).toBe(true);
+    inMenu(trigger).getByRole("button", { name: "Keluar" }).focus();
     await user.tab();
-    expect(screen.queryByRole("button", { name: "Keluar" })).toBeNull();
+    expect(isOpen(trigger)).toBe(false);
 
     await user.click(trigger);
-    expect(screen.getByRole("button", { name: "Keluar" })).toBeTruthy();
+    expect(isOpen(trigger)).toBe(true);
     await user.click(screen.getByRole("main"));
-    expect(screen.queryByRole("button", { name: "Keluar" })).toBeNull();
+    expect(isOpen(trigger)).toBe(false);
   });
 
-  it("keluar yang berhasil pindah ke halaman masuk tanpa meminta /me lagi", async () => {
+  it("menampilkan peran dari server, dan mengikuti saat /me dimuat ulang", async () => {
+    const client = createQueryClient();
+    let roles = ["Super Admin"];
+    openApp(
+      "/app",
+      {
+        "GET /api/v1/me": () => Response.json({ data: meData("u1", "Alya", [], roles) }),
+      },
+      client,
+    );
+    const trigger = await screen.findByRole("button", { name: "Menu akun Alya" });
+    expect(within(trigger).getByText("Super Admin")).toBeTruthy();
+    // Izinnya sama persis; hanya perannya yang berubah.
+    roles = ["Konsultan", "QA"];
+    await act(() => client.invalidateQueries({ queryKey: ["me"] }));
+    expect(await within(trigger).findByText("Konsultan, QA")).toBeTruthy();
+    expect(screen.queryByText("Super Admin")).toBeNull();
+  });
+});
+
+describe("keluar", () => {
+  const logouts = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(([url]) => String(url).includes("/auth/"))
+      .map(([url, init]) => `${init?.method} ${url}`);
+  /** Dari menu samping di desktop, atau dari menu akun di HP. */
+  const DOORS: [string, () => Promise<HTMLElement>][] = [
+    ["menu samping", sidebarLogout],
+    [
+      "menu akun",
+      async () => {
+        const trigger = await screen.findByRole("button", { name: "Menu akun Alya" });
+        await userEvent.click(trigger);
+        return inMenu(trigger).getByRole("button", { name: "Keluar" });
+      },
+    ],
+  ];
+
+  it.each(DOORS)("dari %s: pindah ke halaman masuk tanpa meminta /me lagi", async (_, find) => {
     // Pemalsuan ini dibersihkan oleh vi.unstubAllGlobals di test/setup.ts.
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign });
-    const user = userEvent.setup();
-    openApp("/app", {
-      ...everything,
-      "POST /auth/logout": () => new Response(null, { status: 204 }),
-    });
-    await user.click(await screen.findByRole("button", { name: "Menu akun Alya" }));
+    const client = createQueryClient();
+    openApp(
+      "/app",
+      { ...everything, "POST /auth/logout": () => new Response(null, { status: 204 }) },
+      client,
+    );
+    const button = await find();
     const meCalls = () =>
       vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/api/v1/me")).length;
     const before = meCalls();
-    await user.click(screen.getByRole("button", { name: "Keluar" }));
+    await userEvent.click(button);
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/app/masuk"));
     await act(async () => {});
     expect(meCalls()).toBe(before);
+    expect(client.getQueryCache().getAll()).toEqual([]);
+    // Halamannya belum berganti: tombolnya tidak mengirim lagi.
+    await userEvent.click(button);
+    expect(logouts()).toEqual(["POST /auth/logout"]);
+    expect(assign).toHaveBeenCalledTimes(1);
   });
 
-  it("keluar memakai endpoint yang sama seperti sebelumnya", async () => {
-    const user = userEvent.setup();
-    let resolve: (response: Response) => void = () => {};
+  it.each(DOORS)("dari %s: ditekan berkali-kali hanya mengirim sekali", async (_, find) => {
+    let answer: (response: Response) => void = () => {};
     openApp("/app", {
       ...everything,
-      "POST /auth/logout": () => new Promise<Response>((r) => (resolve = r)) as unknown as Response,
+      "POST /auth/logout": () => new Promise<Response>((resolve) => (answer = resolve)),
     });
-    await user.click(await screen.findByRole("button", { name: "Menu akun Alya" }));
-    await user.click(screen.getByRole("button", { name: "Keluar" }));
-    const calls = vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes("/auth/"));
-    expect(calls.map(([url, init]) => `${init?.method} ${url}`)).toEqual(["POST /auth/logout"]);
-    expect(screen.getByRole("button", { name: "Keluar" }).hasAttribute("disabled")).toBe(true);
-    await act(async () =>
-      resolve(
-        Response.json(
-          { error: { code: "INTERNAL", message: "x", requestId: "r", fields: {} } },
-          { status: 500 },
-        ),
-      ),
-    );
+    const button = await find();
+    // Dalam satu kejadian, sebelum React sempat menonaktifkan tombolnya.
+    act(() => {
+      button.click();
+      button.click();
+    });
+    await waitFor(() => expect(logouts()).not.toEqual([]));
+    await waitFor(() => {
+      const all = screen.getAllByRole("button", { name: "Keluar" });
+      expect(all.every((item) => item.hasAttribute("disabled"))).toBe(true);
+    });
+    expect(logouts()).toEqual(["POST /auth/logout"]);
+    // Gagal: bisa dicoba lagi.
+    await act(async () => answer(denied(500, "INTERNAL", "x")));
+    await waitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
+  });
+
+  it("tombol di menu samping tidak ikut menu utama, dan tidak tampil di HP", async () => {
+    openApp("/app", everything);
+    const button = await sidebarLogout();
+    expect(button.closest("nav")).toBeNull();
+    expect(button.closest(".max-desktop\\:hidden")).toBeTruthy();
   });
 });
 

@@ -29,6 +29,17 @@ const ANY_SIGNED_IN = new Set([
 ]);
 
 /**
+ * Satu-satunya route setelah login yang tidak menyebut pengguna yang membuka layarnya. Alasan setiap
+ * pengecualian ada di docs/03-security/SECURITY_ARCHITECTURE.md. Data pribadi atau data yang dijaga
+ * izin tidak pernah boleh masuk ke sini.
+ */
+const UNBOUND = [
+  "GET /api/v1/me",
+  "GET /api/v1/regions/provinces",
+  "GET /api/v1/regions/cities",
+].sort();
+
+/**
  * Middleware di `app.ts`: empat untuk semua alamat, lalu `authenticate`. Hono mencatat `app.use` dan
  * `app.all` dengan cara yang sama, jadi hanya daftar persis inilah yang bisa membedakannya.
  */
@@ -47,28 +58,39 @@ const routesOf = (app: App) => [
 const routes = routesOf(createApp());
 const protectedRoutes = routes.filter((route) => !PUBLIC.has(route));
 
-const call = (app: App, route: string, headers: Record<string, string> = {}) => {
+const call = (app: App, route: string, headers: Record<string, string> = {}, bindings = env) => {
   const [method = "GET", path = "/"] = route.split(" ");
   return app.request(
     path.replace(/:\w+/g, "contoh"),
     { method, headers: { "Sec-Fetch-Site": "same-origin", ...headers } },
-    env,
+    bindings,
   );
 };
 
-/** Penulisan yang dijalankan walau tidak menyebut, atau salah menyebut, siapa pengirimnya. */
-async function unboundWrites(app: App): Promise<string[]> {
-  const found: string[] = [];
+/** D1 yang gagal bila disentuh: penolakan harus terjadi sebelum data apa pun dibaca. */
+const untouchable = new Proxy({} as D1Database, {
+  get(_, name) {
+    throw new Error(`D1 disentuh lewat ${String(name)}`);
+  },
+});
+
+/** Route yang tetap berjalan, atau sempat membaca D1, walau pembukanya tidak disebut atau berbeda. */
+async function unboundRoutes(app: App): Promise<string[]> {
+  const found = new Set<string>();
   for (const route of routesOf(app)) {
-    if (PUBLIC.has(route) || /^(GET|HEAD|OPTIONS) /.test(route)) continue;
-    const headers: Record<string, string>[] = [{}, { [EXPECTED_ACTOR_HEADER]: "orang-lain" }];
-    for (const extra of headers) {
-      const response = await call(app, route, extra);
+    if (PUBLIC.has(route)) continue;
+    const attempts: [headers: Record<string, string>, code: string][] = [
+      // Pembacaan tanpa penanda hanya datang dari tab versi lama; lihat same-actor.ts.
+      [{}, route.startsWith("GET ") ? "CONFLICT" : "ACTOR_MISMATCH"],
+      [{ [EXPECTED_ACTOR_HEADER]: "orang-lain" }, "ACTOR_MISMATCH"],
+    ];
+    for (const [headers, code] of attempts) {
+      const response = await call(app, route, headers, { ...env, DB: untouchable });
       const body = (await response.json().catch(() => null)) as { error?: { code: string } } | null;
-      if (response.status !== 409 || body?.error?.code !== "ACTOR_MISMATCH") found.push(route);
+      if (response.status !== 409 || body?.error?.code !== code) found.add(route);
     }
   }
-  return [...new Set(found)].sort();
+  return [...found].sort();
 }
 
 describe("setiap route", () => {
@@ -90,16 +112,17 @@ describe("setiap route", () => {
 });
 
 /**
- * Membuktikan penjagaannya terpasang di setiap route tulis, bukan bahwa seluruh fiturnya aman:
- * layar tetap harus menulis lewat `useGuardedWrite`, dan hak aksesnya punya test sendiri.
+ * Membuktikan penjagaannya terpasang di setiap route baca dan tulis, bukan bahwa seluruh fiturnya
+ * aman: layar tetap harus membaca lewat `usePrivateRead` dan menulis lewat `useGuardedWrite`, dan hak
+ * aksesnya punya test sendiri.
  */
-describe("setiap penulisan terikat pada pengguna yang membuka layarnya", () => {
+describe("setiap pembacaan dan penulisan terikat pada pengguna yang membuka layarnya", () => {
   const permissions = new Map(permissionSchema.options.map((name) => [name, "all"] as const));
   const powerful = () =>
     createApp({ resolveActor: async () => ({ userId: "u", name: "Semua izin", permissions }) });
 
-  it("tanpa pengecualian, selain route publik untuk masuk dan keluar", async () => {
-    expect(await unboundWrites(powerful())).toEqual([]);
+  it("tanpa pengecualian, selain route publik dan daftar tertutup di atas", async () => {
+    expect(await unboundRoutes(powerful())).toEqual(UNBOUND);
     expect([...PUBLIC].filter((route) => !route.startsWith("GET "))).toEqual([
       "POST /auth/local",
       "POST /auth/logout",
@@ -108,12 +131,39 @@ describe("setiap penulisan terikat pada pengguna yang membuka layarnya", () => {
 
   it("route baru yang lupa memasangnya ketahuan, apa pun metodenya", async () => {
     const app = powerful();
-    for (const method of ["POST", "PUT", "PATCH", "DELETE"])
+    for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"])
       app.on(method, "/api/v1/invoices/:id", (c) => c.json({ data: "tersimpan" }));
     app.post("/api/v1/invoices", sameActor, (c) => c.json({ data: "tersimpan" }));
-    expect(await unboundWrites(app)).toEqual(
-      ["DELETE", "PATCH", "POST", "PUT"].map((method) => `${method} /api/v1/invoices/:id`),
+    app.get("/api/v1/invoices", sameActor, (c) => c.json({ data: "terbaca" }));
+    const forgotten = ["DELETE", "GET", "PATCH", "POST", "PUT"].map(
+      (method) => `${method} /api/v1/invoices/:id`,
     );
+    expect(await unboundRoutes(app)).toEqual([...forgotten, ...UNBOUND].sort());
+  });
+
+  it("route yang memeriksa sesudah membaca D1 juga ketahuan", async () => {
+    const app = powerful();
+    app.get(
+      "/api/v1/invoices",
+      async (c, next) => {
+        await c.env.DB.prepare("SELECT 1").first();
+        await next();
+      },
+      sameActor,
+      (c) => c.json({ data: "terbaca" }),
+    );
+    expect(await unboundRoutes(app)).toContain("GET /api/v1/invoices");
+  });
+
+  it("hak akses diperiksa lebih dulu: penanda yang cocok tidak membuka apa pun", async () => {
+    const powerless = createApp({
+      resolveActor: async () => ({ userId: "u", name: "Tanpa izin", permissions: new Map() }),
+    });
+    for (const route of protectedRoutes.filter((name) => !ANY_SIGNED_IN.has(name)))
+      for (const sender of ["u", "orang-lain"])
+        expect((await call(powerless, route, { [EXPECTED_ACTOR_HEADER]: sender })).status).toBe(
+          403,
+        );
   });
 
   it("tidak ada route yang menerima semua metode, karena akan lolos dari pemeriksaan ini", () => {

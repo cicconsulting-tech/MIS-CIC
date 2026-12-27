@@ -14,7 +14,7 @@ import {
   type UpdateConsultant,
 } from "@cic/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiGet, apiSend } from "@/lib/api-client";
+import { apiGet, apiGetUnbound, apiSend } from "@/lib/api-client";
 import {
   isAccessError,
   PRIVATE_DATA,
@@ -27,7 +27,7 @@ export function useConsultantBulkDataEnabled() {
   const environment = useQuery({
     queryKey: ["system", "health"],
     queryFn: ({ signal }) =>
-      apiGet("/health", healthResponseSchema, { signal, acceptStatus: [503] }),
+      apiGetUnbound("/health", healthResponseSchema, { signal, acceptStatus: [503] }),
     select: (response) => response.data.environment,
   });
 
@@ -51,7 +51,9 @@ export function useConsultants(query: string) {
     staleTime: 30_000,
     queryKey: [...LIST, authorization, query],
     queryFn: ({ queryKey, signal }) =>
-      read(queryKey, () => apiGet(`/consultants?${query}`, consultantPageSchema, { signal })),
+      read(queryKey, (headers) =>
+        apiGet(`/consultants?${query}`, consultantPageSchema, { headers, signal }),
+      ),
     placeholderData: (previous, last) =>
       last?.queryKey[LIST.length] === authorization ? previous : undefined,
     enabled: authorization !== null,
@@ -59,12 +61,21 @@ export function useConsultants(query: string) {
 }
 
 export function useFilterOptions() {
+  const authorization = useAuthorizationKey();
+  const read = usePrivateRead();
   return useQuery({
-    queryKey: [...CONSULTANTS, "filter-options"],
-    queryFn: ({ signal }) =>
-      apiGet("/consultants/filter-options", consultantFilterOptionsResponseSchema, { signal }),
+    meta: PRIVATE_DATA.meta,
+    queryKey: [...CONSULTANTS, "filter-options", authorization],
+    queryFn: ({ queryKey, signal }) =>
+      read(queryKey, (headers) =>
+        apiGet("/consultants/filter-options", consultantFilterOptionsResponseSchema, {
+          headers,
+          signal,
+        }),
+      ),
     select: (response) => response.data,
     staleTime: 5 * 60_000,
+    enabled: authorization !== null,
   });
 }
 
@@ -75,8 +86,9 @@ export function useConsultant(id: string) {
     ...PRIVATE_DATA,
     queryKey: [...DETAIL, authorization, id],
     queryFn: ({ queryKey, signal }) =>
-      read(queryKey, () =>
+      read(queryKey, (headers) =>
         apiGet(`/consultants/${encodeURIComponent(id)}`, consultantDetailResponseSchema, {
+          headers,
           signal,
         }),
       ),
@@ -86,11 +98,20 @@ export function useConsultant(id: string) {
 }
 
 export function useFormOptions() {
+  const authorization = useAuthorizationKey();
+  const read = usePrivateRead();
   return useQuery({
-    queryKey: [...CONSULTANTS, "form-options"],
-    queryFn: ({ signal }) =>
-      apiGet("/consultants/form-options", consultantFormOptionsResponseSchema, { signal }),
+    meta: PRIVATE_DATA.meta,
+    queryKey: [...CONSULTANTS, "form-options", authorization],
+    queryFn: ({ queryKey, signal }) =>
+      read(queryKey, (headers) =>
+        apiGet("/consultants/form-options", consultantFormOptionsResponseSchema, {
+          headers,
+          signal,
+        }),
+      ),
     select: (response) => response.data,
+    enabled: authorization !== null,
   });
 }
 
@@ -103,11 +124,12 @@ export function useLinkableUsers(q: string) {
     queryKey: [...LINKABLE, authorization, q],
     // Tanpa placeholderData: hasil pencarian sebelumnya bisa muncul lagi setelah akses ditolak.
     queryFn: ({ queryKey, signal }) =>
-      read(queryKey, () =>
+      read(queryKey, (headers) =>
         apiGet(
           `/consultants/linkable-users?${new URLSearchParams({ q })}`,
           linkableUserListSchema,
           {
+            headers,
             signal,
           },
         ),

@@ -1,15 +1,12 @@
 import { z } from "zod";
 import { clientStageKeySchema } from "./client-stages";
 
-/** Follow up milik pengguna yang disebut satu per satu. Jumlah sebenarnya ada di `total`. */
-export const DASHBOARD_FOLLOW_UP_LIMIT = 10;
-
 /** Agenda dibaca sampai sekian hari sesudah hari ini. */
 export const DASHBOARD_AGENDA_DAYS = 10;
 /** Yang disebut satu per satu. Jumlah sebenarnya ada di `total`. */
 export const DASHBOARD_AGENDA_LIMITS = { overdue: 5, today: 10, upcoming: 10 } as const;
-/** Expertise yang disebut; layar menggabungkan yang kecil. */
-export const DASHBOARD_EXPERTISE_LIMIT = 50;
+/** Expertise yang disebut satu per satu. Sisanya dijumlahkan di `others`. */
+export const DASHBOARD_EXPERTISE_LIMIT = 7;
 
 const count = z.number().int().min(0);
 
@@ -55,13 +52,6 @@ export const dashboardFollowUpSchema = z.strictObject({
 });
 export type DashboardFollowUp = z.infer<typeof dashboardFollowUpSchema>;
 
-/** Jatuh tempo paling lama lebih dulu. */
-export const dashboardFollowUpListSchema = z.strictObject({
-  total: count,
-  items: z.array(dashboardFollowUpSchema).max(DASHBOARD_FOLLOW_UP_LIMIT),
-});
-export type DashboardFollowUpList = z.infer<typeof dashboardFollowUpListSchema>;
-
 /** Hitungannya sama dengan papan CRM, tanpa klien terarsip. */
 export const dashboardClientsSchema = z.strictObject({
   newThisWeek: count,
@@ -84,8 +74,10 @@ export const dashboardClientsSchema = z.strictObject({
       overdue: count,
       /** Yang PIC-nya pengguna ini. */
       mine: z.strictObject({
-        today: dashboardFollowUpListSchema,
-        overdue: dashboardFollowUpListSchema,
+        today: count,
+        overdue: count,
+        /** Yang paling lama jatuh tempo sampai hari ini. Null bila keduanya nol. */
+        next: dashboardFollowUpSchema.nullable(),
       }),
     })
     .optional(),
@@ -96,10 +88,28 @@ export type DashboardClients = z.infer<typeof dashboardClientsSchema>;
 export const dashboardConsultantsSchema = z.strictObject({
   total: count,
   available: count,
-  /** Expertise konsultan yang bersedia, terbanyak lebih dulu. Satu orang bisa punya beberapa. */
-  expertise: z
-    .array(z.strictObject({ id: z.string(), label: z.string(), total: count }))
-    .max(DASHBOARD_EXPERTISE_LIMIT),
+  /**
+   * Penetapan expertise konsultan yang bersedia. Unitnya pasangan konsultan dan expertise, masing-masing
+   * dihitung sekali, jadi satu orang bisa menyumbang beberapa.
+   */
+  expertise: z.strictObject({
+    /** Orang yang bersedia dan punya sedikitnya satu expertise. */
+    consultants: count,
+    /** Semua penetapan: jumlah `top` ditambah `others`. */
+    assignments: count,
+    /** Terbanyak lebih dulu. Yang nonaktif tetap dihitung selama masih melekat di profil. */
+    top: z
+      .array(
+        z.strictObject({
+          id: z.string(),
+          label: z.string(),
+          isActive: z.boolean(),
+          total: count,
+        }),
+      )
+      .max(DASHBOARD_EXPERTISE_LIMIT),
+    others: z.strictObject({ categories: count, assignments: count }),
+  }),
 });
 export type DashboardConsultants = z.infer<typeof dashboardConsultantsSchema>;
 

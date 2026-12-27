@@ -6,17 +6,31 @@ import {
   optionResponseSchema,
   type UpdateOption,
 } from "@cic/contracts";
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiSend } from "@/lib/api-client";
-import { useGuardedWrite } from "@/session/private-data";
+import {
+  PRIVATE_DATA,
+  useAuthorizationKey,
+  useGuardedWrite,
+  usePrivateRead,
+} from "@/session/private-data";
 
 const OPTIONS = ["options"];
 
 export function useOptions(query: string) {
+  const authorization = useAuthorizationKey();
+  const read = usePrivateRead();
   return useQuery({
-    queryKey: [...OPTIONS, query],
-    queryFn: ({ signal }) => apiGet(`/admin/options?${query}`, optionPageSchema, { signal }),
-    placeholderData: keepPreviousData,
+    meta: PRIVATE_DATA.meta,
+    queryKey: [...OPTIONS, authorization, query],
+    queryFn: ({ queryKey, signal }) =>
+      read(queryKey, (headers) =>
+        apiGet(`/admin/options?${query}`, optionPageSchema, { headers, signal }),
+      ),
+    // Halaman sebelumnya tetap tampil selagi memuat, kecuali milik akun atau izin lain.
+    placeholderData: (previous, last) =>
+      last?.queryKey[OPTIONS.length] === authorization ? previous : undefined,
+    enabled: authorization !== null,
   });
 }
 

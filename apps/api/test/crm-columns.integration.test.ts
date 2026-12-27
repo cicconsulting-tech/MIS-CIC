@@ -4,6 +4,7 @@ import {
   type CrmColumn,
   crmBoardResponseSchema,
   crmColumnResponseSchema,
+  EXPECTED_ACTOR_HEADER,
 } from "@cic/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
@@ -277,7 +278,7 @@ describe("pemakaian D1", () => {
       });
       const response = await createApp().request(
         `/api/v1${path}`,
-        { headers: { Cookie: "__Host-cic_session=sesi-qa" } },
+        { headers: { Cookie: "__Host-cic_session=sesi-qa", [EXPECTED_ACTOR_HEADER]: "qa" } },
         { ...env, DB: counted },
       );
       expect(response.status).toBe(200);

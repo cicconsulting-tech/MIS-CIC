@@ -1,6 +1,6 @@
 # Git Workflow
 
-**Status:** aturan 1 dan 2 diminta pemilik proyek pada 22 Desember 2026; bagian 7 sampai 10 disetujui 26 Desember 2026; aturan lain usulan yang sudah diterapkan dan bisa diubah · **Diperbarui:** 26 Desember 2026
+**Status:** aturan 1 dan 2 diminta pemilik proyek pada 22 Desember 2026; bagian 7 sampai 10 disetujui 26 Desember 2026, dan sprint paralel dengan tinjauan silang 27 Desember 2026; aturan lain usulan yang sudah diterapkan dan bisa diubah · **Diperbarui:** 27 Desember 2026
 
 **Dokumen ini sumber utama aturan kerja.** Dokumen lain cukup merujuk ke sini. Bila berbeda, dokumen ini yang berlaku, kecuali aturan keamanan di [CLAUDE.md](../../CLAUDE.md) yang lebih ketat.
 
@@ -10,6 +10,8 @@
 |---|---|
 | Pemilik proyek | Struktur dasar, review, merapikan kode, debugging, performa, dan rilis |
 | Pengembang fitur | Fitur di branch sendiri, dikerjakan bersama Claude |
+| Claude dan Codex | Masing-masing mengerjakan fitur yang berbeda, dan meninjau pekerjaan yang lain |
+| Claude, integrator akhir | Pemeriksaan lintas modul di akhir sprint, serta dokumen sprint, PROGRESS, dan roadmap. Penggabungan tetap oleh pemilik proyek |
 
 ## 2. Aturan
 
@@ -18,7 +20,7 @@
 3. Tidak ada commit atau push langsung ke `main` dan `development`.
 4. Satu branch untuk satu fitur: `feature/data-konsultan`, atau `fix/filter-kosong` untuk perbaikan. Huruf kecil, angka, dan tanda hubung.
 5. Ambil `development` terbaru sebelum mulai bekerja dan sebelum membuat Pull Request. Pakai merge, bukan rebase.
-6. Pull Request digabung setelah CI hijau dan pemilik proyek menyetujuinya. Hanya pemilik yang menggabungkan.
+6. Pull Request digabung setelah CI hijau, [tinjauan silang](#7-pemeriksaan-menurut-risiko) GO, dan pemilik proyek menyetujuinya. Hanya pemilik yang menggabungkan.
 7. Hanya pemilik yang membawa `development` ke `main`.
 8. Login, hak akses, fondasi, dependency baru, dan tabel yang berbeda dari [ERD](../02-database/ERD.md) dibicarakan dengan pemilik sebelum dikerjakan.
 9. Migration yang sudah masuk `development` tidak diubah. Buat file baru.
@@ -93,9 +95,10 @@ Penulis menentukan kelasnya dan menulis alasannya di Pull Request. Kelas terting
 
 | Risiko | Contoh | Sebelum push | Tinjauan |
 |---|---|---|---|
-| **Rendah** | Dokumentasi, teks, tampilan sederhana | `pnpm lint`, dan test komponennya bila ada | Penulis dan CI |
-| **Sedang** | Fitur rutin dengan pola dan izin yang sudah ada | Ditambah `pnpm typecheck`, `pnpm boundaries`, dan test modul yang berubah | Penulis dan CI |
-| **Tinggi** | Lihat di bawah | Ditambah test penolakan, data yang bentrok, dan modul lain yang terdampak | Ditambah **satu tinjauan independen** |
+| **Dokumentasi murni** | Hanya berkas `.md`, tanpa mengubah kode, konfigurasi, atau test | `pnpm lint` | CI |
+| **Rendah** | Teks dan tampilan sederhana | `pnpm lint`, dan test komponennya bila ada | CI dan satu tinjauan silang |
+| **Sedang** | Fitur rutin dengan pola dan izin yang sudah ada | Ditambah `pnpm typecheck`, `pnpm boundaries`, dan test modul yang berubah | CI dan satu tinjauan silang |
+| **Tinggi** | Lihat di bawah | Ditambah test penolakan, data yang bentrok, dan modul lain yang terdampak | CI dan satu tinjauan silang, termasuk sisi keamanannya |
 
 **Risiko tinggi:** login dan sesi, hak akses, migration, konkurensi, integritas data, aturan bisnis kritis, uang, data pribadi per kolom, layanan luar, serta CI dan pemasangan.
 
@@ -106,9 +109,9 @@ Penulis menentukan kelasnya dan menulis alasannya di Pull Request. Kelas terting
 - Git hook dan pagar tidak pernah dilewati, termasuk dengan `--no-verify`. Bila menolak, perbaiki penyebabnya.
 - Cara memilih test: [TESTING_STRATEGY bagian 4](TESTING_STRATEGY.md#4-pemeriksaan-lokal-dan-ci).
 
-**Tinjauan independen** dilakukan oleh yang bukan penulisnya: Codex untuk pekerjaan Claude, dan sebaliknya. Tinjauan oleh penulisnya sendiri tidak dihitung. Cukup satu kali per perubahan. Diulang hanya untuk temuan yang belum selesai atau perubahan berisiko yang baru, dan hanya selisihnya yang diperiksa. Commit yang hanya mengubah dokumentasi tidak membatalkan hasilnya. Verdict, commit yang ditinjau, dan temuannya ditulis di Pull Request.
+**Tinjauan silang**, atau tinjauan independen, wajib GO **sebelum digabung** untuk setiap perubahan selain dokumentasi murni. Dilakukan oleh yang bukan penulisnya: Codex untuk pekerjaan Claude, dan sebaliknya. Tinjauan oleh penulisnya sendiri tidak dihitung. Cukup satu kali per perubahan, sedalam risikonya. Diulang hanya untuk temuan yang belum selesai atau perubahan berisiko yang baru, dan hanya selisihnya yang diperiksa. Commit yang hanya mengubah dokumentasi tidak membatalkan hasilnya. Verdict, commit yang ditinjau, dan temuannya ditulis di Pull Request.
 
-Pemilik proyek boleh menundanya sampai akhir sprint. Yang tertunda dicatat di dokumen sprint dan **menahan status Verified dan rilis** sampai GO. Pemeriksaan oleh penulisnya tidak menggantikannya.
+Bila sebuah perubahan telanjur digabung sebelum GO, tinjauannya tetap dilakukan dan dicatat di dokumen sprint. Sampai GO, **status Verified, pemasangan, dan rilis tertahan**.
 
 ## 8. Status pekerjaan
 
@@ -125,10 +128,26 @@ Berurutan dan tidak boleh dilompati. "Selesai" untuk satu tugas berarti **Integr
 
 Pekerjaan dikelompokkan dalam sprint. Yang berjalan sekarang: [Sprint Dashboard-01](../06-planning/SPRINT_DASHBOARD_01.md); langkah penutup [Sprint EOR-01](../06-planning/SPRINT_EOR_01.md) masih terbuka.
 
+### Sebelum sprint dimulai
+
+Claude dan Codex mengerjakan fitur yang berbeda secara paralel, masing-masing di branch dan Git worktree sendiri. Kode baru ditulis sesudah pemilik proyek menyetujui dokumen sprint yang memuat:
+
+- [ ] Fitur, pemilik, peninjau, branch, dan kelas risikonya.
+- [ ] Pemilik setiap folder dan **setiap file bersama**. Satu file bersama hanya diubah satu pihak pada satu waktu; yang lain meminta lewat pemiliknya. Yang selalu dibagi lebih dulu: `packages/contracts/`, `app.ts`, `composition-root.ts`, `access.integration.test.ts`, `platform/`, `session/`, `AppLayout.tsx`, komponen bersama, `package.json`, dan `pnpm-lock.yaml`.
+- [ ] Dependency antarfitur dan urutan penggabungannya.
+- [ ] Kontrak API dan skema database, sesuai [ERD](../02-database/ERD.md).
+- [ ] Nomor migration untuk setiap fitur. Nomor tidak dipakai sebelum dicatat di sana.
+- [ ] Izin per peran, sesuai [AUTHORIZATION_MATRIX](../03-security/AUTHORIZATION_MATRIX.md).
+- [ ] Acceptance criteria, dan skenarionya di daftar Batch UAT.
+
+Perubahan pada pembagian ini di tengah sprint dicatat di dokumen sprint sebelum kodenya diubah. Contoh bentuknya: [Sprint Dashboard-01](../06-planning/SPRINT_DASHBOARD_01.md#pembagian-file).
+
+### Selama dan sesudah sprint
+
 | Kapan | Yang dilakukan | Yang tidak dilakukan |
 |---|---|---|
-| **Per fitur** | Unit test, test terarah menurut bagian 7, lint, tipe, batas modul, CI hijau | Regresi penuh di komputer sendiri, UAT, pemasangan |
-| **Akhir sprint** | Regresi penuh, tinjauan yang tertunda, satu pemasangan development, smoke test, Batch UAT, pemeriksaan performa dan keamanan menurut risiko, perbaikan, uji ulang yang terdampak | Mengulang UAT yang lulus dan kodenya tidak berubah |
+| **Per fitur** | Unit test, test terarah menurut bagian 7, lint, tipe, batas modul, CI hijau, tinjauan silang GO | Regresi penuh di komputer sendiri, UAT, pemasangan |
+| **Akhir sprint**, sekali, sesudah semua tinjauan GO | Regresi penuh di komputer sendiri, pengujian lintas modul, satu pemasangan development, smoke test, Batch UAT, pemeriksaan performa dan keamanan menurut risiko, perbaikan, uji ulang yang terdampak | Mengulang UAT yang lulus dan kodenya tidak berubah |
 | **Rilis** | Regresi penuh, semua syarat Phase R atau EOR, dan izin tertulis pemilik proyek | |
 
 1. Penggabungan tidak memasang apa pun: `DEPLOY_STAGING` tetap `false`.

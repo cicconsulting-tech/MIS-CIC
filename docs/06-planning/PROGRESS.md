@@ -6,7 +6,7 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap se
 
 ## Fokus
 
-**[Sprint Dashboard-01](SPRINT_DASHBOARD_01.md):** semua tugas **Integrated** di `ce73256` (PR #135, #136, #138, #139) dengan CI hijau. [Tinjauan akhir](SPRINT_DASHBOARD_01.md#tinjauan-akhir) berjalan: What's New dan favicon GO; **kualitas sprint belum GO**, menunggu tinjauan Codex dan satu perbaikan (M1). Sesudahnya: regresi penuh, satu pemasangan development, dan [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md).
+**[Sprint Dashboard-01](SPRINT_DASHBOARD_01.md):** semua tugas dan perbaikannya (PR #142, #143, dan #144) **Integrated** di `5d8ff6a` dengan CI hijau. Semua tinjauannya GO, termasuk TD-26, dan regresi penuh lulus. [Langkah berikutnya](SPRINT_DASHBOARD_01.md#akhir-sprint): runner UAT disesuaikan, satu pemasangan development atas persetujuan pemilik proyek, dan [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md). GO yang sudah ada berlaku untuk ruang lingkup kode, bukan kesiapan rilis. `main` (`d01083b`) belum memuat perbaikan H1 dan TD-26, jadi **bukan kandidat rilis**. Sprint berikutnya memakai sprint paralel; Member Management belum dimulai.
 
 **[Early Operational Release (EOR)](EARLY_OPERATIONAL_RELEASE.md):** siap teknis 7–8 Januari 2027; data asli 11–15 Januari 2027, sementara, sesudah semua syaratnya terpenuhi.
 

@@ -6,15 +6,27 @@ import {
 } from "@cic/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiSend } from "@/lib/api-client";
-import { useGuardedWrite } from "@/session/private-data";
+import {
+  PRIVATE_DATA,
+  useAuthorizationKey,
+  useGuardedWrite,
+  usePrivateRead,
+} from "@/session/private-data";
 
 const SETTINGS = ["crm-settings"];
 
 export function useCrmSettings() {
+  const authorization = useAuthorizationKey();
+  const read = usePrivateRead();
   return useQuery({
-    queryKey: SETTINGS,
-    queryFn: ({ signal }) => apiGet("/crm/settings", crmSettingsResponseSchema, { signal }),
+    meta: PRIVATE_DATA.meta,
+    queryKey: [...SETTINGS, authorization],
+    queryFn: ({ queryKey, signal }) =>
+      read(queryKey, (headers) =>
+        apiGet("/crm/settings", crmSettingsResponseSchema, { headers, signal }),
+      ),
     select: (response) => response.data,
+    enabled: authorization !== null,
   });
 }
 

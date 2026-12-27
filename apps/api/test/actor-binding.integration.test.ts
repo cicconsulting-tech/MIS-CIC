@@ -240,7 +240,7 @@ beforeEach(async () => {
   await signIn("kon-b", "-hp");
   const sessions = await app.request(
     "/api/v1/me/sessions",
-    { headers: { Cookie: cookies["kon-b"] ?? "" } },
+    { headers: { Cookie: cookies["kon-b"] ?? "", [EXPECTED_ACTOR_HEADER]: "kon-b" } },
     env,
   );
   const { data } = sessionPageSchema.parse(await sessions.json());

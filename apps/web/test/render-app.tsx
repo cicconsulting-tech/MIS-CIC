@@ -26,14 +26,19 @@ export type Replies = Record<string, () => Response | Promise<Response>>;
  * Izin ditulis `nama` untuk cakupan all, atau `nama:own`. Beberapa peran digabung seperti di server:
  * cakupan terluas yang berlaku, dan `own` tetap tercatat.
  */
-export const meData = (id: string, name: string, grants: readonly string[]) => {
+export const meData = (
+  id: string,
+  name: string,
+  grants: readonly string[],
+  roles: readonly string[] = [],
+) => {
   const own = grants.filter((grant) => grant.endsWith(":own")).map((grant) => grant.slice(0, -4));
   const all = grants.filter((grant) => !grant.endsWith(":own"));
   const scopes = Object.fromEntries([
     ...own.map((permission) => [permission, "own"]),
     ...all.map((permission) => [permission, "all"]),
   ]);
-  return { id, name, permissions: Object.keys(scopes), scopes, ownPermissions: own };
+  return { id, name, roles, permissions: Object.keys(scopes), scopes, ownPermissions: own };
 };
 
 export const signedIn = (...permissions: string[]): Replies => ({

@@ -118,6 +118,21 @@ describe("membaca", () => {
     },
   );
 
+  it("percobaan ulang sesudah akun berganti batal sebelum terkirim atas nama siapa pun", async () => {
+    const { result } = renderHook(usePrivateRead, { wrapper });
+    const startedByA = result.current;
+    const sent: Record<string, string>[] = [];
+    const attempt = () =>
+      startedByA([...NOTES, "x"], async (headers) => {
+        sent.push(headers);
+        return "jawaban";
+      });
+    await act(() => attempt());
+    signIn(me("b"));
+    await act(() => expect(attempt()).rejects.toMatchObject({ code: "ACTOR_MISMATCH" }));
+    expect(sent).toEqual([{ [EXPECTED_ACTOR_HEADER]: "a" }]);
+  });
+
   it("gangguan server tidak membuang data yang masih sah", async () => {
     await read(refused(503, "INTERNAL"));
     expect(cached()).toBe("rahasia");

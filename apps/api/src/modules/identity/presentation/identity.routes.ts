@@ -42,11 +42,12 @@ export function createIdentityRoutes(services: (env: Env) => IdentityServices): 
 
   return new Hono<HttpEnv>()
     .get("/me", (c) => {
-      const { userId, name, permissions, ownPermissions = [] } = c.get("actor");
+      const { userId, name, roles = [], permissions, ownPermissions = [] } = c.get("actor");
       const body: MeResponse = {
         data: {
           id: userId,
           name,
+          roles: [...roles],
           permissions: [...permissions.keys()],
           scopes: Object.fromEntries(permissions),
           ownPermissions: [...ownPermissions],
@@ -54,7 +55,7 @@ export function createIdentityRoutes(services: (env: Env) => IdentityServices): 
       };
       return c.json(body);
     })
-    .get("/me/sessions", validate("query", sessionQuerySchema), async (c) =>
+    .get("/me/sessions", sameActor, validate("query", sessionQuerySchema), async (c) =>
       c.json(
         await services(c.env).listSessions(
           c.get("actor"),
@@ -74,10 +75,10 @@ export function createIdentityRoutes(services: (env: Env) => IdentityServices): 
       clearSessionToken(c);
       return c.body(null, 204);
     })
-    .get("/admin/roles", canManage, async (c) =>
+    .get("/admin/roles", canManage, sameActor, async (c) =>
       c.json({ data: await services(c.env).listRoles() }),
     )
-    .get("/admin/users", canManage, validate("query", userListQuerySchema), async (c) =>
+    .get("/admin/users", canManage, sameActor, validate("query", userListQuerySchema), async (c) =>
       c.json(await services(c.env).listUsers(c.req.valid("query"))),
     )
     .post("/admin/users", canManage, sameActor, validate("json", createUserSchema), async (c) => {

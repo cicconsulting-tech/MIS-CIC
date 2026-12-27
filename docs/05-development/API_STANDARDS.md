@@ -34,7 +34,7 @@
 | 200, 201, 204 | Berhasil, dibuat, berhasil tanpa isi |
 | 400 | Input tidak valid |
 | 401, 403, 404 | Belum login, tidak punya izin, tidak ada atau di luar scope |
-| 409 | Konflik versi, slot, atau data ganda, atau akun yang masuk berganti (`ACTOR_MISMATCH`) |
+| 409 | Konflik versi, slot, atau data ganda, atau akun yang masuk berganti (`ACTOR_MISMATCH`). GET tanpa `X-Expected-Actor`: `CONFLICT`, halaman perlu dimuat ulang |
 | 413 | Isi permintaan terlalu besar |
 | 422 | Ditolak aturan bisnis |
 | 429 | Terlalu sering |
@@ -133,7 +133,7 @@ sesi peminta. Respons memakai `Cache-Control: no-store`.
 | `GET /api/v1/consultants/form-options` | `consultants.manage` | Pilihan aktif empat kelompok yang dipakai formulir: `id`, `set`, `label` |
 | `GET /api/v1/consultants/{id}` | `consultants.read` | Rincian. Kolom pribadi hanya ada untuk pemegang `consultants.private.read` |
 
-- **Semua penulisan** wajib membawa header `X-Expected-Actor` berisi ID pengguna yang membuka layarnya. Berbeda atau tidak ada: 409 `ACTOR_MISMATCH`, tanpa menyimpan apa pun.
+- **Semua pembacaan dan penulisan setelah login, di semua modul,** wajib membawa header `X-Expected-Actor` berisi ID pengguna yang membuka layarnya. Berbeda: 409 `ACTOR_MISMATCH`, tanpa membaca atau menyimpan apa pun. Tidak ada: 409 `CONFLICT` untuk GET, dan `ACTOR_MISMATCH` untuk lainnya. Diperiksa sesudah 401 dan 403, sebelum 400. [Pengecualiannya](../03-security/SECURITY_ARCHITECTURE.md#pengecualian-isolasi-akun) hanya `/me`, data wilayah, dan route publik.
 - `PATCH /consultants/{id}`: `consultants.manage`, dengan `version` dan hanya kolom yang diubah. WA, link rapat, catatan, dan pilihan landing juga butuh `consultants.private.read`. Email, kode, dan akun tidak bisa diubah. Pilihan nonaktif yang sudah dipakai boleh tetap; yang baru harus aktif.
 - `POST /consultants/{id}/archive` dan `/restore`: `consultants.manage`, dengan `version`. Akun masuk tidak disentuh.
 - Ketiganya menjawab `{ id, version }`. Versi usang 409 `STALE_VERSION`; mengubah atau mengarsipkan profil terarsip, dan memulihkan profil aktif, 422.
@@ -144,7 +144,7 @@ sesi peminta. Respons memakai `Cache-Control: no-store`.
   - `PATCH /api/v1/me/consultant-profile` (`consultants.manage`): hanya `nickname`, `cityCode`, `currentActivity`, `phoneE164`, dan `personalMeetingUrl`, dengan `version`. Kolom lain 400.
   - `PUT /api/v1/me/consultant-profile/availability` (`consultants.manage`): `{ version, isAvailable }`.
   - Keduanya wajib membawa `X-Expected-Actor`. Tanpa profil 404, versi usang 409, profil terarsip 422.
-- `GET /api/v1/me` mengirim `scopes`, cakupan terluas setiap izin pengguna itu sendiri, dan `ownPermissions`, izin yang juga diberikan dengan cakupan `own`. Keduanya hanya untuk tampilan.
+- `GET /api/v1/me` mengirim `scopes`, cakupan terluas setiap izin pengguna itu sendiri, dan `ownPermissions`, izin yang juga diberikan dengan cakupan `own`. `roles` berisi nama peran menurut abjad. Ketiganya hanya untuk tampilan.
 - Scope `own` (Konsultan): rincian dijawab 404; membuat, menautkan, dan daftar akun dijawab 403. Profil sendiri lewat alamat di atas.
 
 ## 12. Klien (P4-04 sampai P4-06)
@@ -210,10 +210,10 @@ sesi peminta. Respons memakai `Cache-Control: no-store`.
 
 | Endpoint | Izin (scope `all`) | Jawaban |
 |---|---|---|
-| `GET /api/v1/dashboard/summary` | `clients.read`, lalu setiap bagian menurut izinnya | `{ today, clients?, agenda?, consultants? }` |
+| `GET /api/v1/dashboard/summary` | `clients.read` atau `consultants.read`, lalu setiap bagian menurut izinnya | `{ today, clients?, agenda?, consultants? }` |
 
 - `clients`: `newThisWeek`, `agreement`, `stages` (semua tahap dengan `isOnBoard`), dan `followUps?`. Hitungannya memakai query papan CRM.
-- `clients.followUps` hanya untuk yang punya `clients.notes.read`: `never` dan `overdue` untuk semua PIC, dan `mine.today` serta `mine.overdue` (`total` dan paling banyak 10 `items`) untuk pengguna yang masuk. PIC diambil dari sesi, tidak pernah dari input.
+- `clients.followUps` hanya untuk yang punya `clients.notes.read`: `never` dan `overdue` untuk semua PIC, dan `mine` untuk pengguna yang masuk: jumlah `today` dan `overdue`, serta `next`, satu yang paling lama jatuh tempo atau null. PIC diambil dari sesi, tidak pernah dari input.
 - `agenda` juga hanya untuk yang punya `clients.notes.read`: `overdue`, `today`, dan `upcoming` (sampai `until`, 10 hari ke depan, WIB), masing-masing `total` dan paling banyak 5, 10, dan 10 `items`. Setiap item punya `kind`; sekarang hanya `follow_up`, dari semua PIC. Sumber lain menambah jenisnya di `agendaItemSchema` bersama fitur dan izinnya sendiri.
-- `consultants`: `total` dan `available`, tanpa profil terarsip, dan `expertise` dari konsultan yang bersedia (paling banyak 50).
+- `consultants`: `total` dan `available`, tanpa profil terarsip, dan `expertise` dari konsultan yang bersedia: `assignments` (semua penetapan), `consultants` (orang yang punya sedikitnya satu), `top` (paling banyak 7, dengan `isActive`), dan `others`.
 - Bagian yang tidak diizinkan **tidak ada**, bukan nol. Tanpa satu pun bagian: 403.

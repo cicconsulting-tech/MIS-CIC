@@ -159,7 +159,7 @@ Perubahan struktur saja: tampilan, kelas Tailwind, prop, perilaku, dan permintaa
 | template | `DashboardLayout` | `DashboardLayout` (`brand`, `compactBrand`, `navigation`, `account`, `children`) | markup kerangka `app/AppLayout.tsx` | - |
 
 - **Tetap di `app/`:** `AppLayout` (memuat `/me`, keadaan memuat dan gagal, proses keluar, lalu mengisi `DashboardLayout`), `MainNav`, `navigation.ts`, dan routing. `Brand` pindah ke atom di 2B.4B karena kini dipakai landing page juga.
-- **Proses keluar** dipegang komponen kecil `Account` di `AppLayout.tsx`, bukan `AppLayout` sendiri. Bila dipegang `AppLayout`, `/me` diminta sekali lagi saat keluar; ini terlihat di perbandingan jaringan dan dikunci oleh test di `app/layout.test.tsx`.
+- **Proses keluar** dipegang komponen kecil `Account` di `AppLayout.tsx`, bukan `AppLayout` sendiri. Bila dipegang `AppLayout`, `/me` diminta sekali lagi saat keluar; ini terlihat di perbandingan jaringan dan dikunci oleh test di `app/layout.test.tsx`. Sejak 27 Desember 2026 ada juga `app/SidebarLogout.tsx` untuk desktop, lewat slot `sidebarFooter` milik `DashboardLayout`; keduanya memakai `useLogout` yang sama, yang menolak pengiriman kedua.
 - **Gaya isian bersama** `controlClass` pindah dari `fields.tsx` ke `styles/control.ts`, sehingga `Select` tidak bergantung pada `Input`.
 - **Test** dipindah ke samping komponennya (31 test yang sama, tanpa perubahan isi). Baru: `Input` (2), `Select` (2), `AccountMenu` (3), `DashboardLayout` (1), aturan impor, ekspor publik, dan alias (4), dan satu test regresi keluar di `app/layout.test.tsx`.
 

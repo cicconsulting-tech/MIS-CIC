@@ -48,8 +48,8 @@ export function useClients(search: Record<string, string>) {
     ...PRIVATE_DATA,
     queryKey: [...LIST, authorization, search],
     queryFn: ({ queryKey, signal }) =>
-      read(queryKey, (actorHeaders) =>
-        apiSearch("/clients/search", search, clientPageSchema, { headers: actorHeaders(), signal }),
+      read(queryKey, (headers) =>
+        apiSearch("/clients/search", search, clientPageSchema, { headers, signal }),
       ),
     // Halaman sebelumnya tetap tampil selagi memuat, kecuali milik akun atau izin lain.
     placeholderData: (previous, last) =>
@@ -68,8 +68,8 @@ export function useClientFilterOptions() {
     staleTime: 5 * 60_000,
     queryKey: [...FILTER_OPTIONS, authorization],
     queryFn: ({ queryKey, signal }) =>
-      read(queryKey, () =>
-        apiGet("/clients/filter-options", clientFilterOptionsResponseSchema, { signal }),
+      read(queryKey, (headers) =>
+        apiGet("/clients/filter-options", clientFilterOptionsResponseSchema, { headers, signal }),
       ),
     select: (response) => response.data,
     enabled: authorization !== null,
@@ -83,8 +83,11 @@ export function useClient(id: string) {
     ...PRIVATE_DATA,
     queryKey: [...DETAIL, authorization, id],
     queryFn: ({ queryKey, signal }) =>
-      read(queryKey, () =>
-        apiGet(`/clients/${encodeURIComponent(id)}`, clientDetailResponseSchema, { signal }),
+      read(queryKey, (headers) =>
+        apiGet(`/clients/${encodeURIComponent(id)}`, clientDetailResponseSchema, {
+          headers,
+          signal,
+        }),
       ),
     select: (response) => response.data,
     enabled: authorization !== null,
@@ -108,8 +111,8 @@ export function useCrmBoard(size: number) {
       // Dibaca saat pembacaan dimulai, bukan saat layar digambar, supaya selalu yang terbaru.
       const shown = client.getQueryData<BoardRead>(queryKey)?.data;
       const keep = moves.kept();
-      const { data } = await read(queryKey, () =>
-        apiGet(boardPath(size, shown, keep), crmBoardResponseSchema, { signal }),
+      const { data } = await read(queryKey, (headers) =>
+        apiGet(boardPath(size, shown, keep), crmBoardResponseSchema, { headers, signal }),
       );
       return { data, keep };
     },
@@ -149,8 +152,10 @@ export function useMoreCards(size: number) {
     const query = new URLSearchParams({ limit: String(limit) });
     const keep = moves.kept();
     if (keep.length > 0) query.set("keep", keep.join());
-    const { data: column } = await read(queryKey, () =>
-      apiGet(`/crm/board/columns/${encodeURIComponent(key)}?${query}`, crmColumnResponseSchema),
+    const { data: column } = await read(queryKey, (headers) =>
+      apiGet(`/crm/board/columns/${encodeURIComponent(key)}?${query}`, crmColumnResponseSchema, {
+        headers,
+      }),
     );
     const latest = client.getQueryState<BoardRead>(queryKey);
     // Papannya sudah dibaca ulang, diganti, atau dibuang: jawaban ini lebih lama daripada itu.
@@ -222,8 +227,11 @@ export function useClientStages(id: string) {
     ...PRIVATE_DATA,
     queryKey: [...STAGES, authorization, id],
     queryFn: ({ queryKey, signal }) =>
-      read(queryKey, () =>
-        apiGet(`/clients/${encodeURIComponent(id)}/stages`, clientStagesResponseSchema, { signal }),
+      read(queryKey, (headers) =>
+        apiGet(`/clients/${encodeURIComponent(id)}/stages`, clientStagesResponseSchema, {
+          headers,
+          signal,
+        }),
       ),
     select: (response) => response.data,
     enabled: authorization !== null,
@@ -238,8 +246,8 @@ export function useClientFormOptions() {
     ...PRIVATE_DATA,
     queryKey: [...CLIENTS, "form-options", authorization],
     queryFn: ({ queryKey, signal }) =>
-      read(queryKey, () =>
-        apiGet("/clients/form-options", clientFormOptionsResponseSchema, { signal }),
+      read(queryKey, (headers) =>
+        apiGet("/clients/form-options", clientFormOptionsResponseSchema, { headers, signal }),
       ),
     select: (response) => response.data,
     enabled: authorization !== null,
@@ -253,8 +261,9 @@ export function useClientFollowUps(id: string) {
     ...PRIVATE_DATA,
     queryKey: [...FOLLOW_UPS, authorization, id],
     queryFn: ({ queryKey, signal }) =>
-      read(queryKey, () =>
+      read(queryKey, (headers) =>
         apiGet(`/clients/${encodeURIComponent(id)}/followups`, clientFollowUpsResponseSchema, {
+          headers,
           signal,
         }),
       ),

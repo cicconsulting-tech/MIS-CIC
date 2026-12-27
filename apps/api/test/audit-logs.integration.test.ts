@@ -1,12 +1,13 @@
 import { env } from "cloudflare:workers";
-import { auditLogPageSchema, errorResponseSchema } from "@cic/contracts";
+import { auditLogPageSchema, EXPECTED_ACTOR_HEADER, errorResponseSchema } from "@cic/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
 import { addUser, admin, clearIdentity } from "./fixtures";
 
 const LOGS = "/api/v1/admin/audit-logs";
 const app = createApp({ resolveActor: async () => admin });
-const get = (path: string, target = app) => target.request(path, {}, env);
+const get = (path: string, target = app) =>
+  target.request(path, { headers: { [EXPECTED_ACTOR_HEADER]: admin.userId } }, env);
 const pageOf = async (path: string) => {
   const response = await get(path);
   expect(response.status).toBe(200);

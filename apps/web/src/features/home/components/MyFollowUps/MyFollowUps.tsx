@@ -1,77 +1,60 @@
-import type { DashboardClients, DashboardFollowUpList } from "@cic/contracts";
+import type { DashboardClients } from "@cic/contracts";
+import { ArrowRight } from "lucide-react";
 import { Link } from "react-router";
-import { StatusBadge, type StatusTone } from "@/components/atoms/Badge";
 import { LoadingSkeleton } from "@/components/atoms/Skeleton";
 import { Panel } from "@/components/molecules/Panel";
 import { formatDay } from "@/lib/calendar-day";
 
 type Mine = NonNullable<DashboardClients["followUps"]>["mine"];
-type GroupProps = {
-  title: string;
-  tone: StatusTone;
-  list: DashboardFollowUpList;
-  emptyMessage: string;
-};
 
-function Group({ title, tone, list: { total, items }, emptyMessage }: GroupProps) {
+function Figure({ label, value, tone }: { label: string; value: number; tone: string }) {
   return (
-    <div>
-      <h3 className="flex items-center gap-2 font-semibold">
-        {title}{" "}
-        <StatusBadge tone={total > 0 ? tone : "neutral"}>
-          {total.toLocaleString("id-ID")}
-        </StatusBadge>
-      </h3>
-      {items.length === 0 ? (
-        <p className="mt-1 text-ink-soft">{emptyMessage}</p>
-      ) : (
-        <ul className="-mx-2 mt-1 divide-y divide-line">
-          {items.map(({ clientId, code, businessName, stage, dueOn }) => (
-            <li key={clientId}>
-              <Link
-                to={`/app/klien/${clientId}`}
-                className="flex min-h-11 flex-col justify-center rounded-control px-2 py-2 hover:bg-canvas"
-              >
-                <span className="font-medium text-brand-strong wrap-anywhere">{businessName}</span>{" "}
-                <span className="text-small text-ink-soft wrap-anywhere">
-                  {code} · {stage} · Jatuh tempo {formatDay(dueOn)}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      {total > items.length && (
-        <p className="mt-1 text-small text-ink-soft">
-          Menampilkan {items.length} dari {total.toLocaleString("id-ID")}, yang paling lama lebih
-          dulu.
-        </p>
-      )}
+    <div className="flex min-w-0 flex-1 flex-col gap-1 rounded-control bg-canvas p-3">
+      <dt className="text-small text-ink-soft">{label}</dt>
+      <dd className={`figure-value ${value > 0 ? tone : "text-ink"}`}>
+        {value.toLocaleString("id-ID")}
+      </dd>
     </div>
   );
 }
 
-/** Follow up yang PIC-nya pengguna ini. Batas harinya dihitung server menurut WIB. */
+/**
+ * Tanggung jawab pengguna ini dalam dua angka, dan satu pintasan ke yang paling lama jatuh tempo.
+ * Daftarnya sengaja tidak ada: itu tugas Agenda terdekat. Batas harinya dihitung server menurut WIB.
+ */
 export function MyFollowUps({ mine }: { mine: Mine | undefined }) {
   return (
     <Panel title="Follow up saya">
-      {mine ? (
-        <div className="flex flex-col gap-5">
-          <Group
-            title="Hari ini"
-            tone="attention"
-            list={mine.today}
-            emptyMessage="Tidak ada yang jatuh tempo hari ini."
-          />
-          <Group
-            title="Terlambat"
-            tone="danger"
-            list={mine.overdue}
-            emptyMessage="Tidak ada yang terlambat."
-          />
-        </div>
+      {!mine ? (
+        <LoadingSkeleton rows={3} label="Memuat follow up saya…" />
+      ) : mine.next === null ? (
+        <p className="text-ink-soft">
+          Tidak ada follow up Anda yang jatuh tempo hari ini atau lewat tenggat.
+        </p>
       ) : (
-        <LoadingSkeleton rows={6} label="Memuat follow up saya…" />
+        <>
+          <dl className="flex gap-3">
+            <Figure label="Hari ini" value={mine.today} tone="text-accent-ink" />
+            <Figure label="Lewat tenggat" value={mine.overdue} tone="text-danger" />
+          </dl>
+          <Link
+            to={`/app/klien/${mine.next.clientId}`}
+            className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-control border border-line-strong px-3 py-2 hover:border-ink hover:bg-canvas"
+          >
+            <span className="min-w-0 wrap-anywhere">
+              <span className="block text-small text-ink-soft">
+                {mine.overdue > 0 ? "Paling lama lewat tenggat" : "Berikutnya hari ini"}
+              </span>{" "}
+              <span className="block font-semibold text-brand-strong">
+                {mine.next.businessName}
+              </span>{" "}
+              <span className="block text-small text-ink-soft">
+                {mine.next.code} · {mine.next.stage} · Jatuh tempo {formatDay(mine.next.dueOn)}
+              </span>
+            </span>
+            <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-brand" />
+          </Link>
+        </>
       )}
     </Panel>
   );

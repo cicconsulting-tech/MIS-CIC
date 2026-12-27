@@ -28,7 +28,7 @@ export function createMasterDataRoutes(services: (env: Env) => MasterDataService
   const canManage = requires("master-data.manage");
 
   return new Hono<HttpEnv>()
-    .get("/options", canManage, validate("query", optionListQuerySchema), async (c) =>
+    .get("/options", canManage, sameActor, validate("query", optionListQuerySchema), async (c) =>
       c.json(await services(c.env).listOptions(c.req.valid("query"))),
     )
     .post("/options", canManage, sameActor, validate("json", createOptionSchema), async (c) =>

@@ -60,6 +60,7 @@ export class D1UserRepository implements UserRepository {
     return this.#orm
       .select({ id: roles.id, name: roles.name })
       .from(roles)
+      .where(eq(roles.realm, "internal"))
       .orderBy(desc(roles.isCentral), asc(roles.name))
       .limit(50);
   }

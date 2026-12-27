@@ -15,7 +15,7 @@ import {
   userListQuerySchema,
 } from "@cic/contracts";
 import { Hono } from "hono";
-import type { Actor } from "../../../kernel/actor";
+import type { Actor, SessionActor } from "../../../kernel/actor";
 import { NotFoundError } from "../../../kernel/app-error";
 import { requires } from "../../../platform/http/authenticate";
 import type { HttpEnv } from "../../../platform/http/http-env";
@@ -25,11 +25,11 @@ import { clearSessionToken, readSessionToken } from "./session-cookie";
 
 export type IdentityServices = {
   listSessions: (
-    actor: Actor,
+    actor: SessionActor,
     token: string | undefined,
     query: SessionQuery,
   ) => Promise<Page<SignedInDevice>>;
-  revokeSession: (actor: Actor, token: string | undefined, id: string) => Promise<void>;
+  revokeSession: (actor: SessionActor, token: string | undefined, id: string) => Promise<void>;
   logoutEverywhere: (actor: Actor) => Promise<void>;
   listUsers: (query: UserListQuery) => Promise<Page<User>>;
   listRoles: () => Promise<Role[]>;
@@ -42,11 +42,12 @@ export function createIdentityRoutes(services: (env: Env) => IdentityServices): 
 
   return new Hono<HttpEnv>()
     .get("/me", (c) => {
-      const { userId, name, roles = [], permissions, ownPermissions = [] } = c.get("actor");
+      const { userId, name, realm, roles = [], permissions, ownPermissions = [] } = c.get("actor");
       const body: MeResponse = {
         data: {
           id: userId,
           name,
+          realm,
           roles: [...roles],
           permissions: [...permissions.keys()],
           scopes: Object.fromEntries(permissions),

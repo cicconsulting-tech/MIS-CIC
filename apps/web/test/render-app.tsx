@@ -32,6 +32,7 @@ export const meData = (
   name: string,
   grants: readonly string[],
   roles: readonly string[] = [],
+  realm: "internal" | "member" = "internal",
 ) => {
   const own = grants.filter((grant) => grant.endsWith(":own")).map((grant) => grant.slice(0, -4));
   const all = grants.filter((grant) => !grant.endsWith(":own"));
@@ -39,7 +40,7 @@ export const meData = (
     ...own.map((permission) => [permission, "own"]),
     ...all.map((permission) => [permission, "all"]),
   ]);
-  return { id, name, roles, permissions: Object.keys(scopes), scopes, ownPermissions: own };
+  return { id, name, realm, roles, permissions: Object.keys(scopes), scopes, ownPermissions: own };
 };
 
 export const signedIn = (...permissions: string[]): Replies => ({

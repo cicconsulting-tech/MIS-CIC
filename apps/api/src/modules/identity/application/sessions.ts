@@ -1,5 +1,5 @@
-import type { LoginFailure } from "@cic/contracts";
-import type { Actor } from "../../../kernel/actor";
+import type { MemberDoorFailure, Realm } from "@cic/contracts";
+import type { Actor, SessionActor } from "../../../kernel/actor";
 import { StaleVersionError } from "../../../kernel/app-error";
 import { isGoogleAuthoritative, normalizeEmail } from "../domain/email";
 import { isSessionAlive, needsTouch, SESSION_MAX_MS } from "../domain/session";
@@ -8,17 +8,18 @@ import { hashToken, randomToken } from "./tokens";
 
 type Dependencies = { userAgent?: string | null; sessions: SessionRepository; now: () => number };
 
-export type LoginResult = { ok: true; token: string } | { ok: false; reason: LoginFailure };
+export type LoginResult = { ok: true; token: string } | { ok: false; reason: MemberDoorFailure };
 
 function denialReason(
   account: LoginAccount | null,
   { sub, email, hostedDomain }: GoogleProfile,
+  door: Realm,
 ): LoginDenial | null {
-  // Pintu ini hanya untuk pengguna internal. Pintu member dibuat bersama pendaftarannya.
-  if (account?.realm !== "internal") return "belum-terdaftar";
+  if (!account) return door === "member" ? "pendaftaran-ditutup" : "belum-terdaftar";
   // Sebelum keadaan akunnya diperiksa: pemilik email yang tidak dijamin tidak boleh mengetahuinya.
   if (account.googleSub !== sub && !isGoogleAuthoritative(email, hostedDomain))
     return "email-tidak-dijamin";
+  if (account.realm !== door) return "salah-pintu";
   if (account.status !== "active") return "akun-nonaktif";
   if (account.googleSub && account.googleSub !== sub) return "akun-google-berbeda";
   return null;
@@ -27,54 +28,65 @@ function denialReason(
 async function startSession(
   { sessions, now, userAgent = null }: Dependencies,
   userId: string,
+  realm: Realm,
   sub: string | null,
 ) {
   const token = randomToken();
   const at = now();
   await sessions.start(
-    { userAgent, idHash: await hashToken(token), userId, now: at, expiresAt: at + SESSION_MAX_MS },
+    {
+      userAgent,
+      idHash: await hashToken(token),
+      userId,
+      realm,
+      now: at,
+      expiresAt: at + SESSION_MAX_MS,
+    },
     sub,
   );
   return token;
 }
 
 export function createLoginWithGoogle(deps: Dependencies) {
-  return async (profile: GoogleProfile): Promise<LoginResult> => {
+  return async (profile: GoogleProfile, door: Realm = "internal"): Promise<LoginResult> => {
     const read = () => deps.sessions.findAccount(profile.sub, normalizeEmail(profile.email));
     const deny = async (
       denied: LoginDenial,
       account: LoginAccount | null,
     ): Promise<LoginResult> => {
-      await deps.sessions.recordDenied(denied, account?.id ?? null, deps.now());
+      if (denied !== "pendaftaran-ditutup") {
+        await deps.sessions.recordDenied(denied, account?.id ?? null, deps.now());
+      }
       // Jawabannya sama dengan email yang memang tidak terdaftar.
       return { ok: false, reason: denied === "email-tidak-dijamin" ? "belum-terdaftar" : denied };
     };
 
     const account = await read();
-    const reason = denialReason(account, profile);
+    const reason = denialReason(account, profile, door);
     if (reason || !account) return deny(reason ?? "belum-terdaftar", account);
     try {
-      return { ok: true, token: await startSession(deps, account.id, profile.sub) };
+      return { ok: true, token: await startSession(deps, account.id, account.realm, profile.sub) };
     } catch (error) {
       if (!(error instanceof StaleVersionError)) throw error;
       // Didahului login lain, atau akunnya baru dinonaktifkan. Tautan yang sudah ada tetap berlaku.
       const latest = await read();
-      return deny(denialReason(latest, profile) ?? "gangguan", latest);
+      return deny(denialReason(latest, profile, door) ?? "gangguan", latest);
     }
   };
 }
 
 /** Hanya untuk komputer lokal. Pemanggilnya wajib memeriksa lingkungan lebih dulu. */
 export function createLoginAsLocalUser(deps: Dependencies) {
-  return (userId: string): Promise<string> => startSession(deps, userId, null);
+  return (userId: string, realm: Realm = "internal"): Promise<string> =>
+    startSession(deps, userId, realm, null);
 }
 
 export function createResolveSession({ sessions, now }: Dependencies) {
-  return async (token: string): Promise<Actor | null> => {
+  return async (token: string): Promise<SessionActor | null> => {
     const idHash = await hashToken(token);
     const session = await sessions.find(idHash);
     const at = now();
-    if (!session || !isSessionAlive(session, at)) return null;
+    if (!session || !isSessionAlive(session, at, session.actor.realm)) return null;
     if (needsTouch(session, at)) await sessions.touch(idHash, at);
     return session.actor;
   };

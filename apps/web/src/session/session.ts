@@ -33,7 +33,7 @@ export function useCan(): (permission: Permission, scope?: Scope) => boolean {
  * Keluar. Tombolnya ada di menu samping dan, di HP, di menu akun; keduanya memakai proses yang sama,
  * jadi yang sudah berjalan tidak dikirim lagi dan kedua tombol ikut nonaktif.
  */
-export function useLogout() {
+export function useLogout(signIn = "/app/masuk") {
   const client = useQueryClient();
   const running = useIsMutating({ mutationKey: LOGOUT }) > 0;
   const { mutate, isSuccess } = useMutation({
@@ -42,7 +42,7 @@ export function useLogout() {
     // Data pengguna sebelumnya tidak boleh tertinggal di layar atau di memori.
     onSuccess: () => {
       client.clear();
-      window.location.assign("/app/masuk");
+      window.location.assign(signIn);
     },
   });
   return {

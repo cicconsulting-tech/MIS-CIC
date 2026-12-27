@@ -1,4 +1,4 @@
-import type { Permission, Scope } from "@cic/contracts";
+import type { Permission, Realm, Scope } from "@cic/contracts";
 
 /** Orang yang sedang memakai aplikasi, beserta izin dari semua perannya. */
 export type Actor = {
@@ -15,6 +15,8 @@ export type Actor = {
    */
   ownPermissions?: readonly Permission[];
 };
+
+export type SessionActor = Actor & { realm: Realm };
 
 const WIDEST_FIRST: readonly Scope[] = ["all", "province", "assigned", "own"];
 

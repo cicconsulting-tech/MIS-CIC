@@ -179,3 +179,39 @@ describe("setiap pembacaan dan penulisan terikat pada pengguna yang membuka laya
     },
   );
 });
+
+describe("pemisahan realm", () => {
+  const permissions = new Map(permissionSchema.options.map((name) => [name, "all"] as const));
+  const forRealm = (realm: "internal" | "member") =>
+    createApp({
+      resolveActor: async () => ({ userId: "u", name: "Fixture", realm, permissions }),
+    });
+
+  it.each(
+    protectedRoutes.filter(
+      (route) => !ANY_SIGNED_IN.has(route) && !route.split(" ")[1]?.startsWith("/api/v1/portal/"),
+    ),
+  )("%s menolak member sebelum membaca data meskipun punya izin", async (route) => {
+    const response = await call(
+      forRealm("member"),
+      route,
+      { [EXPECTED_ACTOR_HEADER]: "u" },
+      { ...env, DB: untouchable },
+    );
+    expect(response.status).toBe(403);
+  });
+
+  it("membatasi route portal pada member dan mempertahankan actor binding", async () => {
+    for (const realm of ["internal", "member"] as const) {
+      const app = forRealm(realm);
+      app.get("/api/v1/portal/contoh", sameActor, (c) => c.json({ data: "contoh" }));
+      const route = "GET /api/v1/portal/contoh";
+      expect((await call(app, route, { [EXPECTED_ACTOR_HEADER]: "u" })).status).toBe(
+        realm === "member" ? 200 : 403,
+      );
+      expect((await call(app, route, { [EXPECTED_ACTOR_HEADER]: "sebelumnya" })).status).toBe(
+        realm === "member" ? 409 : 403,
+      );
+    }
+  });
+});

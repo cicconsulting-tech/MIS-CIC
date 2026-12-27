@@ -9,7 +9,7 @@ const save = vi.fn();
 const app = new Hono<HttpEnv>()
   .use(async (c, next) => {
     c.set("requestId", "r1");
-    c.set("actor", { userId: "pengguna-a", name: "A", permissions: new Map() });
+    c.set("actor", { userId: "pengguna-a", name: "A", realm: "internal", permissions: new Map() });
     await next();
   })
   .on(["GET", "POST"], "/", sameActor, (c) => {

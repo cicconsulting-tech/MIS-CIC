@@ -36,9 +36,9 @@ const call = (path: string, init: RequestInit = {}) =>
     env,
   );
 
-async function loginAs(next: GoogleProfile | Error) {
+async function loginAs(next: GoogleProfile | Error, door = "internal") {
   profile = next;
-  const start = await call("/auth/google/start");
+  const start = await call(`/auth/google/start?door=${door}`);
   const state = new URL(start.headers.get("Location") ?? "").searchParams.get("state");
   return call(`/auth/google/callback?code=kode&state=${state}`, {
     headers: { Cookie: cookiesOf(start), "User-Agent": "Mozilla/5.0 (Android 14) Chrome/123.0" },
@@ -69,6 +69,7 @@ describe("login Google", () => {
     const { data } = meResponseSchema.parse(await (await me(cookiesOf(response))).json());
     expect(data).toEqual({
       id: "ana",
+      realm: "internal",
       name: "Nama ana",
       roles: ["Super Admin"],
       permissions: expect.arrayContaining(["users.manage", "master-data.manage"]),
@@ -96,7 +97,7 @@ describe("login Google", () => {
 
   it.each([
     ["belum-terdaftar", { sub: "g-x", email: "asing@contoh.test", hostedDomain: "contoh.test" }],
-    ["belum-terdaftar", { sub: "g-m", email: "member@contoh.test", hostedDomain: "contoh.test" }],
+    ["salah-pintu", { sub: "g-m", email: "member@contoh.test", hostedDomain: "contoh.test" }],
     ["akun-nonaktif", { sub: "g-n", email: "nonaktif@contoh.test", hostedDomain: "contoh.test" }],
     [
       "akun-google-berbeda",
@@ -248,7 +249,11 @@ describe("penautan akun Google pertama", () => {
     const gate = new Promise<void>((resolve) => {
       open = resolve;
     });
-    return async (next: GoogleProfile, beforeStart?: () => Promise<unknown>) => {
+    return async (
+      next: GoogleProfile,
+      beforeStart?: () => Promise<unknown>,
+      realm: "internal" | "member" = "internal",
+    ) => {
       const sessions = new D1SessionRepository(env.DB);
       const read = sessions.findAccount.bind(sessions);
       let isFirst = true;
@@ -263,7 +268,7 @@ describe("penautan akun Google pertama", () => {
         }
         return found;
       };
-      return createLoginWithGoogle({ sessions, now: () => Date.now() })(next);
+      return createLoginWithGoogle({ sessions, now: () => Date.now() })(next, realm);
     };
   }
 
@@ -290,6 +295,18 @@ describe("penautan akun Google pertama", () => {
     );
     expect(result).toEqual({ ok: false, reason: "akun-nonaktif" });
     expect(await account()).toEqual({ google_sub: null, status: "disabled" });
+    expect(await countSessions()).toBe(0);
+  });
+
+  it("menolak Member yang dinonaktifkan setelah akun dibaca", async () => {
+    await addUser({ id: "peserta", realm: "member", roles: ["role-member"] });
+    const profile = { sub: "g-peserta", email: "peserta@contoh.test", hostedDomain: "contoh.test" };
+    const result = await racing(1)(
+      profile,
+      () => env.DB.exec("UPDATE users SET status = 'disabled' WHERE id = 'peserta'"),
+      "member",
+    );
+    expect(result).toEqual({ ok: false, reason: "akun-nonaktif" });
     expect(await countSessions()).toBe(0);
   });
 });
@@ -399,4 +416,139 @@ describe("login lokal", () => {
     expect((await options("https://cic.example.com")).data.localUsers).toEqual([]);
     expect((await login("https://cic.example.com")).status).toBe(404);
   });
+});
+
+describe("pintu Member", () => {
+  const member = { sub: "g-member", email: "member@contoh.test", hostedDomain: "contoh.test" };
+
+  it("mengirim realm Member dan menolak akses internal walau actor cocok", async () => {
+    await addUser({ id: "member", realm: "member", roles: ["role-member"] });
+    const response = await loginAs(member, "member");
+    expect(response.headers.get("Location")).toBe("/portal");
+    const cookie = cookiesOf(response);
+    expect(meResponseSchema.parse(await (await me(cookie)).json()).data).toMatchObject({
+      id: "member",
+      realm: "member",
+      permissions: ["portal.profile"],
+    });
+    const headers = { Cookie: cookie, [EXPECTED_ACTOR_HEADER]: "member" };
+    expect((await call("/api/v1/admin/users", { headers })).status).toBe(403);
+    expect((await call("/api/v1/me/consultant-profile", { headers })).status).toBe(403);
+    expect((await call("/api/v1/me/sessions", { headers })).status).toBe(200);
+    expect((await call("/api/v1/regions/provinces", { headers })).status).toBe(200);
+    expect((await call("/api/v1/me/sessions", { headers: { Cookie: cookie } })).status).toBe(409);
+    expect(
+      (
+        await call("/api/v1/me/sessions", {
+          headers: { ...headers, [EXPECTED_ACTOR_HEADER]: "ana" },
+        })
+      ).status,
+    ).toBe(409);
+    expect((await call("/auth/logout", { method: "POST", headers })).status).toBe(204);
+    expect((await me(cookie)).status).toBe(401);
+  });
+
+  it("menolak akun internal lewat pintu Member dan tidak mendaftarkan akun baru", async () => {
+    const wrong = await loginAs(ana, "member");
+    expect(wrong.headers.get("Location")).toBe("/portal/masuk?gagal=salah-pintu");
+    const denied = await loginAs(member, "member");
+    expect(denied.headers.get("Location")).toBe("/portal/masuk?gagal=pendaftaran-ditutup");
+    expect(
+      (await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE realm = 'member'").first())?.n,
+    ).toBe(0);
+    expect((await env.DB.prepare("SELECT is_open FROM member_registration").first())?.is_open).toBe(
+      0,
+    );
+  });
+
+  it("menolak pintu asing dan pintu yang disisipkan saat callback", async () => {
+    expect((await call("/auth/google/start?door=other")).status).toBe(400);
+    profile = ana;
+    const start = await call("/auth/google/start?door=member");
+    const state = new URL(start.headers.get("Location") ?? "").searchParams.get("state");
+    const callback = await call(`/auth/google/callback?code=kode&state=${state}&door=internal`, {
+      headers: { Cookie: cookiesOf(start) },
+    });
+    expect(callback.headers.get("Location")).toBe("/portal/masuk?gagal=gangguan");
+    expect(cookiesOf(callback)).not.toMatch(/session=\S/);
+  });
+
+  it("memakai batas idle Member untuk penyelesaian dan pencabutan sesi perangkat", async () => {
+    await addUser({ id: "member", realm: "member", roles: ["role-member"] });
+    await loginAs(member, "member");
+    await env.DB.prepare("UPDATE sessions SET last_seen_at = ? WHERE user_id = ?")
+      .bind(Date.now() - 13 * 60 * 60 * 1000, "member")
+      .run();
+    const cookie = cookiesOf(await loginAs(member, "member"));
+    const headers = { Cookie: cookie, [EXPECTED_ACTOR_HEADER]: "member" };
+    const response = await call("/api/v1/me/sessions", { headers });
+    const body = await response.json<{ data: { current: boolean; id: string }[] }>();
+    const other = body.data.find((device) => !device.current);
+    expect(body.data).toHaveLength(2);
+    expect(other).toBeDefined();
+    const revoke = await call(`/api/v1/me/sessions/${other?.id}`, { method: "DELETE", headers });
+    expect(revoke.status).toBe(204);
+    const all = await call("/api/v1/me/sessions", { method: "DELETE", headers });
+    expect(all.status).toBe(204);
+    expect((await me(cookie)).status).toBe(401);
+  });
+
+  it("menolak role lintas realm dari katalog internal, API, dan database", async () => {
+    await addUser({ id: "member", realm: "member", roles: ["role-member"] });
+    const cookie = cookiesOf(await loginAs(ana));
+    const headers = { Cookie: cookie, [EXPECTED_ACTOR_HEADER]: "ana" };
+    const list = await call("/api/v1/admin/roles", { headers });
+    const roles = await list.json<{ data: { id: string }[] }>();
+    expect(roles.data.map(({ id }) => id)).not.toContain("role-member");
+    const create = await call("/api/v1/admin/users", {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Pengguna Contoh",
+        email: "internal-baru@contoh.test",
+        roleIds: ["role-member"],
+      }),
+    });
+    expect(create.status).toBe(400);
+    for (const [id, role] of [
+      ["ana", "role-member"],
+      ["member", "role-super-admin"],
+    ]) {
+      await expect(
+        env.DB.prepare("INSERT INTO user_roles (user_id, role_id, granted_at) VALUES (?, ?, 0)")
+          .bind(id, role)
+          .run(),
+      ).rejects.toThrow("user_role_realm_mismatch");
+    }
+  });
+});
+
+it("mengikat pintu pada PKCE agar perubahan cookie tantangan tidak bisa menukar kode", async () => {
+  let issuedVerifier = "";
+  const bound = createApp({
+    authServices: (bindings, request) => ({
+      ...authServices(bindings, request),
+      google: {
+        authorizationUrl: async ({ state, codeVerifier }) => {
+          issuedVerifier = codeVerifier;
+          return `https://google.test/?state=${state}`;
+        },
+        fetchProfile: async (_, { codeVerifier }) => {
+          if (codeVerifier !== issuedVerifier) throw new ExternalServiceError("PKCE tidak cocok.");
+          return ana;
+        },
+      },
+    }),
+  });
+  const start = await bound.request("http://localhost/auth/google/start?door=member", {}, env);
+  const state = new URL(start.headers.get("Location") ?? "").searchParams.get("state");
+  const cookie = cookiesOf(start).replace(/\.member$/, ".internal");
+  expect(cookie).not.toBe(cookiesOf(start));
+  const result = await bound.request(
+    `http://localhost/auth/google/callback?code=kode&state=${state}`,
+    { headers: { Cookie: cookie } },
+    env,
+  );
+  expect(result.headers.get("Location")).toBe("/app/masuk?gagal=gangguan");
+  expect(cookiesOf(result)).not.toMatch(/session=\S/);
 });

@@ -7,11 +7,7 @@ export const meResponseSchema = z.object({
   data: z.object({
     id: z.string(),
     name: z.string(),
-    /**
-     * Boleh kosong hanya sampai server mengirimnya. P4-11 menghapus `.optional()` di PR yang sama
-     * saat server mulai mengirim. Yang kosong tidak pernah berarti member.
-     */
-    realm: realmSchema.optional(),
+    realm: realmSchema,
     /** Nama peran menurut abjad. Hanya untuk tampilan; hak akses dibaca dari izin di bawah. */
     roles: z.array(z.string()),
     permissions: z.array(permissionSchema),

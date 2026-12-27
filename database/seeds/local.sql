@@ -5,7 +5,8 @@ INSERT INTO users (id, realm, email, email_normalized, full_name, created_at, up
   ('seed-user-operations', 'internal', 'operasional@contoh.test', 'operasional@contoh.test', 'Citra (Operasional)', 0, 0),
   ('seed-user-qa', 'internal', 'qa@contoh.test', 'qa@contoh.test', 'Dimas (QA)', 0, 0),
   ('seed-user-marketing', 'internal', 'marketing@contoh.test', 'marketing@contoh.test', 'Eka (Marketing)', 0, 0),
-  ('seed-user-consultant', 'internal', 'konsultan@contoh.test', 'konsultan@contoh.test', 'Farhan (Konsultan)', 0, 0)
+  ('seed-user-consultant', 'internal', 'konsultan@contoh.test', 'konsultan@contoh.test', 'Farhan (Konsultan)', 0, 0),
+  ('seed-user-member', 'member', 'member@contoh.test', 'member@contoh.test', 'Gita (Member)', 0, 0)
 ON CONFLICT DO NOTHING;
 
 INSERT INTO user_roles (user_id, role_id, granted_at) VALUES
@@ -14,7 +15,8 @@ INSERT INTO user_roles (user_id, role_id, granted_at) VALUES
   ('seed-user-operations', 'role-operations', 0),
   ('seed-user-qa', 'role-qa', 0),
   ('seed-user-marketing', 'role-marketing', 0),
-  ('seed-user-consultant', 'role-consultant', 0)
+  ('seed-user-consultant', 'role-consultant', 0),
+  ('seed-user-member', 'role-member', 0)
 ON CONFLICT DO NOTHING;
 
 INSERT INTO master_options (id, set_key, code, label, sort_order, is_active, created_at, updated_at) VALUES

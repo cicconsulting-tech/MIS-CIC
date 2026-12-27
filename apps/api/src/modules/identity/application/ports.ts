@@ -1,13 +1,14 @@
 import type {
-  LoginFailure,
   LoginOptions,
+  MemberDoorFailure,
   Page,
+  Realm,
   Role,
   SessionQuery,
   User,
   UserListQuery,
 } from "@cic/contracts";
-import type { Actor } from "../../../kernel/actor";
+import type { Actor, SessionActor } from "../../../kernel/actor";
 
 export type GoogleProfile = {
   sub: string;
@@ -18,7 +19,7 @@ export type GoogleProfile = {
 };
 
 /** Yang dicatat di audit. Alasan yang hanya ada di sini tidak pernah dikirim ke browser. */
-export type LoginDenial = LoginFailure | "email-tidak-dijamin";
+export type LoginDenial = MemberDoorFailure | "email-tidak-dijamin";
 
 export type LoginChallenge = { state: string; nonce: string; codeVerifier: string };
 
@@ -34,7 +35,7 @@ export interface GoogleLogin {
 
 export type LoginAccount = {
   id: string;
-  realm: "member" | "internal";
+  realm: Realm;
   status: "active" | "disabled";
   googleSub: string | null;
 };
@@ -43,11 +44,12 @@ export type NewSession = {
   userAgent: string | null;
   idHash: string;
   userId: string;
+  realm: Realm;
   now: number;
   expiresAt: number;
 };
 
-export type StoredSession = { actor: Actor; lastSeenAt: number; expiresAt: number };
+export type StoredSession = { actor: SessionActor; lastSeenAt: number; expiresAt: number };
 
 export type SessionKey = { locator: string; idHash: string };
 export type DeviceRow = SessionKey & {
@@ -61,9 +63,16 @@ export interface SessionRepository {
     currentHash: string,
     at: number,
     query: SessionQuery,
+    realm: Realm,
   ): Promise<Page<DeviceRow>>;
-  findActive(userId: string, locator: string, at: number): Promise<SessionKey | null>;
-  revokeOther(userId: string, currentHash: string, targetHash: string, at: number): Promise<void>;
+  findActive(userId: string, locator: string, at: number, realm: Realm): Promise<SessionKey | null>;
+  revokeOther(
+    userId: string,
+    currentHash: string,
+    targetHash: string,
+    at: number,
+    realm: Realm,
+  ): Promise<void>;
   findAccount(sub: string, emailNormalized: string): Promise<LoginAccount | null>;
   /**
    * Membuat sesi, menautkan akun Google, dan mencatat login sebagai satu kesatuan. Melempar
@@ -77,7 +86,7 @@ export interface SessionRepository {
   touch(idHash: string, at: number): Promise<void>;
   revoke(idHash: string, at: number): Promise<void>;
   revokeAll(userId: string, at: number): Promise<void>;
-  listLocalUsers(): Promise<LoginOptions["localUsers"]>;
+  listLocalUsers(realm: Realm): Promise<LoginOptions["localUsers"]>;
 }
 
 export type UserDraft = Omit<User, "roles" | "lastLoginAt"> & {

@@ -13,13 +13,14 @@ import type {
   SessionRepository,
   StoredSession,
 } from "../application/ports";
-import { SESSION_IDLE_MS } from "../domain/session";
+import { sessionIdleMs } from "../domain/session";
 import { sessions, users } from "./identity.schema";
 
 // Sejalan dengan isSessionAlive, termasuk tepat di batas kedaluwarsa.
 const ACTIVE = "user_id = ? AND revoked_at IS NULL AND expires_at > ? AND last_seen_at > ?";
 type SessionRow = {
   user_id: string;
+  realm: LoginAccount["realm"];
   full_name: string;
   last_seen_at: number;
   expires_at: number;
@@ -51,33 +52,31 @@ export class D1SessionRepository implements SessionRepository {
   }
 
   async start(
-    { idHash, userId, now, expiresAt, userAgent }: NewSession,
+    { idHash, userId, realm, now, expiresAt, userAgent }: NewSession,
     googleSub: string | null,
   ): Promise<void> {
     const work = new D1UnitOfWork(this.db);
-    if (googleSub) {
-      // Syaratnya diperiksa database, bukan hanya saat akunnya dibaca: dari dua login pertama yang
-      // bersamaan, hanya satu yang menautkan, dan sesi yang kalah ikut dibatalkan.
-      work.addVersioned(
-        this.#orm
-          .update(users)
-          .set({ googleSub })
-          .where(
-            and(
-              eq(users.id, userId),
-              eq(users.status, "active"),
-              or(isNull(users.googleSub), eq(users.googleSub, googleSub)),
-            ),
+    // Syaratnya diperiksa database, bukan hanya saat akunnya dibaca: dari dua login pertama yang
+    // bersamaan, hanya satu yang menautkan, dan sesi yang kalah ikut dibatalkan.
+    work.addVersioned(
+      this.#orm
+        .update(users)
+        .set({ ...(googleSub ? { googleSub } : {}), lastLoginAt: now })
+        .where(
+          and(
+            eq(users.id, userId),
+            eq(users.status, "active"),
+            eq(users.realm, realm),
+            googleSub ? or(isNull(users.googleSub), eq(users.googleSub, googleSub)) : undefined,
           ),
-      );
-    }
+        ),
+    );
     await work
       .add(
         this.#orm
           .insert(sessions)
           .values({ userAgent, idHash, userId, createdAt: now, lastSeenAt: now, expiresAt }),
       )
-      .add(this.#orm.update(users).set({ lastLoginAt: now }).where(eq(users.id, userId)))
       .add(
         auditLog(this.db, {
           actor: { userId },
@@ -105,13 +104,13 @@ export class D1SessionRepository implements SessionRepository {
   async find(idHash: string): Promise<StoredSession | null> {
     const { results } = await this.db
       .prepare(
-        `SELECT s.user_id, u.full_name, s.last_seen_at, s.expires_at, r.name AS role_name,
+        `SELECT s.user_id, u.realm, u.full_name, s.last_seen_at, s.expires_at, r.name AS role_name,
            rp.permission_key, rp.scope
          FROM sessions s
          JOIN users u ON u.id = s.user_id AND u.status = 'active'
          LEFT JOIN user_roles ur ON ur.user_id = u.id
-         LEFT JOIN roles r ON r.id = ur.role_id
-         LEFT JOIN role_permissions rp ON rp.role_id = ur.role_id
+         LEFT JOIN roles r ON r.id = ur.role_id AND r.realm = u.realm
+         LEFT JOIN role_permissions rp ON rp.role_id = r.id
          WHERE s.id_hash = ? AND s.revoked_at IS NULL`,
       )
       .bind(idHash)
@@ -128,6 +127,7 @@ export class D1SessionRepository implements SessionRepository {
     return {
       actor: {
         userId: first.user_id,
+        realm: first.realm,
         name: first.full_name,
         roles: [
           ...new Set(results.flatMap(({ role_name }) => (role_name === null ? [] : [role_name]))),
@@ -165,12 +165,13 @@ export class D1SessionRepository implements SessionRepository {
     currentHash: string,
     at: number,
     { page, pageSize }: SessionQuery,
+    realm: LoginAccount["realm"],
   ) {
     const active = and(
       eq(sessions.userId, userId),
       isNull(sessions.revokedAt),
       gt(sessions.expiresAt, at),
-      gt(sessions.lastSeenAt, at - SESSION_IDLE_MS),
+      gt(sessions.lastSeenAt, at - sessionIdleMs(realm)),
     );
     const [data, totals] = await this.#orm.batch([
       this.#orm
@@ -191,16 +192,22 @@ export class D1SessionRepository implements SessionRepository {
     return { data, meta: { page, pageSize, total: totals[0]?.total ?? 0 } };
   }
 
-  async findActive(userId: string, locator: string, at: number) {
+  async findActive(userId: string, locator: string, at: number, realm: LoginAccount["realm"]) {
     return this.db
       .prepare(`SELECT CAST(rowid AS TEXT) AS locator,id_hash AS idHash
       FROM sessions WHERE ${ACTIVE} AND rowid = ? LIMIT 1`)
-      .bind(userId, at, at - SESSION_IDLE_MS, locator)
+      .bind(userId, at, at - sessionIdleMs(realm), locator)
       .first<SessionKey>();
   }
 
-  async revokeOther(userId: string, currentHash: string, targetHash: string, at: number) {
-    const args = [userId, at, at - SESSION_IDLE_MS];
+  async revokeOther(
+    userId: string,
+    currentHash: string,
+    targetHash: string,
+    at: number,
+    realm: LoginAccount["realm"],
+  ) {
+    const args = [userId, at, at - sessionIdleMs(realm)];
     try {
       await new D1UnitOfWork(this.db)
         .addVersioned(
@@ -227,11 +234,11 @@ export class D1SessionRepository implements SessionRepository {
     }
   }
 
-  async listLocalUsers() {
+  async listLocalUsers(realm: LoginAccount["realm"] = "internal") {
     return this.#orm
       .select({ id: users.id, name: users.fullName })
       .from(users)
-      .where(and(eq(users.realm, "internal"), eq(users.status, "active")))
+      .where(and(eq(users.realm, realm), eq(users.status, "active")))
       .orderBy(users.fullName)
       .limit(20);
   }

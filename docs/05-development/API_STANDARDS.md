@@ -144,7 +144,7 @@ sesi peminta. Respons memakai `Cache-Control: no-store`.
   - `PATCH /api/v1/me/consultant-profile` (`consultants.manage`): hanya `nickname`, `cityCode`, `currentActivity`, `phoneE164`, dan `personalMeetingUrl`, dengan `version`. Kolom lain 400.
   - `PUT /api/v1/me/consultant-profile/availability` (`consultants.manage`): `{ version, isAvailable }`.
   - Keduanya wajib membawa `X-Expected-Actor`. Tanpa profil 404, versi usang 409, profil terarsip 422.
-- `GET /api/v1/me` mengirim `scopes`, cakupan terluas setiap izin pengguna itu sendiri, dan `ownPermissions`, izin yang juga diberikan dengan cakupan `own`. Keduanya hanya untuk tampilan.
+- `GET /api/v1/me` mengirim `scopes`, cakupan terluas setiap izin pengguna itu sendiri, dan `ownPermissions`, izin yang juga diberikan dengan cakupan `own`. `roles` berisi nama peran menurut abjad. Ketiganya hanya untuk tampilan.
 - Scope `own` (Konsultan): rincian dijawab 404; membuat, menautkan, dan daftar akun dijawab 403. Profil sendiri lewat alamat di atas.
 
 ## 12. Klien (P4-04 sampai P4-06)

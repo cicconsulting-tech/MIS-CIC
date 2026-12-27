@@ -28,7 +28,6 @@ describe("Perangkat masuk", () => {
     const trigger = await screen.findByRole("button", { name: "Menu akun Alya" });
     trigger.focus();
     await user.keyboard("{Enter}");
-    await user.tab({ shift: true });
     const link = screen.getByRole("link", { name: "Perangkat masuk" });
     expect(document.activeElement).toBe(link);
     expect(link.getAttribute("href")).toBe("/app/perangkat");

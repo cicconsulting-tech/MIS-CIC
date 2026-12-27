@@ -6,12 +6,16 @@ import { BAR_ITEMS, type NavigationItem } from "./navigation";
 
 const isEnd = (to: string) => to === "/app";
 
+/** Ukuran dan jarak item menu samping di desktop. Dipakai juga tombol Keluar di bawahnya. */
+export const SIDEBAR_ITEM =
+  "desktop:min-h-10.5 desktop:gap-3 desktop:rounded-control desktop:px-3 desktop:py-2";
+
 /** Selain warna, menu aktif ditandai latar dan huruf tebal, serta `aria-current` dari NavLink. */
 const itemClass = ({ isActive }: { isActive: boolean }) =>
   [
     "flex items-center",
     "max-desktop:min-h-14 max-desktop:flex-col max-desktop:justify-center max-desktop:gap-1 max-desktop:rounded-xl max-desktop:px-0.5 max-desktop:text-xs",
-    "desktop:min-h-10.5 desktop:gap-3 desktop:rounded-control desktop:px-3 desktop:py-2",
+    SIDEBAR_ITEM,
     isActive
       ? "bg-brand-soft font-semibold text-brand"
       : "font-medium text-ink-soft hover:bg-canvas hover:text-ink",

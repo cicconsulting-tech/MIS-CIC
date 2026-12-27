@@ -1,8 +1,9 @@
 import { meResponseSchema, type Permission, type Scope } from "@cic/contracts";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGetUnbound, authPost } from "@/lib/api-client";
 
 const ME = ["me"];
+const LOGOUT = ["logout"];
 
 /** Pengguna yang sedang login. Error 401 berarti belum login. */
 export function useMe() {
@@ -28,9 +29,15 @@ export function useCan(): (permission: Permission, scope?: Scope) => boolean {
   };
 }
 
+/**
+ * Keluar. Tombolnya ada di menu samping dan, di HP, di menu akun; keduanya memakai proses yang sama,
+ * jadi yang sudah berjalan tidak dikirim lagi dan kedua tombol ikut nonaktif.
+ */
 export function useLogout() {
   const client = useQueryClient();
-  return useMutation({
+  const running = useIsMutating({ mutationKey: LOGOUT }) > 0;
+  const { mutate, isSuccess } = useMutation({
+    mutationKey: LOGOUT,
     mutationFn: () => authPost("/logout"),
     // Data pengguna sebelumnya tidak boleh tertinggal di layar atau di memori.
     onSuccess: () => {
@@ -38,4 +45,11 @@ export function useLogout() {
       window.location.assign("/app/masuk");
     },
   });
+  return {
+    logout: () => {
+      if (client.isMutating({ mutationKey: LOGOUT }) === 0) mutate();
+    },
+    // Tetap nonaktif sesudah berhasil, sampai halamannya berganti.
+    pending: running || isSuccess,
+  };
 }

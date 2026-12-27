@@ -42,11 +42,12 @@ export function createIdentityRoutes(services: (env: Env) => IdentityServices): 
 
   return new Hono<HttpEnv>()
     .get("/me", (c) => {
-      const { userId, name, permissions, ownPermissions = [] } = c.get("actor");
+      const { userId, name, roles = [], permissions, ownPermissions = [] } = c.get("actor");
       const body: MeResponse = {
         data: {
           id: userId,
           name,
+          roles: [...roles],
           permissions: [...permissions.keys()],
           scopes: Object.fromEntries(permissions),
           ownPermissions: [...ownPermissions],

@@ -70,6 +70,7 @@ describe("login Google", () => {
     expect(data).toEqual({
       id: "ana",
       name: "Nama ana",
+      roles: ["Super Admin"],
       permissions: expect.arrayContaining(["users.manage", "master-data.manage"]),
       scopes: expect.objectContaining({ "users.manage": "all", "consultants.manage": "all" }),
       ownPermissions: [],

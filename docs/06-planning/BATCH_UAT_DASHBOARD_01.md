@@ -32,6 +32,7 @@ Satu-satunya daftar yang dijalankan di akhir sprint. Sisa [Batch UAT M1](BATCH_U
 | U11 | Expertise: bandingkan donat dengan Database Konsultan; ubah satu konsultan menjadi tidak bersedia | Setiap angka sama dengan daftar tersaring dan ikut berkurang; semua kategori ditambah Lainnya sama dengan jumlah penetapan; warna donat tampil | Baru, DSH-02 | |
 | U12 | Buka aplikasi sebelum pemasangan, biarkan tabnya, lalu buka menu lain sesudah pemasangan | Tampil pesan untuk memuat ulang halaman, tanpa data dan tanpa permintaan berulang; sesudah dimuat ulang normal | Baru, TD-26. Tab dibuka **sebelum** pemasangan | |
 | U13 | Setiap peran membuka semua menunya, satu rincian klien, dan satu rincian konsultan; Operasional membuka formulir tambah klien dan konsultan. Di CRM: **Muat lagi** sampai 50, lalu ganti akun selagi **Muat lagi** tertahan | Semua data dan pilihannya tampil sesuai peran, tanpa pesan memuat ulang; jawaban akun lama tidak tampil | A1, A7, serta bagian membaca dari M2, D3, dan D4, karena TD-26 mengubah cara membaca | |
+| U14 | Sesudah UIF-02 terpasang: Keluar dari menu samping di desktop dan dari menu akun di HP; ubah peran satu akun lalu kembali ke tabnya | Kembali ke halaman masuk, dan tombol Kembali tidak menampilkan data; peran di bawah nama mengikuti perubahan | Baru, UIF-02 | |
 
 ## 3. Bagian pemilik: satu sesi browser dan Cloudflare
 

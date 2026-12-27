@@ -274,7 +274,6 @@ describe("rincian pribadi tidak tertinggal setelah hak akses berubah", () => {
     act(() => void client.invalidateQueries({ queryKey: ["consultants"] }));
     await waitFor(() => expect(client.isFetching({ queryKey: ["consultants"] })).toBe(1));
     const answerOldRequest = late;
-    await userEvent.click(screen.getByRole("button", { name: "Menu akun Alya", hidden: true }));
     await userEvent.click(screen.getByRole("button", { name: "Keluar", hidden: true }));
     await waitFor(() => expect(window.location.assign).toHaveBeenCalledWith("/app/masuk"));
     await act(async () => answerOldRequest(json(privateDetail)));

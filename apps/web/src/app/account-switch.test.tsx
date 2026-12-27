@@ -132,9 +132,10 @@ describe.each([
 it("menu akun yang terbuka di header ikut tertutup", async () => {
   const app = open("/app/perangkat");
   await click("Menu akun Orang a");
-  expect(screen.getByRole("button", { name: "Keluar" })).toBeTruthy();
+  const links = () => screen.queryAllByRole("link", { name: "Perangkat masuk" });
+  expect(links()).toHaveLength(1);
   await app.switchTo("b");
-  expect(screen.queryByRole("button", { name: "Keluar" })).toBeNull();
+  expect(links()).toHaveLength(0);
 });
 
 it.each([

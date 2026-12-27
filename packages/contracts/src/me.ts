@@ -6,6 +6,8 @@ export const meResponseSchema = z.object({
   data: z.object({
     id: z.string(),
     name: z.string(),
+    /** Nama peran menurut abjad. Hanya untuk tampilan; hak akses dibaca dari izin di bawah. */
+    roles: z.array(z.string()),
     permissions: z.array(permissionSchema),
     /** Cakupan setiap izin di atas. Hanya untuk tampilan; API memeriksanya sendiri. */
     scopes: z.partialRecord(permissionSchema, scopeSchema),

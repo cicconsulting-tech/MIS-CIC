@@ -373,19 +373,19 @@ Dihitung dengan rumus WCAG dari nilai token, pada pasangan yang benar-benar dire
 
 | Bagian | Desktop (861 px ke atas) | HP dan tablet (860 px ke bawah) |
 |---|---|---|
-| Menu utama | Menu samping 240 px, menempel di atas dan bergulir sendiri bila tinggi layar kurang. Merek teks "CORe ISEC" (`brand`, Montserrat 800, 18 px) dan "CONSULTING" (`accent-ink`, 12 px tebal). Item 42 px, ikon 18 px | Bilah bawah tetap, latar `surface` 95% dengan blur, ruang aman bawah (`pb-safe`). Item 56 px, ikon 22 px, label dipotong dengan elipsis bila panjang. Empat menu pertama; sisanya lewat **Lainnya** |
-| Header | Menempel di atas; menu akun di kanan (avatar, nama, panah) | Merek singkat "CORe ISEC" di kiri; menu akun hanya avatar (44 × 44 px) |
+| Menu utama | Menu samping 240 px setinggi layar, dalam tiga bagian: merek, menu, dan bagian bawah berisi **Keluar** di bawah garis pemisah. Hanya menunya yang bergulir bila tinggi layar kurang; Keluar selalu terlihat. Merek teks "CORe ISEC" (`brand`, Montserrat 800, 18 px) dan "CONSULTING" (`accent-ink`, 12 px tebal). Item 42 px, ikon 18 px | Bilah bawah tetap, latar `surface` 95% dengan blur, ruang aman bawah (`pb-safe`). Item 56 px, ikon 22 px, label dipotong dengan elipsis bila panjang. Empat menu pertama; sisanya lewat **Lainnya** |
+| Header | Menempel di atas; menu akun di kanan (avatar, nama, peran 12 px `ink-soft` di bawahnya, panah) | Merek singkat "CORe ISEC" di kiri; menu akun hanya avatar (44 × 44 px); peran dan **Keluar** ada di dalamnya |
 | Isi | Padding 28 px atas dan 32 px samping; lebar maksimum `max-w-page` (1280 px, V-10), rata kiri seperti prototipe | Padding 18 px atas dan 14 px samping; ruang bawah `pb-nav` (76 px ditambah ruang aman) agar tidak tertutup bilah bawah |
 
 Menu aktif ditandai latar `brand-soft`, teks `brand`, **huruf tebal**, dan `aria-current="page"`. Tidak ada penanda yang hanya berupa warna, dan oranye tidak dipakai untuk menu aktif.
 
 Menu **Lainnya** memakai `Dialog` dari 2B.2, yang di HP sudah menjadi bottom sheet. Isinya kisi tiga kolom. Fokus kembali ke tombol Lainnya setelah ditutup.
 
-Menu akun memakai pola tombol pembuka (disclosure), bukan `role="menu"`, karena isinya hanya Keluar:
-- terbuka dengan Enter atau Spasi, dan fokus langsung ke Keluar;
+Menu akun memakai pola tombol pembuka (disclosure), bukan `role="menu"`. Isinya nama, peran, Perangkat masuk, dan Keluar khusus HP:
+- terbuka dengan Enter atau Spasi, dan fokus langsung ke isi pertamanya;
 - tertutup dengan Esc (fokus kembali ke tombol), dengan klik di luar, atau saat fokus pindah ke luar.
 
-Peran **tidak** ditampilkan, karena `/me` belum mengirimnya. Label peran juga tidak ditulis langsung di kode.
+Nama peran datang dari `/me`, tidak pernah ditulis di kode. Beberapa peran dipisah koma; di header dipotong dengan elipsis, dan lengkap di dalam menu akun.
 
 Prototipe tidak punya kelompok menu (menunya satu daftar), jadi kelompok menu tidak dibuat. Menu juga tidak bisa diciutkan, karena itu tidak ada di prototipe maupun rencana.
 
@@ -403,6 +403,7 @@ Prototipe tidak punya kelompok menu (menunya satu daftar), jadi kelompok menu ti
 | Panah menu akun, ikon (ink-soft di putih) | 4,94 | Lulus (3:1) |
 | Keluar (danger-strong di putih) | 6,57 | Lulus (4,5:1) |
 | Keluar saat hover (danger-strong di canvas) | 6,13 | Lulus (4,5:1) |
+| Keluar di menu samping dan peran (ink-soft di putih) | 4,94 | Lulus (4,5:1) |
 | Lainnya: item (ink di putih) | 17,14 | Lulus (4,5:1) |
 | Lainnya: ikon (brand-strong di putih) | 6,16 | Lulus (3:1) |
 | Lainnya: batas item aktif (brand-strong di putih) | 6,16 | Lulus (3:1) |

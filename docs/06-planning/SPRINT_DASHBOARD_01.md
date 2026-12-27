@@ -12,6 +12,7 @@
 | DSH-02 Penyelarasan prototype: Agenda Terdekat, Perjalanan Klien, dan Expertise Konsultan | Claude | `feature/dashboard-prototype-alignment` | Tinggi: hak akses pada data gabungan | **Integrated**, PR #139, `ce73256` |
 | WNW-01 What's New dan integrasi header | Codex | `feature/whats-new` | Sedang: tampilan dan LocalStorage, tanpa data pribadi | **Integrated**, PR #136, `f4b04d2` |
 | UIF-01 Perbaikan favicon yang masih salah | Codex | `fix/favicon-branding` | Rendah | **Integrated**, PR #138, `1fdd353` |
+| UIF-02 Keluar di bawah menu samping, dan peran di bawah nama akun | Claude, atas permintaan pemilik proyek; termasuk `AppLayout.tsx` dan `DashboardLayout` | `feature/sidebar-logout-account-role` | Tinggi: menyentuh sesi dan jawaban `/me` | Menunggu tinjauan silang Codex. **Bukan** bagian kandidat rilis keamanan `22f0af5` |
 
 **Commit sprint:** `ce732561bbb12453b971601b31d5ab3c65d69558` di `development`, memuat keempat tugas. [CI integrasinya](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/52019213356) lulus. Belum dipasang di lingkungan mana pun.
 

@@ -282,6 +282,7 @@ Profil pendaftar umum dari landing page.
 |---|---|---|---|---|---|
 | id | TEXT | tidak | - | PK | UUIDv7 |
 | user_id | TEXT | tidak | - | FK users, U | Akun login, satu banding satu |
+| list_key | TEXT | tidak | acak | U | 32 heksadesimal acak untuk urutan kedua. Tidak memuat waktu, tidak bisa diubah, dan tidak pernah dikirim |
 | city_code | TEXT | tidak | - | FK cities | Kota atau kabupaten |
 | district_name | TEXT | tidak | - | - | Kecamatan, teks bebas |
 | business_name | TEXT | tidak | - | - | Nama bisnis saat mendaftar |
@@ -342,7 +343,7 @@ Usaha calon klien atau klien. Pembagian kolom per izin mengikuti `modules/client
 |---|---|---|---|---|---|
 | id | TEXT | tidak | - | PK | UUIDv7 |
 | code | TEXT | tidak | - | U | CIC-C-0001 |
-| member_id | TEXT | ya | - | FK members, U | Akun member pemilik; NULL bila belum punya akun. Belum ada di `0007`; ditambahkan di `0012` |
+| member_id | TEXT | ya | - | FK members, U | Akun member pemilik; NULL bila belum punya akun. Belum ada di `0007`; ditambahkan di `0013` |
 | owner_name | TEXT | tidak | - | - | [identity] Nama owner |
 | owner_phone_e164 | TEXT | tidak | - | - | [identitas] Nomor WA owner. Boleh sama untuk beberapa usaha |
 | owner_position | TEXT | ya | - | - | [identity] Jabatan di bisnis |
@@ -429,6 +430,7 @@ Izin konsultan membuka satu klien, terikat pada satu proyek.
 | client_id | TEXT | tidak | - | FK clients | Klien yang dibuka |
 | user_id | TEXT | tidak | - | FK users | Penerima delegasi |
 | project_id | TEXT | tidak | - | FK projects | Alasan akses; akses mati saat proyek selesai |
+| grant_reason | TEXT | tidak | - | - | Alasan memberi akses |
 | granted_by | TEXT | tidak | - | FK users | Pemberi izin |
 | granted_at | INTEGER | tidak | - | - | Waktu diberikan |
 | expires_at | INTEGER | ya | - | - | Batas waktu opsional |
@@ -436,7 +438,7 @@ Izin konsultan membuka satu klien, terikat pada satu proyek.
 | revoked_by | TEXT | ya | - | FK users | Pencabut; NULL bila otomatis |
 | revoke_reason | TEXT | ya | - | - | Alasan pencabutan |
 
-unik (user_id, client_id, project_id) bila `revoked_at IS NULL`; index ix_delegations_project (project_id) bila `revoked_at IS NULL`.
+unik (user_id, client_id, project_id) bila `revoked_at IS NULL`; index ix_delegations_project (project_id) bila `revoked_at IS NULL`. Trigger: penerimanya anggota aktif proyek klien itu; isinya tetap; dicabut sendiri saat proyek ditutup atau anggotanya keluar.
 
 ### client_delegation_groups
 
@@ -445,7 +447,7 @@ Kelompok data yang dicentang untuk satu delegasi.
 | Kolom | Tipe | Null | Default | Kunci | Keterangan |
 |---|---|---|---|---|---|
 | delegation_id | TEXT | tidak | - | PK, FK client_delegations | Delegasi |
-| field_group | TEXT | tidak | - | PK | Kelompok data yang boleh dilihat. Nilai: `identity`, `business`, `operations`, `performance` |
+| field_group | TEXT | tidak | - | PK | Kelompok data yang boleh dilihat. Nilai: `identity`, `business`, `staffing`, `operations`, `performance`. Keuangan ditolak database |
 
 ### consultation_requests
 
@@ -671,20 +673,23 @@ Ruang Proyek. Program dan tahap diturunkan dari assignments.
 |---|---|---|---|---|---|
 | id | TEXT | tidak | - | PK | UUIDv7 |
 | code | TEXT | tidak | - | U | CIC-PRJ-2026-0001 |
+| type | TEXT | tidak | - | - | `assessment` atau `engagement`; tidak bisa diubah |
+| origin_project_id | TEXT | ya | - | FK projects | Proyek assessment asal; hanya untuk `engagement` |
 | name | TEXT | tidak | - | - | Nama proyek |
 | client_id | TEXT | tidak | - | FK clients | Klien |
 | status | TEXT | tidak | `'preparation'` | - | Status proyek. Nilai: `preparation`, `running`, `on_hold`, `completed`, `cancelled` |
 | starts_on | TEXT | ya | - | - | Tanggal mulai |
 | target_ends_on | TEXT | ya | - | - | Target selesai |
 | closed_at | INTEGER | ya | - | - | Waktu selesai atau batal; mematikan semua akses turunan |
-| drive_folder_id | TEXT | ya | - | - | ID folder proyek di Google Drive |
-| idempotency_key | TEXT | tidak | - | U | Mencegah proyek ganda |
+| status_reason | TEXT | ya | - | - | Wajib untuk `on_hold` dan `cancelled` |
+| admin_confirmed_by, admin_confirmed_at, admin_note, admin_evidence_ref | TEXT, INTEGER, TEXT, TEXT | ya | - | FK users | Konfirmasi administrasi; tiga yang pertama wajib untuk `engagement` (Q-55) |
+| idempotency_key | TEXT | tidak | - | U bersama created_by | Mencegah proyek ganda |
 | created_by | TEXT | tidak | - | FK users | Pembuat |
 | created_at | INTEGER | tidak | - | - | Waktu dibuat |
 | updated_at | INTEGER | tidak | - | - | Waktu diubah |
 | version | INTEGER | tidak | `1` | - | Optimistic locking |
 
-index ix_projects_status (status, created_at); index ix_projects_client (client_id).
+index ix_projects_created (created_at, id); index ix_projects_status (status, created_at, id); index ix_projects_client (client_id). Trigger: asal-usulnya tetap, yang ditutup tidak berubah lagi, dan tidak bisa dihapus.
 
 ### project_members
 
@@ -695,12 +700,20 @@ Peran di dalam proyek, terpisah dari peran sistem.
 | id | TEXT | tidak | - | PK | UUIDv7 |
 | project_id | TEXT | tidak | - | FK projects, U | Proyek |
 | user_id | TEXT | tidak | - | FK users | Anggota |
-| project_role | TEXT | tidak | - | - | Peran proyek. Nilai: `lead`, `pic`, `consultant`, `qa` |
+| project_role | TEXT | tidak | - | - | FK project_roles. Isinya `lead`, `consultant`, `qa`; peran lain menunggu Q-54 |
 | added_by | TEXT | tidak | - | FK users | Penambah |
 | joined_at | INTEGER | tidak | - | - | Waktu masuk |
 | left_at | INTEGER | ya | - | - | Waktu keluar; NULL berarti masih aktif |
 
-unik (project_id) bila `project_role = 'lead' AND left_at IS NULL`; unik (project_id, user_id) bila `left_at IS NULL`; index ix_project_members_user (user_id) bila `left_at IS NULL`.
+unik (project_id) bila `project_role = 'lead' AND left_at IS NULL`; unik (project_id, user_id) bila `left_at IS NULL`; index ix_project_members_user (user_id, project_id) bila `left_at IS NULL`. Baris hanya bisa ditutup, tidak diubah atau dihapus.
+
+### project_roles
+
+Daftar peran proyek: `key` (PK) dan `name`. Haknya ada di kode.
+
+### client_access_days
+
+Penanda pembukaan data klien, satu baris per `user_id`, `project_id`, `client_id`, `field_group`, dan `day_on` (WIB), ditambah `opened_at`. Dipakai mulai P6-02 dan P6-03 (Q-52).
 
 ### task_templates
 

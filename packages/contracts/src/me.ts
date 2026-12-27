@@ -1,11 +1,13 @@
 import { z } from "zod";
 import { listQuerySchema, pageSchema } from "./list";
 import { permissionSchema, scopeSchema } from "./permissions";
+import { realmSchema } from "./realm";
 
 export const meResponseSchema = z.object({
   data: z.object({
     id: z.string(),
     name: z.string(),
+    realm: realmSchema,
     /** Nama peran menurut abjad. Hanya untuk tampilan; hak akses dibaca dari izin di bawah. */
     roles: z.array(z.string()),
     permissions: z.array(permissionSchema),

@@ -22,6 +22,7 @@ export const roles = sqliteTable("roles", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   isCentral: integer("is_central", { mode: "boolean" }).notNull(),
+  realm: text("realm", { enum: ["member", "internal"] }).notNull(),
 });
 
 export const userRoles = sqliteTable(

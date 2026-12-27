@@ -109,6 +109,23 @@ import { D1OptionRepository } from "./modules/master-data/infrastructure/d1-opti
 import { D1RegionRepository } from "./modules/master-data/infrastructure/d1-region-repository";
 import type { MasterDataServices } from "./modules/master-data/presentation/master-data.routes";
 import type { RegionServices } from "./modules/master-data/presentation/regions.routes";
+import {
+  createAddProjectMember,
+  createChangeProjectLead,
+  createChangeProjectStatus,
+  createRemoveProjectMember,
+  createUpdateProject,
+} from "./modules/projects/application/change-project";
+import { createCreateProject } from "./modules/projects/application/create-project";
+import {
+  createGetProject,
+  createListProjectCandidates,
+  createListProjectClients,
+  createListProjects,
+} from "./modules/projects/application/read-projects";
+import { D1ProjectReader } from "./modules/projects/infrastructure/d1-project-reader";
+import { D1ProjectWriter } from "./modules/projects/infrastructure/d1-project-writer";
+import type { ProjectServices } from "./modules/projects/presentation/projects.routes";
 import { createGetDashboardSummary } from "./modules/reporting/application/get-dashboard-summary";
 import type { DashboardServices } from "./modules/reporting/presentation/dashboard.routes";
 import { createCheckHealth } from "./modules/system/application/check-health";
@@ -137,7 +154,10 @@ export function authServices(env: Env, request: Request): AuthServices {
     google: config.google && new GoogleOAuthLogin(config.google),
     loginWithGoogle: createLoginWithGoogle(deps),
     local: isLocalRequest(config, request)
-      ? { listUsers: () => deps.sessions.listLocalUsers(), login: createLoginAsLocalUser(deps) }
+      ? {
+          listUsers: (realm) => deps.sessions.listLocalUsers(realm),
+          login: createLoginAsLocalUser(deps),
+        }
       : null,
     logout: createLogout(deps),
   };
@@ -227,6 +247,23 @@ export function crmServices(env: Env): CrmServices {
     updateStage: createUpdateCrmStage(deps),
     updateColumn: createUpdateCrmColumn(deps),
     orderColumns: createOrderCrmColumns(deps),
+  };
+}
+
+export function projectServices(env: Env): ProjectServices {
+  const reader = new D1ProjectReader(env.DB);
+  const writing = { projects: new D1ProjectWriter(env.DB), newId: uuidV7, now };
+  return {
+    listProjects: createListProjects({ reader }),
+    getProject: createGetProject({ reader }),
+    listClients: createListProjectClients({ reader }),
+    listCandidates: createListProjectCandidates({ reader }),
+    createProject: createCreateProject({ ...writing, dateOf: dateInWib }),
+    updateProject: createUpdateProject(writing),
+    changeStatus: createChangeProjectStatus(writing),
+    addMember: createAddProjectMember(writing),
+    removeMember: createRemoveProjectMember(writing),
+    changeLead: createChangeProjectLead(writing),
   };
 }
 

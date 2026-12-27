@@ -436,6 +436,8 @@ describe("izin per peran (2B)", () => {
       "clients.archive": "SO",
       "clients.export": "SMO",
       "crm-stages.manage": "S",
+      // Memberi delegasi di dalam proyek (SPRINT_MEMBER_PROJECT bagian 5).
+      "clients.delegate": "SO",
     };
     const letters = { S: "super-admin", M: "management", O: "operations", Q: "qa", K: "marketing" };
     const planned = Object.entries(MATRIX).flatMap(([permission, roles]) =>

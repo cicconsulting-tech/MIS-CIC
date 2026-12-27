@@ -91,6 +91,24 @@ const CLIENT_FIELDS: Record<string, string> = {
   picUserId: "PIC",
 };
 
+const PROJECT_TYPES: Record<string, string> = {
+  assessment: "Pra-assessment",
+  engagement: "Pendampingan",
+};
+const PROJECT_STATUS: Record<string, string> = {
+  preparation: "Persiapan",
+  running: "Berjalan",
+  on_hold: "Ditunda",
+  completed: "Selesai",
+  cancelled: "Dibatalkan",
+};
+const PROJECT_ROLES: Record<string, string> = { lead: "Ketua", consultant: "Konsultan", qa: "QA" };
+const PROJECT_FIELDS: Record<string, string> = {
+  name: "Nama proyek",
+  startsOn: "Tanggal mulai",
+  targetEndsOn: "Target selesai",
+};
+
 const EXPORT_SORTS: Record<string, string> = {
   "code:asc": "Kode",
   "name:asc": "Nama A\u2013Z",
@@ -185,6 +203,20 @@ export function auditDetails(
     case "client.followup-completed":
       if (typeof metadata.hasNext === "boolean")
         add("Jadwal berikutnya", metadata.hasNext ? "Ada" : "Tidak ada");
+      break;
+    case "project.created":
+      add("Jenis", known(PROJECT_TYPES, metadata.type));
+      break;
+    case "project.updated":
+      add("Diubah", fieldNames(PROJECT_FIELDS, metadata.fields));
+      break;
+    case "project.status-changed":
+      add("Dari", known(PROJECT_STATUS, metadata.from));
+      add("Ke", known(PROJECT_STATUS, metadata.to));
+      break;
+    case "project.member-added":
+    case "project.member-removed":
+      add("Peran", known(PROJECT_ROLES, metadata.role));
       break;
     case "crm-stage.updated":
       add("Nama", shortText(metadata.label));

@@ -309,5 +309,7 @@ it("/me mengirim cakupan terluas untuk setiap izin", async () => {
     "clients.read": "all",
     "clients.staffing.read": "all",
     "clients.operations.read": "all",
+    // Hanya proyek yang diikutinya, sejak migration 0012.
+    "projects.read": "assigned",
   });
 });

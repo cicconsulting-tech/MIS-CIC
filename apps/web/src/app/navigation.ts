@@ -2,6 +2,7 @@ import type { Permission, Scope } from "@cic/contracts";
 import {
   Activity,
   Building2,
+  FolderKanban,
   History,
   House,
   ListChecks,
@@ -46,6 +47,13 @@ export const navigation: NavigationItem[] = [
     label: "CRM",
     icon: SquareKanban,
     permission: "clients.read",
+    scope: "all",
+  },
+  {
+    to: "/app/proyek",
+    label: "Proyek",
+    icon: FolderKanban,
+    permission: "projects.read",
     scope: "all",
   },
   { to: "/app/pengguna", label: "Pengguna", icon: Users, permission: "users.manage" },

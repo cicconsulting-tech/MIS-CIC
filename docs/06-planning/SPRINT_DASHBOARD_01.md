@@ -151,7 +151,7 @@ Berurutan. Satu langkah yang belum terpenuhi menahan langkah sesudahnya.
 | 6 | Runner UAT mengirim `X-Expected-Actor` di setiap GET | ✅ Disiapkan Codex, dan dipakai untuk U13 | – |
 | 7 | [Pemeriksaan sebelum memasang](#sebelum-memasang), lalu persetujuan pemasangan | ✅ Disetujui dan dijalankan pemilik proyek. Bookmark D1 belum dilaporkan | – |
 | 8 | Pemasangan development, lalu smoke test | ✅ `22f0af5`, lalu `e73e1b1` ([run 52046096753](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/52046096753)); smoke test 8 dari 8 | – |
-| 9 | [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md), satu putaran perbaikan, dan uji ulang yang terdampak saja | ⬜ U2, U3, dan U13 lulus menurut Codex. **U6, U14, dan O1 belum selesai**, begitu juga sisanya | Bersama |
+| 9 | [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md), satu putaran perbaikan, dan uji ulang yang terdampak saja | ⬜ U2, U3, U13, dan U14 lulus menurut Codex. **U6 dan O1 belum selesai**, begitu juga sisanya | Bersama |
 | 10 | Status Verified, dan TD yang sudah diperbaiki ditutup | ⬜ | Claude; disetujui pemilik proyek |
 
 ### Sebelum memasang

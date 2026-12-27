@@ -6,7 +6,7 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap se
 
 ## Fokus
 
-**[Sprint Dashboard-01](SPRINT_DASHBOARD_01.md):** semua tugas, perbaikan, dan UIF-02 (PR #147) **Integrated** di `e73e1b1` dan **Deployed** di development. **Belum Verified:** U6, U14, O1, dan sisa [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md) belum selesai. Isi yang sama sudah dipasang pemilik proyek di production sebagai `8b4188e`; lihat Lingkungan. Sprint berikutnya memakai sprint paralel; Member Management dan Project Management masih perencanaan.
+**[Sprint Dashboard-01](SPRINT_DASHBOARD_01.md):** semua tugas, perbaikan, dan UIF-02 (PR #147) **Integrated** di `e73e1b1` dan **Deployed** di development. **Belum Verified:** U6, O1, dan sisa [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md) belum selesai. Isi yang sama sudah dipasang pemilik proyek di production sebagai `8b4188e`; lihat Lingkungan. Sprint berikutnya memakai sprint paralel; Member Management dan Project Management masih perencanaan.
 
 **[Early Operational Release (EOR)](EARLY_OPERATIONAL_RELEASE.md):** siap teknis 7–8 Januari 2027; data asli 11–15 Januari 2027, sementara, sesudah semua syaratnya terpenuhi.
 

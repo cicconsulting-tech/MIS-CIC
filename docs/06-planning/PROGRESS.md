@@ -6,7 +6,7 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap se
 
 ## Fokus
 
-**[Sprint Dashboard-01](SPRINT_DASHBOARD_01.md):** semua tugas dan perbaikannya (PR #142, #143, dan #144) **Integrated** di `5d8ff6a` dengan CI hijau. Semua tinjauannya GO, termasuk TD-26, dan regresi penuh lulus. [Langkah berikutnya](SPRINT_DASHBOARD_01.md#akhir-sprint): runner UAT disesuaikan, satu pemasangan development atas persetujuan pemilik proyek, dan [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md). GO yang sudah ada berlaku untuk ruang lingkup kode, bukan kesiapan rilis. `main` (`d01083b`) belum memuat perbaikan H1 dan TD-26, jadi **bukan kandidat rilis**. Sprint berikutnya memakai sprint paralel; Member Management belum dimulai.
+**[Sprint Dashboard-01](SPRINT_DASHBOARD_01.md):** semua tugas, perbaikan, dan UIF-02 (PR #147) **Integrated** di `e73e1b1` dan **Deployed** di development. **Belum Verified:** U6, O1, dan sisa [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md) belum selesai. Isi yang sama sudah dipasang pemilik proyek di production sebagai `8b4188e`; lihat Lingkungan. Sprint berikutnya memakai sprint paralel; Member Management dan Project Management masih perencanaan.
 
 **[Early Operational Release (EOR)](EARLY_OPERATIONAL_RELEASE.md):** siap teknis 7–8 Januari 2027; data asli 11–15 Januari 2027, sementara, sesudah semua syaratnya terpenuhi.
 
@@ -26,12 +26,12 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap se
 
 | Lingkungan | Commit | Keadaan |
 |---|---|---|
-| Development | `097bb7d` | Data fiktif. Migration sampai `0010`. Batch UAT M1 dijalankan di `0e289db`; PR #128, #129, dan #131 sampai #133 sesudahnya belum diuji di sana |
-| Production | `f9967f4` | **Rilis terbatas** sampai 25 Januari 2027: halaman depan dan dashboard kosong untuk satu Super Admin. Dirilis dari `main` 26 Desember 2026 pukul 22.45 WIB; langkah migration, pemasangan, dan smoke test-nya berhasil. Verifikasi rilis terbatas yang tercatat masih untuk `7d0b29c` |
+| Development | `e73e1b1` | Data fiktif. Migration sampai `0010`. Dipasang 27 Desember 2026; smoke test 8 dari 8. Delta UAT berjalan |
+| Production | `8b4188e` | **Deployed, belum Verified, belum Released, dan bukan EOR.** Dipasang pemilik proyek dari `main` 27 Desember 2026 pukul 10.38 WIB, [run 52051707873](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/52051707873), isinya sama dengan `e73e1b1`; tanpa migration baru; smoke test 8 dari 8. Batas rilis terbatas tetap berlaku sampai 25 Januari 2027: tanpa data asli |
 
 `DEPLOY_STAGING` dan `DEPLOY_PRODUCTION` bernilai `false`.
 
-Rilis `f9967f4` dilakukan pemilik proyek, dikonfirmasi 27 Desember 2026. **[Verifikasinya](SPRINT_DASHBOARD_01.md#verifikasi-production-f9967f4) belum lengkap, jadi bukan GO** dan belum berstatus Released. **Pemasangan production berikutnya: NO-GO.** Syaratnya ada di [blocker rilis](SPRINT_DASHBOARD_01.md#blocker-rilis).
+Rilis `8b4188e` memuat perbaikan TD-26 dan dipasang **sebelum semua syaratnya terpenuhi**. Yang masih terbuka dan [verifikasinya](SPRINT_DASHBOARD_01.md#verifikasi-production-8b4188e) tetap ditagih. Verifikasi `f9967f4` tidak pernah lengkap dan digantikan rilis ini. **Pemasangan production berikutnya: NO-GO** sampai [blocker rilis](SPRINT_DASHBOARD_01.md#blocker-rilis) terpenuhi.
 
 ## Insiden terbuka
 

@@ -118,7 +118,7 @@ Semua di bawah `/api/v1`, wajib `X-Expected-Actor` kecuali disebut, dan memakai 
 
 Pesan untuk email yang sudah dipakai sama bagi semua keadaan dan tidak menyebut pemiliknya.
 
-**Proyek (Claude)**
+### 4B. Proyek (Claude)
 
 | Endpoint | Izin | Isi |
 |---|---|---|

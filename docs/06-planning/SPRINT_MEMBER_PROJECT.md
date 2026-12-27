@@ -69,6 +69,8 @@ Tidak satu pun yang ditahan mengharuskan pekerjaan sebelumnya dibongkar: peran b
 
 P6-04 dan P6-05 menyusul sesudah keputusannya ada, dan tidak menahan akhir sprint.
 
+**Penyimpangan, 27 Desember 2026:** PR #155 (`0012`) digabung pukul 13.34 WIB, satu menit **sebelum** PR #156 (`0011`), dan keduanya sebelum verdict tinjauan silang. Tidak ada dampak pada data: belum ada lingkungan yang dipasangi keduanya, dan pemasangan mengikuti nomor berkas. Diperiksa pada `47011f6` dengan data sintetis: pemasangan baru `0001` sampai `0012` dan upgrade `0010` → `0011` → `0012` menghasilkan skema yang sama, tanpa perubahan data, peran, atau izin lama, dan tanpa pelanggaran foreign key. Kedua migration tidak diubah.
+
 **Nomor migration:** `0011` Codex, `0012` Claude, `0013` untuk pengajuan konsultasi (P4-14). Koreksi sesudah digabung memakai nomor berikutnya yang dibagikan integrator. Migration yang sudah digabung tidak pernah diubah, jadi `0011` memuat semua yang dibutuhkan P4-11 sampai P4-13.
 
 ## 3. Skema database

@@ -23,11 +23,12 @@
 | `0008_client_notes_permissions.sql` | izin catatan klien, terpisah dari kontak pemilik | 4 |
 | `0009_client_integrity.sql` | sepuluh trigger tambahan untuk klien, riwayat tahap, dan daftar tahap (tinjauan P4-03) | 4 |
 | `0010_client_followup_rules.sql` | Aturan follow up: satu aktif per klien, alasan tanpa jadwal, dan penghentian | 4 |
-| `0011_members.sql` (rencana) | members, consent_records, peran dan izin member | 4 |
-| `0012_consultation_requests.sql` (rencana) | programs, consultation_requests, `clients.member_id` | 4 |
+| `0011_members.sql` (rencana) | realm peran, members, consent_records, member_registration, member_onboarding, member_registration_attempts, peran dan izin member | 4 |
+| `0012_projects.sql` (rencana) | projects, project_roles, project_members, client_delegations, client_delegation_groups, client_access_days, izin proyek | 6, sebagian |
+| `0013_consultation_requests.sql` (rencana) | programs, consultation_requests, `clients.member_id` | 4 |
 | Menyusul sesuai fitur | app_settings, files (beserta `consultants.photo_file_id`), import_jobs bila dibutuhkan | 3–5 |
 | `documents_and_outbox` | documents, document_versions, document_downloads, integration_jobs, integration_tokens, notifications | 5 |
-| `projects` | projects, project_members, client_delegations, client_delegation_groups, project_tasks, task_comments, task_files, drive_permissions, personal_todos | 6 |
+| Sisa Ruang Proyek | project_tasks, task_comments, task_files, drive_permissions, personal_todos | 6 |
 | `assessments` | program_versions, workflow_stages, workflow_transitions, qa_checklist_items, assignments, assignment_members, assignment_stage_history, assessment_submissions, submission_files, qa_reviews, qa_review_items | 7 |
 | `scheduling` | consultant_availability, meetings, meeting_participants, booking_slots, meeting_minutes, meeting_minute_items, meeting_minute_files | 8 |
 | `portal` | client_results | 9 |

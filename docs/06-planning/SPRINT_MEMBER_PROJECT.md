@@ -47,29 +47,47 @@ Tidak satu pun yang ditahan mengharuskan pekerjaan sebelumnya dibongkar: peran b
 | Bagian member di `modules/clients` (berkas baru saja) | Codex |
 | `modules/projects`, `modules/client-access`, `features/projects` | Claude |
 | Berkas `modules/clients` yang sudah ada | Claude |
-| `database/migrations/0011_members.sql` | Codex |
-| `database/migrations/0012_projects.sql` | Claude |
+| `database/migrations/0011_members.sql`, utuh, masuk bersama **P4-11** | Codex |
+| `database/migrations/0012_projects.sql`, masuk bersama P6-01 | Claude |
 
 **File bersama,** masing-masing diubah satu pihak pada satu waktu:
 
 | File | Aturan |
 |---|---|
-| `packages/contracts/src/permissions.ts` dan `index.ts`, daftar jenis audit | Satu PR pembuka oleh Claude, berisi kontrak kedua fitur sesudah disetujui |
+| Seluruh `packages/contracts/`, dan daftar jenis audit | **Pemiliknya Claude**, juga sesudah PR pembuka. Codex meminta perubahan lewat Claude; perubahannya satu PR kecil yang ditinjau Codex sebelum digabung |
 | `app.ts`, `composition-root.ts`, `routes.tsx`, `navigation.ts`, `access.integration.test.ts` | Diubah di commit terakhir setiap PR. Yang digabung kedua mengambil `development` terbaru dulu |
 | `AppLayout.tsx`, `DashboardLayout`, `package.json`, `pnpm-lock.yaml` | Tidak diubah |
 | Dokumen sprint, PROGRESS, roadmap | Claude |
 
-**Urutan penggabungan:** PR kontrak → P4-11 dan P6-01, mana yang lebih dulu GO → P4-12 dan P6-02 → P4-13 dan P6-03. P6-04 dan P6-05 menyusul sesudah keputusannya ada, dan tidak menahan akhir sprint. `0011` dan `0012` tidak saling bergantung. `0012` tidak dipasang ke lingkungan mana pun sebelum `0011`. Rancangan lama memakai `0012` untuk pengajuan; pengajuan kini memakai `0013`.
+**Urutan penggabungan, wajib:**
+
+1. PR kontrak bersama (Claude).
+2. **P4-11 dengan `0011` utuh** (Codex).
+3. **P6-01 dengan `0012`** (Claude). Boleh dikerjakan dan ditinjau bersamaan dengan P4-11, tetapi tidak digabung sebelum langkah 2.
+4. P4-12 dan P6-02, mana yang lebih dulu GO.
+5. P4-13 dan P6-03, mana yang lebih dulu GO.
+
+P6-04 dan P6-05 menyusul sesudah keputusannya ada, dan tidak menahan akhir sprint.
+
+**Nomor migration:** `0011` Codex, `0012` Claude, `0013` untuk pengajuan konsultasi (P4-14). Koreksi sesudah digabung memakai nomor berikutnya yang dibagikan integrator. Migration yang sudah digabung tidak pernah diubah, jadi `0011` memuat semua yang dibutuhkan P4-11 sampai P4-13.
 
 ## 3. Skema database
 
-**`0011_members.sql`**, menurut [DRAFT_SQL_SCHEMA bagian 4](../02-database/DRAFT_SQL_SCHEMA.md):
+**`0011_members.sql`**, dimiliki Codex, menurut [DRAFT_SQL_SCHEMA bagian 4](../02-database/DRAFT_SQL_SCHEMA.md) dengan tambahan:
 
-- `members`, tanpa `logo_file_id` sampai Phase 5. Satu akun satu profil. Nama, email, dan WA tetap di `users`.
-- `consent_records`: tujuan, versi teks, waktu setuju, dan waktu ditarik. Tanpa `client_id`, karena pengajuan tanpa akun tidak ada (Q-07).
-- Sakelar pendaftaran, bawaan **tertutup**, dengan versi dan pengubah terakhir.
-- `member_onboarding`, satu baris per akun Google yang belum terdaftar: hash ID Google, hash token, email, waktu berakhir, waktu dipakai, dan jumlah percobaan pada hari WIB itu. Token berlaku 10 menit dan sekali pakai. Email dikosongkan sesudah dipakai atau berakhir, dan baris lama dihapus saat ada penulisan baru, tanpa pekerjaan terjadwal.
-- Peran Member dan izin di bagian 5.
+| Tabel | Isi |
+|---|---|
+| `roles` | Ditambah `realm`, bawaan `internal`. Peran `role-member` ber-realm `member`, beserta izin portal di bagian 5 |
+| `members` | Satu akun satu profil. Tanpa `logo_file_id` sampai Phase 5. Nama, email, WA, dan status tetap di `users` |
+| `consent_records` | Tujuan, versi teks, waktu setuju, dan waktu ditarik. Tanpa `client_id` (Q-07) |
+| `member_registration` | Satu baris: buka atau tutup (bawaan **tertutup**), versi teks persetujuan, `version`, dan pengubah terakhir |
+| `member_onboarding` | Bukti sekali pakai: hash token, ID Google **asli**, email, waktu terbit, berakhir, dan dipakai. Satu bukti aktif per akun Google |
+| `member_registration_attempts` | Hash ID Google, hari WIB, dan jumlah; unik per keduanya. **Terpisah dari bukti**, jadi bukti baru tidak mengulang hitungan |
+
+Trigger di `0011`:
+
+- `user_roles`, tambah dan ubah: ditolak bila realm peran berbeda dari realm akunnya.
+- `users.realm` dan `roles.realm` tidak bisa diubah.
 
 **`0012_projects.sql`**, menurut DRAFT_SQL_SCHEMA bagian 4 dan 7:
 
@@ -89,34 +107,111 @@ Tidak satu pun yang ditahan mengharuskan pekerjaan sebelumnya dibongkar: peran b
 
 ## 4. Kontrak API
 
-Semua di bawah `/api/v1`, wajib `X-Expected-Actor` kecuali disebut, dan memakai urutan galat yang ada: 401, 403, 409, 400. Penulisan memakai `version`; pembuatan memakai `requestId`.
+Urutan pemeriksaan untuk route setelah login: 401, 403 realm, 403 izin, 409 pembuka layar, lalu 400. Penulisan memakai `version`; pembuatan proyek memakai `requestId`.
 
-**Member (Codex)**
+### 4A. Realm dan sesi (Codex, P4-11)
+
+Realm selalu dibaca dari akun pemilik sesi di database. Tidak pernah dari peran, pintu, cookie lain, atau isian.
+
+| Kelompok route | Internal | Member |
+|---|---|---|
+| `/api/v1/*` selain yang disebut di bawah | menurut izin | **403** |
+| `/api/v1/portal/*` | **403** | menurut izin |
+| `GET /api/v1/me`; `GET`, `DELETE /api/v1/me/sessions`; `DELETE /api/v1/me/sessions/{id}` | ya | ya, miliknya sendiri |
+| `GET /api/v1/regions/provinces`, `/regions/cities` | ya | ya |
+
+Bawaannya internal: route baru yang tidak disebut otomatis menolak member. `/me/consultant-profile` termasuk internal.
+
+| Kontrak | Kedua realm |
+|---|---|
+| `GET /me` | Ditambah `realm`. Isian lain tetap: `id`, `name`, `roles`, `permissions`, `scopes`, `ownPermissions` |
+| Perangkat | Bentuk dan aturannya sama. Batas tidak aktif menurut realm pemiliknya |
+| `POST /auth/logout` | Sama; layar kembali ke pintu realm itu |
+| Masa sesi | Internal 12 jam tidak aktif; member 24 jam. Keduanya paling lama 7 hari. Dipakai sama oleh pemeriksaan sesi, daftar perangkat, dan pencabutan |
+| Pencabutan | Akun dinonaktifkan: semua sesinya dicabut dalam batch yang sama, dan permintaan berikutnya 401 |
+| Cookie | Satu cookie sesi per browser. Masuk lewat pintu lain menggantinya, dan tab lama ditangani isolasi akun yang ada |
+
+**Peran tidak pernah lintas realm.** `GET /admin/roles` hanya mengirim peran internal; membuat atau mengubah pengguna internal dengan peran member dijawab 400 seperti peran yang tidak dikenal; dan database menolaknya lewat trigger. Akun member tidak muncul di `/admin/users`, dan perannya hanya diberikan oleh pendaftaran.
+
+### 4A.1 OAuth, di luar `/api/v1`
+
+| Endpoint | Perilaku |
+|---|---|
+| `GET /auth/google/start?door=member` | Tanpa `door` berarti internal; nilai lain 400. Pintu disimpan bersama `state`, `nonce`, dan PKCE di cookie tantangan yang ada |
+| `GET /auth/google/callback` | Pintu dibaca dari tantangan, tidak pernah dari alamat |
+| `GET /auth/options`, `POST /auth/logout` | Tidak berubah |
+
+Sesudah Google membuktikan identitasnya, pintu member memutuskan:
+
+| Keadaan | Hasil |
+|---|---|
+| Akun member yang sah | Sesi baru, dengan aturan penautan yang sudah ada |
+| Akun internal | Ditolak dengan arahan ke pintu internal, hanya bila ID Google-nya cocok atau Google menjamin emailnya. Selain itu dianggap belum terdaftar. Pintu internal berlaku sebaliknya |
+| Belum terdaftar, pendaftaran tertutup | Diberi tahu pendaftaran tertutup. Tidak ada yang ditulis |
+| Belum terdaftar, email tidak dijamin Google | Ditolak dengan penjelasan. Tidak ada yang ditulis |
+| Belum terdaftar, email dijamin Google | Bukti pendaftaran diterbitkan, lalu ke `/portal/daftar` |
+
+**Email yang diterima (kebijakan MVP):** `@gmail.com` atau akun Google Workspace, memakai `isGoogleAuthoritative` yang sudah dipakai login. Butuh konfirmasi owner sebelum pendaftaran dibuka (Q-59).
+
+### 4A.2 Pendaftaran (Codex, P4-12)
+
+**Tepat dua pasangan metode dan alamat** yang boleh dipanggil tanpa sesi dan tanpa `X-Expected-Actor`:
+
+| Metode dan alamat | Butuh | Jawaban |
+|---|---|---|
+| `GET /api/v1/public/registration` | Tidak ada | `{ isOpen }`. Bila terbuka **dan** cookie buktinya sah: ditambah versi teks, nama dan email yang terkunci, pilihan jenis bisnis aktif, provinsi, dan kota untuk `?province=` |
+| `POST /api/v1/public/members` | Cookie bukti dan Turnstile | 201 `{ id }` beserta cookie sesi member |
+
+Metode lain di alamat itu, dan alamat `/public/*` lain, tidak ada. **Data wilayah:** `/regions/*` tetap butuh login; pendaftar hanya mendapat kode dan nama lewat endpoint di atas, selama buktinya berlaku.
+
+**Isian:** nama, WA, kota, kecamatan, nama usaha, jenis bisnis, alamat opsional, versi teks, persetujuan, dan token Turnstile. Skemanya ketat; `email`, `role`, `realm`, `status`, dan ID apa pun ditolak 400.
+
+**Bukti pendaftaran:**
+
+- Token acak di cookie `__Host-` (HttpOnly, Secure, SameSite=Lax); database hanya menyimpan hash tokennya.
+- ID Google disimpan **asli** di bukti, karena login mencari `users.google_sub` dengan nilai asli. Hash ID Google hanya dipakai penghitung.
+- Berlaku 10 menit dan sekali pakai. Menerbitkan yang baru menghapus yang lama milik akun Google yang sama. ID Google dan email dikosongkan saat dipakai; bukti yang berakhir dihapus pada penerbitan berikutnya.
+
+**Urutan `POST`:**
+
+1. Pendaftaran terbuka, dan bukti sah. Bila tidak: 403 dan 401.
+2. Percobaan ditambah satu, dalam penulisan **tersendiri** yang tidak ikut batal. Yang keenam pada hari WIB itu ditolak 429.
+3. Bentuk isian diperiksa (400), lalu Turnstile: ditolak 403; tidak terjawab atau galat 502. Buktinya masih bisa dipakai selama berlaku.
+4. **Satu batch atomik:** memakai bukti, memastikan pendaftaran masih terbuka dengan versi teks yang sama, lalu membuat `users`, `user_roles`, `members`, `consent_records`, sesi, dan audit. Dua langkah pertamanya memakai penjaga baris (`addVersioned`), karena `UPDATE` tanpa baris cocok bukan galat.
+
+| Kegagalan di langkah 4 | Jawaban |
+|---|---|
+| Bukti sudah dipakai, termasuk dua kiriman bersamaan | 409 `CONFLICT`, dengan arahan masuk lewat pintu member. Tepat satu akun yang ada |
+| Email atau ID Google sudah dipakai, di realm mana pun | 409 dengan pesan yang sama. Tidak menyebut pemilik atau realm-nya |
+| Pendaftaran baru saja ditutup | 403; tidak ada yang tersimpan, dan buktinya tidak terpakai |
+| Versi teks persetujuan berganti | 409; formulir menampilkan teks yang baru dan meminta persetujuan ulang |
+
+| Ancaman lain | Perlindungan |
+|---|---|
+| Dikirim dari situs lain | `Sec-Fetch-Site` atau `Origin`, yang sudah berlaku untuk semua penulisan |
+| Banjir permintaan | Satu aturan rate limiting Cloudflare per IP. Paket Free menyediakan **satu** aturan dengan jendela 10 detik; dipasang pemilik akun, dan bukan pengganti batas di atas |
+
+### 4A.3 Member di dalam aplikasi (Codex, P4-13)
 
 | Endpoint | Izin | Isi |
 |---|---|---|
-| `GET /auth/google/start?door=member` | Publik | Pintu diikat ke tantangan OAuth, bersama `state`, `nonce`, dan PKCE. Salah pintu ditolak dengan arahan |
-| `GET /public/registration` | Publik | Buka atau tutup, dan versi teks persetujuan |
-| `POST /public/members` | Token pendaftaran dari Google, Turnstile | Nama, WA, kota, kecamatan, usaha, jenis bisnis, alamat opsional, versi teks, dan persetujuan. Skemanya ketat: `email`, `role`, `realm`, `status`, dan ID apa pun ditolak 400. 201; batas percobaan 429 |
-| `GET /members` | `members.read` | `page`, `pageSize`, `q`, `province`, `status`. Kolom menurut izin |
-| `POST /members/{id}/disable`, `/enable` | `members.manage` | Menonaktifkan mengakhiri semua sesinya |
-| `GET`, `PUT /admin/registration` | `registration.manage` | Sakelar, dengan audit |
+| `POST /api/v1/members/search` | `members.read` | Membaca lewat POST seperti pencarian klien, supaya nama dan WA tidak ada di alamat. Aturannya di bawah |
+| `POST /api/v1/members/{id}/disable`, `/enable` | `members.manage` | `version` dari akunnya. Menjawab `{ id, version }`. Mengaktifkan tidak menghidupkan sesi lama |
+| `GET`, `PUT /api/v1/admin/registration` | `registration.manage` | `isOpen`, versi teks, dan `version`. Tidak bisa dibuka tanpa versi teks. Diaudit |
+| `GET /api/v1/portal/profile` | `portal.profile` | Profil sendiri, **hanya baca** di sprint ini. Tanpa ID di alamat |
 
-**Pengecualian isolasi akun, disetujui 27 Desember 2026:** hanya `GET /public/registration` dan `POST /public/members`, karena belum ada sesi aplikasi. Endpoint publik lain butuh persetujuan baru, dan daftarnya tetap tertutup di `access.integration.test.ts`.
+**Status di sprint ini hanya Aktif dan Nonaktif**, dari `users.status`. "Belum mengajukan", "Mengajukan", dan "Klien" menunggu P4-14.
 
-### 4A. Perlindungan pendaftaran publik
+| `/members/search` | Super Admin, Operasional, Manajemen | Marketing |
+|---|---|---|
+| Kolom | Nama, WA, usaha, jenis bisnis, kota, provinsi, status, **email, kecamatan, alamat, tanggal daftar** | Nama, WA, usaha, jenis bisnis, kota, provinsi, status |
+| `q` mencari | Nama, WA, usaha, kota, email, kecamatan | Nama, WA, usaha, kota |
+| Saringan | `province`, `sector`, `status` | Sama |
+| Urutan | `name:asc` (bawaan), `createdAt:desc` | `name:asc` saja; lainnya 403 |
+| Halaman | 10, 25, atau 50; urutan kedua selalu ID | Sama |
+| `total` | Dari syarat yang sama dengan datanya | Sama, jadi tidak pernah dipengaruhi kolom tertutup |
 
-| Ancaman | Perlindungan |
-|---|---|
-| Identitas palsu | Email dan ID Google hanya dari token Google yang diperiksa server, dengan email terverifikasi. Tidak ada identitas atau peran dari isian |
-| Permintaan diulang | `state` dan `nonce` sekali pakai; token pendaftaran di cookie `__Host-`, disimpan sebagai hash, 10 menit, dan ditandai terpakai di batch yang sama dengan pembuatan akun |
-| Dikirim dari situs lain | `Sec-Fetch-Site` atau `Origin`, yang sudah berlaku untuk semua penulisan |
-| Robot | Turnstile, diperiksa server; gagal atau tidak terjawab berarti ditolak |
-| Percobaan berulang | 5 per akun Google per hari WIB, dihitung sebelum isian diproses |
-| Banjir permintaan | Satu aturan rate limiting Cloudflare per IP pada alamat pendaftaran. Paket Free menyediakan **satu** aturan dengan jendela 10 detik. Dipasang pemilik akun; bukan pengganti batas di atas |
-| Pendaftaran belum siap | Sakelar tertutup diperiksa server sebelum hal lain. Tanpa versi teks persetujuan, sakelar tidak bisa dibuka |
-
-Pesan untuk email yang sudah dipakai sama bagi semua keadaan dan tidak menyebut pemiliknya.
+Kolom yang tidak diizinkan tidak di-`SELECT` dan tidak ada di jawaban.
 
 ### 4B. Proyek (Claude)
 
@@ -153,7 +248,7 @@ Izin yang tidak disebut berarti ditolak. Baris Member mengikuti [PHASE_4_PLAN 2B
 | `members.contact.read` | all | all | all | – | – | – | – |
 | `members.manage` | all | – | all | – | – | – | – |
 | `registration.manage` (baru) | all | – | – | – | – | – | – |
-| `portal.profile` | – | – | – | – | – | – | own |
+| `portal.profile` (hanya baca) | – | – | – | – | – | – | own |
 | `projects.read` | all | all | all | assigned | all | assigned | – |
 | `projects.manage` | all | – | all | – | – | – | – |
 | `clients.delegate` | all | – | all | – | – | – | – |
@@ -169,20 +264,27 @@ Selama P6-05 ditahan, hanya pemegang `projects.manage` yang mengelola. **Diusulk
 
 **Delegasi tidak pernah otomatis.** Menjadi anggota, termasuk ketua, hanya membuka proyek dan daftar anggotanya. Nama usaha dan bidang kliennya diusulkan ikut tampil bagi anggota aktif, menunggu owner (Q-57). Semua kelompok data bawaannya tertutup, dicentang satu per satu untuk setiap orang, dan butuh alasan. Hak QA atas data klien berasal dari peran sistemnya, bukan dari proyek.
 
-**Jaminan yang selalu diuji:** konsultan tetap 403 di `/clients` dan `/crm`; member 403 di semua route internal, termasuk `/projects`; keuangan klien tidak pernah bisa didelegasikan di sprint ini; dan akses berhenti pada permintaan berikutnya sesudah dicabut, dikeluarkan, atau proyek ditutup.
+**Jaminan yang selalu diuji:** konsultan tetap 403 di `/clients` dan `/crm`; member 403 di semua route internal, termasuk `/projects`, dan akun internal 403 di `/portal/*`; keuangan klien tidak pernah bisa didelegasikan di sprint ini; dan akses berhenti pada permintaan berikutnya sesudah dicabut, dikeluarkan, atau proyek ditutup.
 
 ## 6. Acceptance criteria dan UAT
 
 | # | Kriteria | UAT |
 |---|---|---|
-| M1 | Akun yang salah pintu ditolak dengan arahan; mengganti pintu di tengah login ditolak | V1 |
-| M2 | Pendaftaran tertutup bawaannya. Kirim dua kali menghasilkan satu akun; tanpa persetujuan tidak ada yang tersimpan | V2 |
-| M3 | Marketing tidak menerima email, kecamatan, dan alamat, juga lewat pencarian dan jumlah | V3 |
-| M4 | Menonaktifkan member langsung mengakhiri semua sesinya | V4 |
-| M5 | Sesi member mati sesudah 24 jam tidak aktif dan paling lama 7 hari; sesi internal tidak berubah | Test |
-| M6 | Token pendaftaran yang diulang, berakhir, atau milik akun Google lain ditolak; `role`, `realm`, dan `email` di isian ditolak | Test, V2 |
-| M7 | Percobaan keenam di hari yang sama ditolak 429, juga bila bersamaan; hari berikutnya (WIB) boleh lagi | Test |
-| M8 | Hanya Super Admin yang membuka pendaftaran, dan tidak bisa tanpa versi teks persetujuan; perubahannya diaudit | V2 |
+| M1 | Realm silang ditolak **dua arah** untuk setiap route terdaftar: member di route internal, dan internal di `/portal/*`. Route baru yang tidak disebut menolak member | Test, V1 |
+| M2 | Akun yang salah pintu ditolak dengan arahan; pintu yang diganti di tengah login ditolak | V1 |
+| M3 | Peran member ditolak untuk akun internal, dan sebaliknya, lewat API **dan** lewat penulisan langsung ke database | Test |
+| M4 | Sesi member mati tepat sesudah 24 jam tidak aktif dan 7 hari; internal tetap 12 jam dan 7 hari. Daftar perangkat dan pencabutan memakai batas yang sama | Test |
+| M5 | Akun yang dinonaktifkan selagi login berjalan tidak mendapat sesi; yang sudah masuk ditolak pada permintaan berikutnya | Test, V4 |
+| M6 | Pembuka layar yang hilang atau berbeda ditolak di semua route member dan portal, sebelum datanya dibaca. Jawaban terlambat tidak tampil sesudah akun berganti, juga antar-realm | Test, V9 |
+| M7 | Dua kiriman bersamaan dengan bukti yang sama menghasilkan tepat satu akun, peran, profil, persetujuan, dan audit. Kegagalan di langkah mana pun tidak menyisakan satu baris pun | Test |
+| M8 | Bukti yang diulang, berakhir, atau milik akun Google lain ditolak. Akun baru bisa masuk lagi lewat pintu member dengan ID Google yang sama | Test, V2 |
+| M9 | Email atau ID Google yang sudah dipakai di realm mana pun ditolak dengan pesan yang sama, juga bila akun internalnya dibuat bersamaan | Test |
+| M10 | Percobaan keenam di hari WIB yang sama ditolak, juga bila bersamaan, sesudah bukti diterbitkan ulang, dan sesudah pendaftaran gagal | Test |
+| M11 | Turnstile yang ditolak, tidak menjawab, atau galat tidak membuat apa pun, dan percobaannya tetap terhitung | Test |
+| M12 | Email yang tidak dijamin Google ditolak sebelum bukti dibuat | Test, V2 |
+| M13 | Pendaftaran tertutup bawaannya; hanya Super Admin yang membuka, dan tidak bisa tanpa versi teks persetujuan | V2 |
+| M14 | Marketing tidak menerima email, kecamatan, alamat, dan tanggal daftar lewat data, pencarian, urutan, atau jumlah | V3 |
+| M15 | `0011` lalu `0012` berjalan dari nol dan di atas `0010` berisi data; peran internal yang ada tidak berubah | Test |
 | P1 | 50 proyek yang dibuat bersamaan punya kode berurutan tanpa celah; kirim ulang tidak membuat proyek kedua | Test |
 | P2 | Selalu tepat satu ketua aktif; konsultan tidak bersedia tidak bisa dipilih, dan yang sudah bekerja tetap tampil (BR-06) | V5 |
 | P3 | Konsultan hanya melihat proyeknya dan kelompok data yang dicentang; lainnya 404 atau tidak ada di jawaban | V6 |
@@ -197,7 +299,7 @@ Daftar Batch UAT dibuat saat sprint disetujui. Regresi penuh, satu pemasangan de
 
 ## 7. Keputusan
 
-**Disetujui 27 Desember 2026:** Phase 4 dan sebagian Phase 6 paralel; pembagian Codex dan Claude; satu modul dengan dua jenis proyek, tanpa mewariskan delegasi; Q-08, Q-11, Q-20, Q-29, Q-47 sampai Q-53; cara konfirmasi administrasi (Q-55); dan pengecualian dua endpoint publik di bagian 4.
+**Disetujui 27 Desember 2026:** Phase 4 dan sebagian Phase 6 paralel; pembagian Codex dan Claude; satu modul dengan dua jenis proyek, tanpa mewariskan delegasi; Q-08, Q-11, Q-20, Q-29, Q-47 sampai Q-53; cara konfirmasi administrasi (Q-55); pengecualian dua endpoint publik di bagian 4A.2; status Aktif dan Nonaktif; email Gmail dan Workspace untuk MVP; serta Claude sebagai pemilik kontrak bersama.
 
 | Menunggu owner | Menahan |
 |---|---|
@@ -205,9 +307,9 @@ Daftar Batch UAT dibuat saat sprint disetujui. Regresi penuh, satu pemasangan de
 | Q-55: isi syarat administrasi | P6-04 |
 | Q-57: nama usaha dan bidang bagi anggota tanpa delegasi | Satu bagian tampilan P6-03 |
 | Q-58: ketua merangkap pelaksana | Penugasan, Phase 7 |
-| Q-36: teks persetujuan, dan dua kunci Turnstile | **Membuka** pendaftaran |
+| Q-36: teks persetujuan; dua kunci Turnstile; dan Q-59: konfirmasi kebijakan email | **Membuka** pendaftaran |
 | Gambar bagan dicocokkan dengan bagian 1A analisis celah | Koreksi alur bila berbeda |
-| **Aba-aba mulai implementasi** | Semua kode |
+| **GO independen Codex atas kontrak ini, lalu aba-aba mulai implementasi** | Semua kode |
 
 ## 8. Perubahan roadmap yang diusulkan
 
@@ -219,3 +321,30 @@ Daftar Batch UAT dibuat saat sprint disetujui. Regresi penuh, satu pemasangan de
 | Sesudah Phase 7 | **Tugas baru: proposal dan scope** sebagai tautan (K6), sebelum modul keuangan |
 | Phase 9 | Pengiriman dokumen: laporan dan slide yang lolos QA, dibagikan lewat portal |
 | Phase 10 | Tidak berubah |
+
+## 9. Penyelesaian temuan tinjauan
+
+Temuan Codex pada PR #151, SHA `4383af6f608bd927ae367dad757eabe6ed1d499e`. **Kolom terakhir diisi Codex** pada tinjauan ulang; penulis tidak menyatakan temuannya sendiri selesai.
+
+| Temuan | Yang diminta | Diperbaiki di | Acceptance | Verdict Codex |
+|---|---|---|---|---|
+| **High 1**, realm dan peran | Realm dari akun sesi di server | 4A | M1 | |
+| | Peran lintas realm dilarang di server dan database | 3 (`roles.realm` dan trigger), 4A | M3 | |
+| | Kontrak `/me`, perangkat, logout, masa sesi, dan pencabutan dibekukan | 4A | M4, M5 | |
+| | Penolakan dua arah dan batas sesi | 4A, 5 | M1, M2, M4 | |
+| **High 2**, identitas dan onboarding | Pemindahan ID Google dari bukti ke akun | 3 (`member_onboarding`), 4A.2 | M8 | |
+| | Kebijakan Gmail dan Workspace yang sama dengan login | 4A.1, Q-59 | M12 | |
+| | Bukti sekali pakai dan semua data dibuat atomik | 4A.2, urutan langkah 4 | M7 | |
+| | Hitungan harian bertahan saat bukti baru atau gagal | 3 (`member_registration_attempts`), 4A.2 langkah 2 | M10 | |
+| | Bersamaan, diulang, bentrok lintas realm, dan Turnstile | 4A.2 | M7 sampai M11 | |
+| **High 3**, urutan migration | `0011` utuh bersama P4-11, milik Codex | 2, 3 | M15 | |
+| | `0012` milik Claude, digabung sesudah `0011` | 2, urutan penggabungan | M15 | |
+| | Rujukan P4-14 diselaraskan menjadi `0013` | PHASE_4_PLAN, MIGRATION_STRATEGY, DATA_DICTIONARY | – | |
+| | Migration yang sudah digabung tidak diubah | 2, nomor migration | – | |
+| **Medium**, kontrak dan acceptance | OAuth dipisah dari API | 4A.1 | M2 | |
+| | Dua pengecualian sebagai metode dan alamat | 4A.2 | M6 | |
+| | Data wilayah seminimal mungkin | 4A.2 | – | |
+| | Profil sendiri dan status dibekukan | 4A.3 | – | |
+| | Kolom, pencarian, saringan, urutan, halaman, dan jumlah untuk Marketing | 4A.3 | M14 | |
+| | Pembuka layar, jawaban terlambat, dan dinonaktifkan saat login | 4A | M5, M6 | |
+

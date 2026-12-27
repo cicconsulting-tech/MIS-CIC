@@ -23,6 +23,7 @@ type SessionRow = {
   full_name: string;
   last_seen_at: number;
   expires_at: number;
+  role_name: string | null;
   permission_key: string | null;
   scope: string | null;
 };
@@ -100,14 +101,16 @@ export class D1SessionRepository implements SessionRepository {
     }).run();
   }
 
-  /** Satu query untuk sesi, pengguna, dan izinnya, karena dijalankan di setiap request. */
+  /** Satu query untuk sesi, pengguna, peran, dan izinnya, karena dijalankan di setiap request. */
   async find(idHash: string): Promise<StoredSession | null> {
     const { results } = await this.db
       .prepare(
-        `SELECT s.user_id, u.full_name, s.last_seen_at, s.expires_at, rp.permission_key, rp.scope
+        `SELECT s.user_id, u.full_name, s.last_seen_at, s.expires_at, r.name AS role_name,
+           rp.permission_key, rp.scope
          FROM sessions s
          JOIN users u ON u.id = s.user_id AND u.status = 'active'
          LEFT JOIN user_roles ur ON ur.user_id = u.id
+         LEFT JOIN roles r ON r.id = ur.role_id
          LEFT JOIN role_permissions rp ON rp.role_id = ur.role_id
          WHERE s.id_hash = ? AND s.revoked_at IS NULL`,
       )
@@ -126,6 +129,9 @@ export class D1SessionRepository implements SessionRepository {
       actor: {
         userId: first.user_id,
         name: first.full_name,
+        roles: [
+          ...new Set(results.flatMap(({ role_name }) => (role_name === null ? [] : [role_name]))),
+        ].sort(),
         permissions: mergePermissions(grants),
         ownPermissions: [
           ...new Set(grants.flatMap(([key, scope]) => (scope === "own" ? [key] : []))),

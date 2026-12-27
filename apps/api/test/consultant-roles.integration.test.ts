@@ -106,13 +106,16 @@ describe("akses menurut peran", () => {
     await addProfile("c-orang", "orang", "CIC-K-0001");
     expect(await statuses(send)).toEqual({ list: 403, own: 403, editOther: 403, editOwn: 403 });
     const { data } = meResponseSchema.parse(await (await send("GET", "/me")).json());
-    expect(data).toMatchObject({ permissions: [], scopes: {}, ownPermissions: [] });
+    expect(data).toMatchObject({ roles: [], permissions: [], scopes: {}, ownPermissions: [] });
   });
 
   it("peran gabungan dengan profil terarsip: bisa melihat, tidak bisa mengubah lewat Profil Saya", async () => {
     const send = await signIn("orang", ["role-operations", "role-consultant"]);
     await addProfile("c-orang", "orang", "CIC-K-0001");
     await env.DB.exec("UPDATE consultants SET archived_at = 1 WHERE id = 'c-orang'");
+    const { data } = meResponseSchema.parse(await (await send("GET", "/me")).json());
+    // Setiap peran sekali, walau masing-masing membawa banyak izin.
+    expect(data.roles).toEqual(["Konsultan", "Operasional"]);
     expect((await send("GET", "/me/consultant-profile")).status).toBe(200);
     const edit = await send("PATCH", "/me/consultant-profile", { version: 1, nickname: "Baru" });
     expect(edit.status).toBe(422);

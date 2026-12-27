@@ -7,6 +7,8 @@ type Props = {
   compactBrand: ReactNode;
   /** Menu utama: menu samping di desktop, bilah bawah di HP. */
   navigation: ReactNode;
+  /** Bagian bawah menu samping desktop, selalu terlihat. Tidak tampil di HP. */
+  sidebarFooter: ReactNode;
   /** Menu akun di kanan header. */
   account: ReactNode;
   children: ReactNode;
@@ -16,7 +18,14 @@ type Props = {
  * Kerangka dashboard: tautan "Langsung ke isi", menu, header, dan isi selebar paling banyak
  * 1280 px (V-10). Hanya tata letak; data pengguna, izin, dan routing diisi oleh `app/AppLayout`.
  */
-export function DashboardLayout({ brand, compactBrand, navigation, account, children }: Props) {
+export function DashboardLayout({
+  brand,
+  compactBrand,
+  navigation,
+  sidebarFooter,
+  account,
+  children,
+}: Props) {
   const main = useRef<HTMLElement>(null);
 
   /**
@@ -39,9 +48,15 @@ export function DashboardLayout({ brand, compactBrand, navigation, account, chil
         Langsung ke isi
       </a>
 
-      <div className="z-20 border-line bg-surface max-desktop:fixed max-desktop:inset-x-0 max-desktop:bottom-0 max-desktop:border-t max-desktop:bg-surface/95 max-desktop:px-1.5 max-desktop:pt-1.5 max-desktop:pb-safe max-desktop:backdrop-blur-md desktop:sticky desktop:top-0 desktop:flex desktop:h-dvh desktop:flex-col desktop:overflow-y-auto desktop:border-r desktop:px-3.5 desktop:py-5">
-        <div className="px-2 pb-4.5 max-desktop:hidden">{brand}</div>
-        {navigation}
+      <div className="z-20 border-line bg-surface max-desktop:fixed max-desktop:inset-x-0 max-desktop:bottom-0 max-desktop:border-t max-desktop:bg-surface/95 max-desktop:px-1.5 max-desktop:pt-1.5 max-desktop:pb-safe max-desktop:backdrop-blur-md desktop:sticky desktop:top-0 desktop:flex desktop:h-dvh desktop:flex-col desktop:border-r desktop:py-5">
+        <div className="shrink-0 px-5.5 pb-3.5 max-desktop:hidden">{brand}</div>
+        {/* Hanya menunya yang bergulir. Jarak atas dan bawah memberi tempat bagi cincin fokus. */}
+        <div className="desktop:min-h-0 desktop:flex-1 desktop:overflow-y-auto desktop:overscroll-contain desktop:px-3.5 desktop:py-1">
+          {navigation}
+        </div>
+        <div className="mx-3.5 shrink-0 border-t border-line pt-3 max-desktop:hidden">
+          {sidebarFooter}
+        </div>
       </div>
 
       <div className="flex min-w-0 flex-col">

@@ -300,7 +300,6 @@ describe("HIGH: pilihan akun tidak bertahan saat pengguna berganti", () => {
     act(() => void client.invalidateQueries({ queryKey: ["consultants", "linkable-users"] }));
     await waitFor(() => expect(client.isFetching({ queryKey: ["consultants"] })).toBe(1));
     server.me = () => denied(401, "UNAUTHENTICATED", "Silakan masuk");
-    await userEvent.click(screen.getByRole("button", { name: /^Menu akun/, hidden: true }));
     await userEvent.click(screen.getByRole("button", { name: "Keluar", hidden: true }));
     await waitFor(() => expect(window.location.assign).toHaveBeenCalled());
     await late.answer(json([farhan]));

@@ -4,6 +4,8 @@ import type { Permission, Scope } from "@cic/contracts";
 export type Actor = {
   userId: string;
   name: string;
+  /** Nama peran, hanya untuk tampilan. Otorisasi tidak pernah membacanya. */
+  roles?: readonly string[];
   /** Cakupan terluas untuk setiap izin yang dimiliki. */
   permissions: ReadonlyMap<Permission, Scope>;
   /**

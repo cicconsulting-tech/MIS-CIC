@@ -1,4 +1,10 @@
-import type { Page, ProjectDetail, ProjectListQuery, ProjectPage } from "@cic/contracts";
+import type {
+  DelegableGroup,
+  Page,
+  ProjectDetail,
+  ProjectListQuery,
+  ProjectPage,
+} from "@cic/contracts";
 import type { Actor } from "../../../kernel/actor";
 import type { ProjectRole, ProjectStatus, ProjectType, Viewer } from "../domain/project";
 
@@ -7,8 +13,12 @@ export type Seat = Candidate & { id: string };
 
 export interface ProjectReader {
   list(query: ProjectListQuery, viewer: Viewer): Promise<ProjectPage>;
-  /** Null bila tidak ada, atau di luar cakupan. Rincian pengelola hanya bila `manages`. */
-  find(id: string, viewer: Viewer, manages: boolean): Promise<ProjectDetail | null>;
+  /** Null bila tidak ada, atau di luar cakupan. Rincian pengelola dan delegasi hanya bila diminta. */
+  find(
+    id: string,
+    viewer: Viewer,
+    sees: { manages: boolean; delegates: boolean },
+  ): Promise<ProjectDetail | null>;
   listReadyClients(q: string): Promise<{ id: string; code: string; businessName: string }[]>;
   listCandidates(role: ProjectRole, q: string): Promise<CandidateOption[]>;
 }
@@ -76,3 +86,19 @@ export type LeadChange = {
   /** Keanggotaan baru ketua lama, bila tetap di proyek. */
   stays: Seat | null;
 };
+
+export type DelegationChange = {
+  id: string;
+  userId: string;
+  /** Kelompok yang sedang berlaku; kosong bila belum punya delegasi. */
+  before: DelegableGroup[];
+  groups: DelegableGroup[];
+  reason: string;
+};
+export interface DelegationStore {
+  findContext(
+    projectId: string,
+    userId: string,
+  ): Promise<{ current: DelegableGroup[]; clientIsClosed: boolean; recipientIsValid: boolean }>;
+  replace(target: Target, change: DelegationChange, actor: Actor): Promise<void>;
+}

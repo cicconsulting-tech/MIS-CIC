@@ -17,6 +17,7 @@ import type {
   Target,
 } from "../application/ports";
 import type { ProjectStatus } from "../domain/project";
+import { changeProject } from "./change-statement";
 import { ELIGIBLE_AS_WANTED } from "./people";
 
 const MEMBER_LIMIT = 200;
@@ -132,7 +133,7 @@ export class D1ProjectWriter implements ProjectWriter {
   }
 
   async update(target: Target, fields: ProjectFields, changed: readonly string[], actor: Actor) {
-    const work = this.#change(target, "name = ?, starts_on = ?, target_ends_on = ?", [
+    const work = changeProject(this.db, target, "name = ?, starts_on = ?, target_ends_on = ?", [
       fields.name,
       fields.startsOn,
       fields.targetEndsOn,
@@ -148,7 +149,7 @@ export class D1ProjectWriter implements ProjectWriter {
     actor: Actor,
   ) {
     const { from, to, reason, closes } = change;
-    const work = this.#change(target, "status = ?, status_reason = ?, closed_at = ?", [
+    const work = changeProject(this.db, target, "status = ?, status_reason = ?, closed_at = ?", [
       to,
       reason,
       closes ? target.at : null,
@@ -157,7 +158,7 @@ export class D1ProjectWriter implements ProjectWriter {
   }
 
   async addMember(target: Target, seat: Seat, actor: Actor) {
-    const work = this.#seat(this.#change(target), target.id, [seat], {
+    const work = this.#seat(changeProject(this.db, target), target.id, [seat], {
       actor,
       at: target.at,
     });
@@ -166,14 +167,14 @@ export class D1ProjectWriter implements ProjectWriter {
   }
 
   async removeMember(target: Target, seat: Seat, actor: Actor) {
-    const work = this.#leave(this.#change(target), target, seat);
+    const work = this.#leave(changeProject(this.db, target), target, seat);
     const { userId, role } = seat;
     await this.#commit(this.#log(work, target, actor, "project.member-removed", { userId, role }));
   }
 
   /** Ketua lama keluar dan ketua baru masuk di batch yang sama, jadi tidak pernah nol atau dua. */
   async replaceLead(target: Target, { previous, next, promoted, stays }: LeadChange, actor: Actor) {
-    const work = this.#leave(this.#change(target), target, previous);
+    const work = this.#leave(changeProject(this.db, target), target, previous);
     if (promoted) this.#leave(work, target, promoted);
     this.#seat(work, target.id, [next], { actor, at: target.at });
     if (stays)
@@ -184,18 +185,6 @@ export class D1ProjectWriter implements ProjectWriter {
         to: next.userId,
         previousLead: stays ? "consultant" : "leave",
       }),
-    );
-  }
-
-  /** Setiap perubahan, termasuk anggota, menaikkan versi proyeknya. */
-  #change(target: Target, set = "", values: (string | number | null)[] = []): D1UnitOfWork {
-    return new D1UnitOfWork(this.db).addVersioned(
-      this.db
-        .prepare(
-          `UPDATE projects SET ${set ? `${set}, ` : ""}version = version + 1, updated_at = ?
-           WHERE id = ? AND version = ? AND closed_at IS NULL`,
-        )
-        .bind(...values, target.at, target.id, target.version),
     );
   }
 

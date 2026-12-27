@@ -71,7 +71,7 @@ P6-04 dan P6-05 menyusul sesudah keputusannya ada, dan tidak menahan akhir sprin
 
 **Penyimpangan, 27 Desember 2026:** PR #155 (`0012`) digabung pukul 13.34 WIB, satu menit **sebelum** PR #156 (`0011`), dan keduanya sebelum verdict tinjauan silang. Tidak ada dampak pada data: belum ada lingkungan yang dipasangi keduanya, dan pemasangan mengikuti nomor berkas. Diperiksa pada `47011f6` dengan data sintetis: pemasangan baru `0001` sampai `0012` dan upgrade `0010` → `0011` → `0012` menghasilkan skema yang sama, tanpa perubahan data, peran, atau izin lama, dan tanpa pelanggaran foreign key. Kedua migration tidak diubah.
 
-**Nomor migration:** `0011` Codex, `0012` Claude, `0013` untuk P6-02 (Claude), `0014` dicadangkan untuk revisi P4-12 bila perlu (Codex), dan pengajuan konsultasi (P4-14) memakai nomor bebas berikutnya. `0013` dan `0014` tidak saling bergantung, jadi tidak saling menunggu. Koreksi sesudah digabung memakai nomor berikutnya yang dibagikan integrator. Migration yang sudah digabung tidak pernah diubah, jadi `0011` memuat semua yang dibutuhkan P4-11 sampai P4-13.
+**Nomor migration:** `0011` Codex, `0012` Claude, `0013` untuk P6-02 (Claude), `0014` dicadangkan untuk revisi P4-12 bila perlu (Codex), dan `0015` dicadangkan untuk pengajuan konsultasi (P4-14). `0013` dan `0014` tidak saling bergantung, jadi tidak saling menunggu. Cadangan yang tidak dipakai dilepas integrator. Koreksi sesudah digabung memakai nomor berikutnya yang dibagikan integrator. Migration yang sudah digabung tidak pernah diubah, jadi `0011` memuat semua yang dibutuhkan P4-11 sampai P4-13.
 
 ## 3. Skema database
 
@@ -331,9 +331,20 @@ Modul `clients` menjawab memenuhi syarat atau tidak lewat `public.ts`; `projects
 | Proyek ditutup; anggota keluar atau berganti peran | Trigger `0012`, sudah ada |
 | Klien Tidak lanjut atau diarsipkan | Trigger baru di `0013` |
 | Akun dinonaktifkan; profil konsultan diarsipkan | Trigger baru di `0013` |
-| Peran Konsultan dicabut | Batch perubahan pengguna. **Bukan trigger:** menyimpan pengguna selalu menghapus lalu menulis ulang perannya, jadi trigger akan mencabut delegasi walau perannya tetap |
+| Peran Konsultan dicabut, lalu diberikan lagi | Trigger baru di `0013`. Menyimpan pengguna selalu menghapus lalu menulis ulang perannya, jadi hilangnya baris peran belum berarti dicabut; waktunya dicatat di `consultant_role_gaps` dan dibandingkan saat perannya kembali |
 
-Baris terakhir menyentuh `d1-user-repository.ts` milik Codex: satu pernyataan tambahan yang dititipkan lewat `composition-root.ts`, tanpa identity mengenal delegasi. **Menunggu persetujuan Codex.**
+**Kontrak integrasi dengan identity (pemiliknya Codex, belum disetujui).** Tidak ada berkas identity yang diubah, tetapi `0013` memasang trigger di `users` dan `user_roles`, dan mengandalkan satu hal: dalam satu simpanan pengguna, `users.updated_at` ditulis lebih dulu dan bernilai sama dengan `user_roles.granted_at`. Begitulah `D1UserRepository.update` sekarang. Bila berubah, akibatnya delegasi tercabut berlebihan, bukan akses yang bocor. Alternatifnya satu pernyataan eksplisit di batch itu. **Acceptance P14 belum ditutup sampai Codex menyetujui salah satunya.**
+
+**Dua audit yang berbeda:**
+
+| | Perubahan delegasi (P6-02) | Pembukaan data (P6-03) |
+|---|---|---|
+| Kejadian | `project.delegation-changed`, setiap kali | Sekali per hari per orang, proyek, klien, dan kelompok, lewat `client_access_days` (Q-52) |
+| Isi catatan | Pemberi, penerima, kelompok sebelum dan sesudahnya | Pembuka, proyek, klien, dan kelompok |
+| Alasan | Hanya di `client_delegations` (`grant_reason`, `revoke_reason`), beserta riwayatnya. Yang berlaku dibaca pemegang `clients.delegate`; tidak pernah masuk `audit_logs` atau catatan server | – |
+| Berakhir sendiri | `revoked_at` terisi dan `revoked_by` kosong; kejadian penyebabnya punya auditnya sendiri | – |
+
+Masa simpan alasan mengikuti kebijakan retensi data klien, yang belum ditetapkan; sampai itu barisnya tidak dihapus.
 
 ## 5. Matriks izin
 

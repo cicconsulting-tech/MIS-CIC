@@ -1,14 +1,23 @@
 import {
   type CentralProjectDetail,
   changeProjectStatusSchema,
+  type DelegableGroup,
+  delegableGroupSchema,
   type ProjectStatus,
+  setDelegationSchema,
   updateProjectSchema,
 } from "@cic/contracts";
 import { useState } from "react";
+import { useForm } from "react-hook-form";
 import type { Choice } from "@/components/atoms/Select";
-import { SelectField, TextAreaField, TextField } from "@/components/molecules/FormField";
+import {
+  CheckboxGroup,
+  SelectField,
+  TextAreaField,
+  TextField,
+} from "@/components/molecules/FormField";
 import { useProjectCandidates } from "../../api";
-import { statusLabels } from "../../labels";
+import { groupLabels, statusLabels } from "../../labels";
 import { OptionPicker } from "../OptionPicker";
 import { ActionDialog } from "./ActionDialog";
 
@@ -208,6 +217,57 @@ export function RemoveMemberDialog({
       changeOf={() => ({ kind: "remove", memberId: member.memberId, input: { version } })}
     >
       <p>Aksesnya ke proyek ini berhenti saat itu juga. Riwayat keanggotaannya tetap tersimpan.</p>
+    </ActionDialog>
+  );
+}
+
+export type Delegate = { memberId: string; name: string; groups: readonly DelegableGroup[] };
+
+/** Isinya menggantikan seluruh akses orang itu di proyek ini. Tanpa pilihan berarti dicabut. */
+export function DelegationDialog({
+  member,
+  project,
+  version,
+  onClose,
+}: Props & { member: Delegate }) {
+  const form = useForm({ defaultValues: { groups: [...member.groups] } });
+  const groups = form.watch("groups");
+  const [reason, setReason] = useState("");
+  const revokes = groups.length === 0 && member.groups.length > 0;
+  return (
+    <ActionDialog
+      projectId={project.id}
+      title={`Akses data klien untuk ${member.name}`}
+      confirmLabel={revokes ? "Cabut akses" : "Simpan akses"}
+      done={revokes ? "Akses data klien dicabut." : "Akses data klien disimpan."}
+      danger={revokes}
+      onClose={onClose}
+      changeOf={() => {
+        const input = setDelegationSchema.safeParse({ version, groups, reason });
+        return input.success
+          ? { kind: "delegation", memberId: member.memberId, input: input.data }
+          : (input.error.issues[0]?.message ?? "Periksa isiannya.");
+      }}
+    >
+      <p>
+        Hanya berlaku untuk orang ini, di proyek ini. Aksesnya berhenti sendiri saat proyek ditutup,
+        ia keluar, atau kliennya berhenti, dan tidak kembali dengan sendirinya.
+      </p>
+      <CheckboxGroup
+        label="Data yang boleh dibuka"
+        hint="Tanpa pilihan berarti tanpa akses. Data keuangan tidak bisa didelegasikan."
+        choices={delegableGroupSchema.options.map((value) => ({
+          value,
+          label: groupLabels[value],
+        }))}
+        {...form.register("groups")}
+      />
+      <TextAreaField
+        label="Alasan"
+        hint="Tidak masuk Riwayat Aktivitas. Jangan menulis data klien di sini."
+        value={reason}
+        onChange={({ target }) => setReason(target.value)}
+      />
     </ActionDialog>
   );
 }

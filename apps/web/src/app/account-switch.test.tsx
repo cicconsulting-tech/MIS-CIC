@@ -307,14 +307,15 @@ it("izin berubah selagi menyimpan pilihan: formulirnya ditutup dan hasilnya dium
 
 it("riwayat aktivitas milik sesi A tidak tertinggal di memori", async () => {
   const app = open("/app/perangkat");
-  app.client.setQueryDefaults(["audit-logs"], { gcTime: 60_000 });
   await act(async () => {
     await app.router.navigate("/app/riwayat-aktivitas");
   });
-  await waitFor(() =>
-    expect(app.client.getQueryCache().findAll({ queryKey: ["audit-logs"] })).toHaveLength(1),
-  );
-  expect(app.client.getQueryCache().findAll({ queryKey: ["audit-logs"] })[0]?.meta).toEqual({
-    sensitive: true,
+  const logs = () => app.client.getQueryCache().findAll({ queryKey: ["audit-logs"] });
+  // React membuat query saat menggambar, sebelum halamannya terpasang. Dengan `gcTime: 0` query tanpa
+  // pengamat bisa dibuang lalu dibuat lagi, jadi yang diperiksa adalah yang sudah dipakai halaman.
+  await waitFor(() => {
+    expect(logs()).toHaveLength(1);
+    expect(logs()[0]?.getObserversCount()).toBe(1);
   });
+  expect(logs()[0]?.meta).toEqual({ sensitive: true });
 });

@@ -188,6 +188,48 @@ describe("membuat proyek", () => {
     expect(Object.keys((await errorOf(response)).fields ?? {})).toEqual([field]);
   });
 
+  describe("peran QA dicabut tepat sebelum disimpan (P10)", () => {
+    const revoke = "DELETE FROM user_roles WHERE user_id = 'qa' AND role_id = 'role-qa'";
+    afterEach(async () => {
+      await sql(
+        "INSERT INTO user_roles (user_id, role_id, granted_at) VALUES ('qa', 'role-qa', 0) ON CONFLICT DO NOTHING",
+      ).run();
+    });
+
+    it("membuat proyek: proyek, seluruh tim, audit, dan nomornya batal", async () => {
+      const client = await readyClient();
+      const body = projectBody(client, {
+        members: [
+          { userId: "k2", role: "consultant" },
+          { userId: "qa", role: "qa" },
+        ],
+      });
+      const response = await savesNothing(async () =>
+        requestRacing(sql(revoke), "POST", "/projects", body, { size: 6 }),
+      );
+      expect(await rowsOf("SELECT 1 FROM user_roles WHERE user_id = 'qa'")).toEqual([]);
+      expect(response.status).toBe(400);
+      expect(Object.keys((await errorOf(response)).fields ?? {})).toEqual(["members"]);
+    });
+
+    it("menambah anggota: versi, keanggotaan, dan audit proyek tidak berubah", async () => {
+      const id = await newProject();
+      const response = await untouched(id, async () =>
+        requestRacing(
+          sql(revoke),
+          "POST",
+          `/projects/${id}/members`,
+          { version: 1, userId: "qa", role: "qa" },
+          // Versi, penjaga, anggota, penjaga jumlah, lalu audit.
+          { size: 5 },
+        ),
+      );
+      expect(await rowsOf("SELECT 1 FROM user_roles WHERE user_id = 'qa'")).toEqual([]);
+      expect(response.status).toBe(400);
+      expect(Object.keys((await errorOf(response)).fields ?? {})).toEqual(["userId"]);
+    });
+  });
+
   it.each(["management", "qa", "marketing", "consultant"] as Role[])(
     "%s tidak bisa membuat, mengubah, atau melihat pilihannya",
     async (role) => {

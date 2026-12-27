@@ -15,6 +15,7 @@ const CrmPage = lazy(() => import("../features/clients/CrmPage"));
 const CrmSettingsPage = lazy(() => import("../features/crm-settings/CrmSettingsPage"));
 const OptionsPage = lazy(() => import("../features/master-data/OptionsPage"));
 const OwnProfilePage = lazy(() => import("../features/consultants/own-profile/OwnProfilePage"));
+const ProjectsPage = lazy(() => import("../features/projects/ProjectsPage"));
 const SystemStatusPage = lazy(() => import("../features/system-status/SystemStatusPage"));
 const UsersPage = lazy(() => import("../features/users/UsersPage"));
 
@@ -72,6 +73,10 @@ export const routes: RouteObject[] = [
           { path: "klien/:id?", element: <ClientsPage /> },
           { path: "crm/:id?", element: <CrmPage /> },
         ],
+      },
+      {
+        element: <RequirePermission permission="projects.read" scope="all" />,
+        children: [{ path: "proyek/:id?", element: <ProjectsPage /> }],
       },
       {
         element: <RequirePermission permission="audit-logs.read" />,

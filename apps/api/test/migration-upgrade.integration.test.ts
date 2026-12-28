@@ -1,0 +1,112 @@
+import { applyD1Migrations } from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import { beforeEach, expect, it } from "vitest";
+
+// Database seperti production sekarang (0010) dinaikkan ke 0014 di D1, bukan dipasang dari nol.
+const db = env.UPGRADE_DB;
+const production = env.TEST_MIGRATIONS.slice(0, 10);
+const rowsOf = async (sql: string) =>
+  (await db.prepare(sql).all<Record<string, unknown>>()).results;
+const numberOf = async (sql: string) => Number(Object.values((await rowsOf(sql))[0] ?? {})[0]);
+
+const OBJECTS = `SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'
+  AND name NOT LIKE '_cf_%' AND name <> 'd1_migrations' ORDER BY type, name`;
+
+async function empty() {
+  // Trigger lebih dulu, karena sebagian melarang penghapusan.
+  for (const type of ["trigger", "table"]) {
+    const found = (await rowsOf(OBJECTS)).filter((item) => item.type === type);
+    if (found.length > 0)
+      await db.batch([
+        db.prepare("PRAGMA defer_foreign_keys = ON"),
+        ...found.map(({ name }) => db.prepare(`DROP ${type} "${name}"`)),
+      ]);
+  }
+  await db.exec("DROP TABLE IF EXISTS d1_migrations");
+}
+
+beforeEach(async () => {
+  await empty();
+  await applyD1Migrations(db, production);
+  const user = (id: string, sub: string | null, status: string) =>
+    db
+      .prepare(
+        `INSERT INTO users (id, realm, email, email_normalized, google_sub, full_name, status,
+           created_at, updated_at) VALUES (?, 'internal', ?, ?, ?, 'Contoh', ?, 1, 1)`,
+      )
+      .bind(id, `${id}@contoh.test`, `${id}@contoh.test`, sub, status);
+  const role = (id: string, roleId: string) =>
+    db
+      .prepare("INSERT INTO user_roles (user_id, role_id, granted_at) VALUES (?, ?, 1)")
+      .bind(id, roleId);
+  await db.batch([
+    user("admin", "g-admin", "active"),
+    user("qa", "g-qa", "disabled"),
+    user("konsultan", null, "active"),
+    role("admin", "role-super-admin"),
+    role("qa", "role-qa"),
+    role("konsultan", "role-consultant"),
+    role("konsultan", "role-qa"),
+    db.prepare(`INSERT INTO sessions (id_hash, user_id, created_at, last_seen_at, expires_at, revoked_at)
+      VALUES ('hidup', 'admin', 1, 2, 9, NULL), ('dicabut', 'qa', 1, 2, 9, 3)`),
+    db.prepare(`INSERT INTO master_options (id, set_key, code, label, created_at, updated_at)
+      VALUES ('asal', 'class_origin', 'asal', 'Asal', 1, 1), ('angkatan', 'batch', 'angkatan', 'Angkatan', 1, 1)`),
+    db.prepare(`INSERT INTO consultants (id, code, user_id, nickname, gender, city_code,
+        class_origin_option_id, cohort_option_id, joined_on, is_available,
+        availability_confirmed_at, created_at, updated_at)
+      VALUES ('profil', 'CIC-K-9001', 'konsultan', 'Contoh', 'male', '3201', 'asal', 'angkatan',
+        '2026-01-01', 1, 1, 1, 1)`),
+    db.prepare(`INSERT INTO clients (id, code, business_name, owner_name, owner_phone_e164,
+        created_by, created_at, updated_at)
+      VALUES ('klien', 'CIC-C-9001', 'Usaha Contoh', 'Pemilik Contoh', '+628111111111', 'admin', 1, 1)`),
+  ]);
+});
+
+it("0011 sampai 0014 mempertahankan semua baris, sesi, tautan Google, dan Super Admin", async () => {
+  const columns: Record<string, string> = {};
+  for (const { type, name } of await rowsOf(OBJECTS)) {
+    if (type !== "table") continue;
+    const list = await rowsOf(`SELECT name FROM pragma_table_info('${name}')`);
+    columns[String(name)] = list.map((column) => `"${column.name}"`).join(", ");
+  }
+  const read = async () => {
+    const found: Record<string, string[]> = {};
+    for (const [table, list] of Object.entries(columns))
+      found[table] = (await rowsOf(`SELECT ${list} FROM "${table}"`)).map((row) =>
+        JSON.stringify(row),
+      );
+    return found;
+  };
+  const before = await read();
+  expect(before.sessions).toHaveLength(2);
+  expect(before.clients).toHaveLength(1);
+
+  await applyD1Migrations(db, env.TEST_MIGRATIONS);
+
+  const { roles, role_permissions: grants, ...rest } = await read();
+  const { roles: oldRoles, role_permissions: oldGrants, ...oldRest } = before;
+  expect(rest).toEqual(oldRest);
+  expect(roles).toEqual(expect.arrayContaining(oldRoles ?? []));
+  expect(roles).toHaveLength((oldRoles ?? []).length + 1);
+  expect(grants).toEqual(expect.arrayContaining(oldGrants ?? []));
+  expect(await rowsOf("PRAGMA foreign_key_check")).toEqual([]);
+  expect(await numberOf("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'")).toBe(51);
+  expect(await numberOf("SELECT is_open FROM member_registration WHERE id = 1")).toBe(0);
+  expect(await numberOf("SELECT COUNT(*) FROM roles WHERE realm <> 'internal'")).toBe(1);
+});
+
+it("skema hasil kenaikan sama persis dengan pemasangan dari nol", async () => {
+  await applyD1Migrations(db, env.TEST_MIGRATIONS);
+  const fresh = await env.DB.prepare(OBJECTS).all();
+  expect(await rowsOf(OBJECTS)).toEqual(fresh.results);
+});
+
+it("migration yang bertabrakan dengan isi lama batal utuh, tanpa memasang yang berikutnya", async () => {
+  await db.exec(
+    "INSERT INTO roles (id, key, name, is_central, is_system, created_at) VALUES ('lain', 'member', 'Lain', 0, 0, 1)",
+  );
+  const objects = await rowsOf(OBJECTS);
+  await expect(applyD1Migrations(db, env.TEST_MIGRATIONS)).rejects.toThrow();
+  expect(await rowsOf(OBJECTS)).toEqual(objects);
+  expect(await numberOf("SELECT COUNT(*) FROM d1_migrations")).toBe(10);
+});

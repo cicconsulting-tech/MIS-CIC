@@ -165,7 +165,7 @@ Sumber: [secret Workers](https://developers.cloudflare.com/workers/configuration
 | 8.1 | `pnpm smoke https://coreisecconsulting.my.id production`, lalu sekali lagi 10 menit kemudian | 8 lulus; smoke test juga memastikan semua alamat bertanda `noindex` | 🟨 |
 | 8.2 | `/api/v1/health` | `production`, versi sama dengan 7 karakter pertama commit, database `ok` | 🟨 |
 | 8.3 | Console: `SELECT (SELECT COUNT(*) FROM provinces) AS provinsi, (SELECT COUNT(*) FROM cities) AS kota` | 38 dan 514 | 🟦 |
-| 8.4 | Console: `SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'` | 23 sejak migration `0010`; 19 di `7d0b29c` | 🟦 |
+| 8.4 | Console: `SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'` | 51 sejak migration `0014`; 23 di `0010`; 19 di `7d0b29c` | 🟦 |
 | 8.5 | Buka alamat `http://` | Pindah ke `https://` | 🟨 |
 | 8.6 | Halaman masuk | Hanya **Masuk dengan Google**, tanpa "Akun contoh" | 🟩 |
 | 8.7 | Masuk sebagai Super Admin | Menu Pengguna dan Riwayat Aktivitas ada | 🟩 |
@@ -206,6 +206,7 @@ Uji hak akses lengkap dilakukan di development, bukan dengan membuat data uji di
 
 - **Menutup aplikasi:** 🟦 **core-isec-dashboard-prod → Settings → Domains & Routes**, hapus `coreisecconsulting.my.id`. Database dan secret tetap ada. Alamatnya terpasang lagi pada rilis berikutnya.
 - **Rollback Worker** (rilis kedua dan seterusnya): 🟦 **Deployments**, pilih versi sebelumnya, **Rollback**. Isi database tidak ikut kembali. **Pada rilis pertama tidak ada versi sebelumnya**, jadi satu-satunya cara cepat adalah menutup aplikasi.
+- **Sesudah migration `0011`–`0014`, rollback ke `8b4188e` tidak otomatis aman.** Ikuti bagian 13.
 - **Pemulihan D1:** butuh **persetujuan tertulis pemilik proyek setiap kali**, dijalankan pemilik akun, dan **menimpa seluruh database**. Paket Free menyimpan 7 hari. Langkahnya di [Memulihkan D1](DEPLOYMENT_STRATEGY.md#memulihkan-d1), dengan `core-isec-prod` **dan** `--env production` di setiap perintah.
 - Titik sebelum rilis pertama adalah database kosong. Memulihkannya menghapus Super Admin dan semua isi.
 - **Belum pernah dilatih.** Latihan pemulihan di development adalah syarat sebelum data nyata masuk.
@@ -235,3 +236,71 @@ Berlaku untuk development dan production. Peran diubah lewat menu **Pengguna**; 
    `SELECT COUNT(*) AS aktif FROM client_delegations WHERE user_id = '<ID akun>' AND revoked_at IS NULL`.
    Pastikan juga perannya benar dan catatan auditnya ada. Bila salah satu tidak sesuai, peran Konsultan **jangan** dikembalikan.
 6. 🟩 Peran dikembalikan lewat menu Pengguna bila sudah bisa dipakai. Akses data klien diberikan ulang per proyek beserta alasannya, bukan dengan menghidupkan delegasi lama.
+
+## 13. Naik dari `8b4188e` ke migration `0014`
+
+Berlaku untuk pemasangan pertama yang memuat `0011`–`0014`. Bagian ini **bukan izin rilis**.
+
+### Latihan dengan backup sungguhan
+
+🟦 Dijalankan pemilik akun di komputernya sendiri, bukan oleh Claude atau Codex. Skripnya memuat backup **di memori saja**: tidak tersambung ke internet, tidak menulis berkas, dan hanya menampilkan jumlah baris.
+
+1. Minta semua orang berhenti memakai production.
+2. **Butuh persetujuan tersendiri:** buat ekspor baru dengan cara yang sama seperti backup 26 Desember 2026, ke `D:\CIC-Secure-Backup\production`. Folder itu sudah terenkripsi Windows, jadi berkas barunya ikut terenkripsi. Untuk mencoba langkahnya lebih dulu, pakai backup yang sudah ada.
+3. Di PowerShell, dari folder utama repository, pada commit yang akan dirilis:
+
+   ```powershell
+   $B = "D:\CIC-Secure-Backup\production\<nama berkas>.sql"
+   (Get-Item $B).Attributes          # harus memuat Encrypted
+   $H = (Get-FileHash $B -Algorithm SHA256).Hash; $H
+   node --no-warnings scripts/rehearse-backup.mjs $B $H
+   ```
+
+   Catat SHA-256 itu di pengelola kata sandi, dan pakai nilai yang tercatat pada pemeriksaan berikutnya.
+4. **LULUS** berarti backup bisa dimuat, skemanya sama dengan migration kita, dan tidak ada baris lama yang hilang atau berubah. **BERHENTI** atau **TIDAK COCOK** berarti rilis tidak dilanjutkan.
+5. Kirim hanya baris terakhirnya. Jangan membuka, menyalin, atau mengunggah berkasnya.
+
+**Yang tidak dibuktikan:** pemulihan di Cloudflare, dan salinan di luar komputer ini. Berkas terenkripsi Windows hanya bisa dibuka akun Windows yang sama; bila komputernya rusak, backup ini ikut hilang.
+
+### Urutan pada hari rilis
+
+1. 🟦 Batasi akses production (aturannya di catatan rilis privat).
+2. 🟦 Jalankan `scripts/preflight-production.sql` di Console, satu per satu: S1, S2, U1, U2, U3. Simpan hasil U3.
+3. Rilis menurut bagian 4. Workflow mencatat titik pemulihan sebelum migration.
+4. 🟦 Ulangi U1, U2, U3, lalu T1 dan T2. U3 harus sama, kecuali sesi dan audit milik pemilik sendiri.
+5. Pemeriksaan bagian 8, baru akses dibuka.
+
+### Berhenti bila
+
+| Keadaan | Tindakan |
+|---|---|
+| Hasil S1, S2, U1, atau U2 berbeda dari `harus` | Jangan merilis |
+| Latihan backup belum LULUS, atau ada input sesudah backup itu | Jangan merilis; buat backup dan latihan baru |
+| Tidak ada Super Admin aktif | Jangan merilis |
+| Worker aktif bukan `a9d0df38-a2b6-478c-9f87-be6f19f05cf7`, atau titik pemulihan tidak tercatat | Jangan merilis |
+| Migration berhenti di antara `0011` dan `0014` | Berkas yang gagal batal utuh, yang sebelumnya tetap terpasang, dan Worker lama tetap berjalan. Akses tetap tertutup; perbaiki dengan migration baru |
+| Sesudah migration, U3, T1, atau T2 tidak sesuai | Akses tetap tertutup; jangan mengubah tabel; cari penyebabnya |
+
+### Worker `8b4188e` di atas skema `0014`
+
+Diuji 28 Desember 2026 di D1 lokal: 1.202 test integrasi API milik `8b4188e` dijalankan dengan skema `0014`; 1.199 lulus. Tiga yang gagal hanya membandingkan daftar izin, yang memang bertambah. Sisanya diperiksa dengan percobaan khusus.
+
+| Hal | Hasil |
+|---|---|
+| Login, `/me`, klien, konsultan, pengguna | Berjalan. Izin yang tidak dikenal diabaikan |
+| Tabrakan identitas Google | **Login berhasil** sebagai pemilik ID Google-nya; AUTH-02 hilang |
+| Mencabut peran Konsultan | **Delegasi data kliennya tetap aktif**, dan bisa terpakai lagi bila perannya dikembalikan sesudah Worker baru terpasang. Menonaktifkan akun tetap mencabutnya |
+| Akun Member | Tidak bisa login baru. Sesi lamanya diterima sebagai pengguna tanpa izin apa pun |
+| Memberi peran Member lewat menu Pengguna | Perannya tampil sebagai pilihan, tetapi penyimpanannya gagal (500). Tidak ada data yang tersimpan |
+
+Jadi rollback itu **berfungsi, tetapi menurunkan keamanan**.
+
+### Bila rilis bermasalah
+
+Pilih yang paling atas yang mungkin:
+
+1. **Batasi akses, lalu perbaiki maju** dengan Pull Request dan rilis baru. Tidak ada data yang hilang, dan AUTH-02 tetap berlaku.
+2. **Batasi akses, lalu rollback Worker ke `8b4188e`**, hanya untuk pemakaian yang mendesak. Akses hanya untuk pemilik proyek; jangan mengubah peran; jangan membuka akses umum sampai Worker baru terpasang. Sesudahnya, R1 di berkas preflight harus `0`, dan Riwayat Aktivitas selama rollback ditinjau. Bila R1 bukan `0`, cabut delegasinya lewat layar proyek sebelum peran apa pun dikembalikan.
+3. **Pulihkan D1 ke titik sebelum migration dan rollback Worker.** Hanya bila datanya rusak, dengan izin tertulis, selagi akses tertutup. Semua perubahan sesudah titik itu hilang, dan peran serta sesi lama hidup lagi. Jangan memulihkan D1 selagi Worker baru melayani: kode itu membutuhkan tabel `0011`–`0014`.
+
+Versi sebelum `8b4188e` tidak dipakai, karena rentan TD-26.

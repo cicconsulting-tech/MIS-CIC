@@ -26,7 +26,7 @@
 | `0011_members.sql` | realm peran, members, consent_records, member_registration, member_onboarding, member_registration_attempts, peran dan izin member | 4 |
 | `0012_projects.sql` | projects, project_roles, project_members, client_delegations, client_delegation_groups, client_access_days, izin proyek | 6, sebagian |
 | `0013_delegation_endings.sql` | Trigger yang mencabut delegasi saat klien berhenti, akun nonaktif, atau profil konsultan diarsipkan, serta pemeriksaan penerimanya. Pencabutan peran Konsultan diurus aplikasi, bukan trigger | 6, sebagian |
-| `0014` (cadangan) | revisi profil Member minimal, P4-12, bila dibutuhkan Codex | 4 |
+| `0014_minimal_member_profile.sql` | Kota, kecamatan, nama usaha, dan jenis bisnis di members boleh kosong; `google_name` di member_onboarding. Tabel members dibangun ulang dengan isi yang sama. PR #167, belum digabung | 4 |
 | `0015_consultation_requests.sql` (rencana) | programs, consultation_requests, `clients.member_id` | 4 |
 | Menyusul sesuai fitur | app_settings, files (beserta `consultants.photo_file_id`), import_jobs bila dibutuhkan | 3–5 |
 | `documents_and_outbox` | documents, document_versions, document_downloads, integration_jobs, integration_tokens, notifications | 5 |

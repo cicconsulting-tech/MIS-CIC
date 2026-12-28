@@ -478,11 +478,9 @@ test("rilis production: diperiksa, diperiksa lagi, titik pemulihan, migration, a
     "        env:",
     "          COMMIT: ${{ inputs.commit }}",
     ...CREDENTIALS,
-    '      - run: pnpm smoke "$APP_URL" production',
+    '      - run: pnpm smoke:web "$APP_URL" --contained-production "$COMMIT"',
     "        env:",
     "          APP_URL: ${{ vars.PRODUCTION_URL }}",
-    '      - run: pnpm smoke:web "$APP_URL"',
-    "        env:",
-    "          APP_URL: ${{ vars.PRODUCTION_URL }}",
+    "          COMMIT: ${{ inputs.commit }}",
   ]);
 });

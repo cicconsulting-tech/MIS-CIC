@@ -62,6 +62,7 @@ async function openPage(port) {
   });
   let lastId = 0;
   const pending = new Map();
+  const requestUrls = new Map();
   /** Yang terjadi sejak halaman terakhir dibuka lewat `goto`. */
   const seen = { responses: [], failures: [], exceptions: [] };
   socket.onmessage = ({ data }) => {
@@ -71,16 +72,26 @@ async function openPage(port) {
       pending.delete(id);
       if (error) reject(new Error(error.message));
       else resolve(result);
-    } else if (method === "Network.responseReceived")
+    } else if (method === "Network.requestWillBeSent")
+      requestUrls.set(params.requestId, params.request.url);
+    else if (method === "Network.responseReceived")
       seen.responses.push({
         url: params.response.url,
         status: params.response.status,
         mime: params.response.mimeType,
         type: params.type,
       });
-    else if (method === "Network.loadingFailed" && !params.canceled)
-      seen.failures.push(`${params.type}: ${params.errorText}`);
-    else if (method === "Runtime.exceptionThrown")
+    else if (method === "Network.loadingFailed" || method === "Network.loadingFinished") {
+      const url = requestUrls.get(params.requestId);
+      requestUrls.delete(params.requestId);
+      if (method === "Network.loadingFailed" && !params.canceled)
+        seen.failures.push({
+          url,
+          type: params.type,
+          reason: params.blockedReason,
+          error: params.errorText,
+        });
+    } else if (method === "Runtime.exceptionThrown")
       seen.exceptions.push(
         params.exceptionDetails.exception?.description ?? params.exceptionDetails.text,
       );

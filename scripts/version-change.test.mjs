@@ -33,6 +33,7 @@ const { assets } = parseConfig(readFileSync(path.join(root, "apps/api/wrangler.j
 const FALLBACK = 12_000;
 const BLOCKED = "Halaman belum berhasil dimuat";
 const CRASHED = "Halaman ini gagal ditampilkan";
+const productionSha = "7".repeat(40);
 
 /** Versi B: isinya sama, tetapi semua nama asetnya berbeda, seperti sesudah kode berubah. */
 function copyAsVersionB(folder) {
@@ -70,8 +71,11 @@ let base;
 let live;
 let requests;
 
-const serve = (html, { js = html, css = js, keep404 = false } = {}) => {
-  live = { html, js, css, keep404 };
+const serve = (
+  html,
+  { js = html, css = js, keep404 = false, beacon = false, contained = false, unblocked } = {},
+) => {
+  live = { html, js, css, keep404, beacon, contained, unblocked };
   requests = [];
 };
 
@@ -109,7 +113,19 @@ before(
     server = createServer(async (request, response) => {
       const { pathname } = new URL(request.url, "http://uji");
       requests.push(pathname);
-      const answer = api[pathname];
+      const answer =
+        live.contained && pathname === "/api/v1/health"
+          ? json(200, {
+              data: {
+                environment: "production",
+                version: productionSha.slice(0, 7),
+                status: "ok",
+                checks: { database: "ok" },
+              },
+            })
+          : live.contained && pathname !== live.unblocked && /^\/(auth|api)\//.test(pathname)
+            ? json(403, {})
+            : api[pathname];
       if (answer) {
         response.writeHead(answer.status, { "Content-Type": "application/json" });
         return response.end(answer.body);
@@ -124,6 +140,15 @@ before(
         delete headers[name];
       if (live.keep404 && upstream.status === 404)
         headers["cache-control"] = "public, max-age=31536000, immutable";
+      if (live.contained) headers["x-robots-tag"] = "noindex";
+      if (live.beacon && headers["content-type"]?.startsWith("text/html")) {
+        const html = (await upstream.text()).replace(
+          "</body>",
+          '<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/test"></script></body>',
+        );
+        response.writeHead(upstream.status, headers);
+        return response.end(html);
+      }
       response.writeHead(upstream.status, headers);
       response.end(Buffer.from(await upstream.arrayBuffer()));
     }).listen(0, "127.0.0.1");
@@ -239,25 +264,26 @@ test("pesan cadangan ditunda selagi JavaScript belum datang, dan hilang saat hal
   await page.close();
 });
 
-test("pembanding: dengan aturan cache lama, memuat ulang tidak memulihkan halaman", async () => {
+test("pembanding: cache lama tetap rusak ketika pengguna kembali ke halaman login", async () => {
   serve("b", { js: "a", keep404: true });
   const page = await newPage();
   // Nama host lain, supaya tidak memakai cache dari test sebelumnya.
-  await page.goto(`${base.replace("127.0.0.1", "localhost")}/app/masuk`);
+  const login = `${base.replace("127.0.0.1", "localhost")}/app/masuk`;
+  await page.goto(login);
   await visible(page, BLOCKED, FALLBACK);
   serve("b");
-  // Ditandai, supaya yang diperiksa benar-benar dokumen sesudah dimuat ulang.
+  // Entri baru memakai cache aset normal. Reload URL yang sama dapat melakukan revalidasi.
   await page.evaluate("window.isOld = true");
-  await click(page, `document.querySelector("a[href='']")`);
+  await page.goto(`${login}?gagal=dibatalkan`);
   assert.ok(await page.waitFor(`!window.isOld && document.readyState === "complete"`));
   assert.equal(htmlRequests(), 1);
   await visible(page, BLOCKED, FALLBACK);
   await page.close();
 });
 
-test("smoke:web lulus saat sehat, dan gagal saat halamannya kosong", async () => {
-  const smoke = async () => {
-    const child = spawn(process.execPath, ["scripts/smoke-web.mjs", base], {
+test("smoke:web mengabaikan beacon CSP opsional, menolak halaman kosong dan containment terbuka", async () => {
+  const smoke = async (...options) => {
+    const child = spawn(process.execPath, ["scripts/smoke-web.mjs", base, ...options], {
       cwd: root,
       env: { ...process.env, SMOKE_ATTEMPTS: "1" },
     });
@@ -268,11 +294,19 @@ test("smoke:web lulus saat sehat, dan gagal saat halamannya kosong", async () =>
     const [code] = await once(child, "exit");
     return { code, output };
   };
-  serve("a");
+  serve("a", { beacon: true });
   const healthy = await smoke();
   assert.equal(healthy.code, 0, healthy.output);
   serve("b", { js: "a" });
   const broken = await smoke();
   assert.equal(broken.code, 1, broken.output);
   assert.match(broken.output, /GAGAL \/app\/masuk/);
+  serve("a", { contained: true });
+  const contained = await smoke("--contained-production", productionSha);
+  assert.equal(contained.code, 0, contained.output);
+  assert.ok(!requests.includes("/app/masuk"));
+  serve("a", { contained: true, unblocked: "/auth/options" });
+  const open = await smoke("--contained-production", productionSha);
+  assert.equal(open.code, 1, open.output);
+  assert.match(open.output, /\/auth\/options: containment seharusnya 403/);
 });

@@ -4,16 +4,23 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { openBrowser } from "./browser.mjs";
 
 const base = process.argv[2] ?? "http://localhost:8787";
+const contained = process.argv[3] === "--contained-production";
+const version = process.argv[4];
+if (contained && !/^[0-9a-f]{40}$/.test(version ?? ""))
+  throw new Error("Smoke production terbatas membutuhkan full SHA untuk memeriksa health.");
 const timeout = () => ({ signal: AbortSignal.timeout(10_000) });
 /** Versi baru butuh beberapa detik sampai ke semua lokasi Cloudflare. */
 const ATTEMPTS = Number(process.env.SMOKE_ATTEMPTS ?? 3);
 const PAUSE = 5_000;
 
-const pages = [
-  { path: "/", entry: "landing" },
-  { path: "/app/masuk", entry: "app", login: "/auth/google/start" },
-  { path: "/portal/masuk", entry: "app", login: "/auth/google/start?door=member" },
-];
+const landing = { path: "/", entry: "landing" };
+const pages = contained
+  ? [landing]
+  : [
+      landing,
+      { path: "/app/masuk", entry: "app", login: "/auth/google/start" },
+      { path: "/portal/masuk", entry: "app", login: "/auth/google/start?door=member" },
+    ];
 const MIME = { js: "javascript", css: "text/css" };
 const extension = (url) => new URL(url).pathname.split(".").at(-1);
 
@@ -24,6 +31,9 @@ async function cacheProblems() {
   const cacheOf = (response) => response.headers.get("Cache-Control") ?? "";
   for (const { path } of pages) {
     const page = await fetch(new URL(path, base), timeout());
+    expect(page.status === 200, `${path}: status ${page.status}`);
+    if (contained)
+      expect(page.headers.get("X-Robots-Tag")?.includes("noindex"), `${path}: noindex hilang`);
     expect(/max-age=0|no-cache|no-store/.test(cacheOf(page)), `${path}: HTML boleh tersimpan`);
     const files = [...(await page.text()).matchAll(/"(\/build\/[^"]+)"/g)].map(([, file]) => file);
     expect(files.length > 0, `${path}: tidak menyebut aset`);
@@ -42,12 +52,48 @@ async function cacheProblems() {
   return problems;
 }
 
-/** Tombol Google hanya diperiksa bila servernya menawarkannya, misalnya bukan selagi login ditutup. */
-const offersGoogle = () =>
-  fetch(new URL("/auth/options", base), timeout())
-    .then((response) => response.json())
-    .then(({ data }) => data.google === true)
-    .catch(() => false);
+async function offersGoogle() {
+  const response = await fetch(new URL("/auth/options", base), timeout());
+  if (!response.ok) throw new Error(`/auth/options: status ${response.status}`);
+  const { data } = (await response.json().catch(() => null)) ?? {};
+  if (typeof data?.google !== "boolean") throw new Error("/auth/options: respons tidak sah");
+  return data.google;
+}
+
+async function containmentProblems() {
+  const problems = [];
+  const health = await fetch(new URL("/api/v1/health", base), { ...timeout(), redirect: "manual" });
+  const { data } = health.ok ? ((await health.json().catch(() => null)) ?? {}) : {};
+  if (
+    data?.environment !== "production" ||
+    data?.version !== version.slice(0, 7) ||
+    data?.status !== "ok" ||
+    data?.checks?.database !== "ok"
+  )
+    problems.push("health production tidak cocok dengan SHA atau database tidak sehat");
+  for (const path of [
+    "/auth/options",
+    "/auth/google/start",
+    "/auth/google/start?door=member",
+    "/api/v1/public/registration",
+    "/api/v1/members",
+    "/api/v1/projects",
+  ]) {
+    const response = await fetch(new URL(path, base), { ...timeout(), redirect: "manual" });
+    if (response.status !== 403)
+      problems.push(`${path}: containment seharusnya 403, aktual ${response.status}`);
+  }
+  return problems;
+}
+
+function optionalBeacon({ url, type, reason }) {
+  if (!url || type !== "Script" || reason !== "csp") return false;
+  const src = new URL(url);
+  return (
+    src.origin === "https://static.cloudflareinsights.com" &&
+    /^\/beacon\.min\.js(?:\/[^/]+)?$/.test(src.pathname)
+  );
+}
 
 async function pageProblems(browser, { path, entry, login }, isGoogleOffered) {
   const page = await browser.newPage();
@@ -69,7 +115,10 @@ async function pageProblems(browser, { path, entry, login }, isGoogleOffered) {
       if (status >= 400 || !mime.includes(expected))
         problems.push(`${new URL(url).pathname}: status ${status}, jenis ${mime}`);
     }
-    return [...problems, ...page.seen.failures, ...page.seen.exceptions];
+    const failures = page.seen.failures
+      .filter((failure) => !optionalBeacon(failure))
+      .map(({ type, reason, error }) => `${type}: ${reason ?? error}`);
+    return [...problems, ...failures, ...page.seen.exceptions];
   } finally {
     await page.close();
   }
@@ -90,10 +139,12 @@ async function check(name, find) {
 
 const browser = await openBrowser();
 try {
-  const isGoogleOffered = await offersGoogle();
-  if (!isGoogleOffered) console.log("LEWAT tombol Google: /auth/options tidak menawarkannya");
+  const isGoogleOffered = !contained && (await offersGoogle());
+  if (!isGoogleOffered && !contained)
+    console.log("LEWAT tombol Google: /auth/options tidak menawarkannya");
   const results = await Promise.all([
     check("cache aset", cacheProblems),
+    ...(contained ? [check("containment production", containmentProblems)] : []),
     ...pages.map((page) => check(page.path, () => pageProblems(browser, page, isGoogleOffered))),
   ]);
   process.exitCode = results.every(Boolean) ? 0 : 1;

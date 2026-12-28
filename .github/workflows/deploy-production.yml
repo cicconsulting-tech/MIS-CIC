@@ -93,10 +93,8 @@ jobs:
           COMMIT: ${{ inputs.commit }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      - run: pnpm smoke "$APP_URL" production
+      # Runner publik memeriksa containment tanpa token atau pengecualian WAF.
+      - run: pnpm smoke:web "$APP_URL" --contained-production "$COMMIT"
         env:
           APP_URL: ${{ vars.PRODUCTION_URL }}
-      # Halaman benar-benar tergambar di Chrome, bukan hanya HTML-nya yang terkirim.
-      - run: pnpm smoke:web "$APP_URL"
-        env:
-          APP_URL: ${{ vars.PRODUCTION_URL }}
+          COMMIT: ${{ inputs.commit }}

@@ -16,7 +16,7 @@ describe("portal Member", () => {
     expect(
       (await screen.findByRole("link", { name: "Masuk dengan Google" })).getAttribute("href"),
     ).toBe("/auth/google/start?door=member");
-    expect(screen.getByRole("link", { name: "Masuk Internal" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Tim & Konsultan" }).getAttribute("href")).toBe(
       "/app/masuk",
     );
   });

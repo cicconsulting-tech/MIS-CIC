@@ -41,5 +41,5 @@ export const landingSections = [
   { id: "kontak", label: "Kontak" },
 ] as const;
 
-/** Halaman masuk dashboard yang sudah ada. */
-export const loginHref = "/app/masuk";
+/** Pengunjung halaman depan terutama calon klien. Tim dan konsultan pindah lewat tab di sana. */
+export const loginHref = "/portal/masuk";

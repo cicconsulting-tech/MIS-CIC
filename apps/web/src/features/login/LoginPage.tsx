@@ -4,11 +4,15 @@ import {
   memberDoorFailureSchema,
 } from "@cic/contracts";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router";
-import { Brand } from "@/components/atoms/Brand";
+import { useLocation, useSearchParams } from "react-router";
 import { Button } from "@/components/atoms/Button";
 import { ErrorNotice } from "@/components/molecules/ErrorNotice";
+import { GoogleSignInButton } from "@/components/molecules/GoogleSignInButton";
+import { LoginTabs } from "@/components/molecules/LoginTabs";
+import { AuthLayout } from "@/components/templates/AuthLayout";
 import { authGet, authPost } from "@/lib/api-client";
+import { cameFromTab, loginDoors, loginTabs } from "@/lib/login-doors";
+import { internalPanel } from "./content";
 
 const failures: Record<MemberDoorFailure, string> = {
   "belum-terdaftar":
@@ -16,7 +20,7 @@ const failures: Record<MemberDoorFailure, string> = {
   "akun-nonaktif": "Akun Anda sedang dinonaktifkan. Hubungi Super Admin.",
   "akun-google-berbeda":
     "Email ini sudah tertaut ke akun Google lain. Minta Super Admin memeriksanya.",
-  "salah-pintu": "Akun ini memakai pintu masuk lain. Pilih pintu yang sesuai di bawah.",
+  "salah-pintu": "Akun ini bukan akun tim atau konsultan. Masuk lewat tab Member / Klien.",
   "pendaftaran-ditutup": "Pendaftaran Member sedang ditutup.",
   "email-tidak-didukung": "Email Google ini belum dapat digunakan untuk pendaftaran.",
   dibatalkan: "Login dibatalkan. Anda bisa mencobanya lagi.",
@@ -26,6 +30,7 @@ const failures: Record<MemberDoorFailure, string> = {
 
 export default function LoginPage() {
   const [search] = useSearchParams();
+  const { state } = useLocation();
   const failure = memberDoorFailureSchema.safeParse(search.get("gagal"));
   const options = useQuery({
     queryKey: ["login-options", "internal"],
@@ -38,33 +43,29 @@ export default function LoginPage() {
   });
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 px-5 py-10">
-      <div>
-        <Brand />
-        <h1 className="mt-5 text-2xl font-semibold">Masuk ke dashboard</h1>
-      </div>
-      <nav aria-label="Pintu masuk" className="flex gap-4">
-        <Link to="/app/masuk" aria-current="page" className="text-brand underline">
-          Internal
-        </Link>
-        <Link to="/portal/masuk" className="text-brand underline">
-          Member
-        </Link>
-      </nav>
+    <AuthLayout
+      title="Portal Tim & Konsultan"
+      badge="Akses Khusus"
+      lead="Masuk ke dashboard pengelolaan konsultasi CORe ISEC."
+      tabs={
+        <LoginTabs
+          label="Jenis akun"
+          tabs={loginTabs}
+          active={loginDoors.internal}
+          focusActive={cameFromTab(state)}
+        />
+      }
+      panel={internalPanel}
+      homeHref="/"
+    >
+      <p>Khusus tim dan konsultan CORe ISEC. Gunakan email Google yang sudah didaftarkan.</p>
       {failure.success && (
         <p role="alert" className="rounded-lg border border-danger/40 bg-surface p-4 text-danger">
           {failures[failure.data]}
         </p>
       )}
       {options.isError && <ErrorNotice error={options.error} onRetry={() => options.refetch()} />}
-      {options.data?.google && (
-        <a
-          href="/auth/google/start"
-          className="inline-flex min-h-12 items-center justify-center rounded-md bg-brand px-4 font-medium text-surface hover:bg-brand-strong"
-        >
-          Masuk dengan Google
-        </a>
-      )}
+      {options.data?.google && <GoogleSignInButton href="/auth/google/start" />}
       {options.data && !options.data.google && options.data.localUsers.length === 0 && (
         <p>{failures["belum-disiapkan"]}</p>
       )}
@@ -89,6 +90,9 @@ export default function LoginPage() {
           {localLogin.isError && <ErrorNotice error={localLogin.error} />}
         </section>
       )}
-    </main>
+      <p className="text-sm text-ink-soft">
+        Tidak bisa masuk? Pastikan email Anda sudah didaftarkan oleh Super Admin.
+      </p>
+    </AuthLayout>
   );
 }

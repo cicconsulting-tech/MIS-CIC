@@ -5,8 +5,9 @@ type Props = {
    * `full`: logo 38 px dengan nama (prototipe `.brand`: jarak 10 px, nama 17 px, sub 10 px dengan
    * jarak huruf 0,08em). Dipakai menu samping dashboard, halaman masuk, dan landing page.
    * `mark`: logo 32 px saja (prototipe `.mbrand`) untuk header dashboard di HP.
+   * `large`: logo 64 px dengan nama, untuk halaman masuk.
    */
-  variant?: "full" | "mark";
+  variant?: "full" | "mark" | "large";
   /** Landing page: di 860 px ke bawah hanya logo yang tampil, seperti prototipe. */
   collapse?: boolean;
 };
@@ -26,6 +27,21 @@ export function Brand({ variant = "full", collapse = false }: Props) {
         height={32}
         className="block size-8 shrink-0"
       />
+    );
+  }
+  if (variant === "large") {
+    return (
+      <span className="flex items-center gap-4">
+        <img src={logoMark.small} alt="" width={64} height={64} className="size-16 shrink-0" />
+        <span className="block font-display">
+          <span className="block text-[1.75rem] leading-none font-extrabold tracking-[-0.01em] text-brand">
+            CORe ISEC
+          </span>
+          <span className="mt-1.5 block text-base leading-none font-bold tracking-[0.08em] text-accent-ink">
+            CONSULTING
+          </span>
+        </span>
+      </span>
     );
   }
   return (

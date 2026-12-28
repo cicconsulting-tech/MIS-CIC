@@ -24,7 +24,7 @@ describe("aplikasi", () => {
     });
     expect(await screen.findByRole("link", { name: "Masuk dengan Google" })).toBeTruthy();
     // Merek dengan logo resmi di atas judul halaman masuk.
-    expect(screen.getByRole("heading", { level: 1, name: "Masuk ke dashboard" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Portal Tim & Konsultan" })).toBeTruthy();
     expect(screen.getByText("CORe ISEC")).toBeTruthy();
     expect(document.querySelector("main img")?.getAttribute("src")).toBe(
       "/images/logo/logo-mark-128.webp",

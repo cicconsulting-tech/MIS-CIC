@@ -29,7 +29,7 @@ Dijalankan sesudah [STAGING_RUNBOOK](STAGING_RUNBOOK.md). Yang diperiksa hanya h
 
 | # | Langkah | Lulus bila |
 |---|---|---|
-| 1.8 | 🟦 Console: `SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'` | 23 sejak migration `0010`; 19 sebelumnya |
+| 1.8 | 🟦 Console: `SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'` | 51 sejak migration `0014`; 23 di `0010` |
 | 1.9 | 🟦 Console: `INSERT INTO crm_stages (id, key, label, client_status, sort_order) VALUES ('uji', 'uji', 'Uji', 'lost', 99)` | Ditolak dengan `crm_stage_is_fixed` |
 
 ## 2. Login dan hak akses

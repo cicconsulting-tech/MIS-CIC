@@ -18,8 +18,8 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap se
 |---|---|
 | 0, 2A, 3 | Selesai. Phase 3: impor dan ekspor untuk pekerjaan belum diizinkan |
 | 1, 2, 2B | Bagian yang dibutuhkan selesai; sisanya di [arsip](PROGRESS_ARCHIVE.md) |
-| 4 Member, Klien, dan CRM | P4-01 sampai P4-07 Integrated; P4-08A dan P4-09 Deployed, belum Verified; P4-10 ditunda; P4-15 Integrated, tanpa member baru; P4-11 dan P4-12 Integrated, belum dipasang; P4-13 menunggu tinjauan independen; P4-14 belum dimulai |
-| 6 Ruang Proyek | Sebagian, di [Sprint Member dan Proyek](SPRINT_MEMBER_PROJECT.md): P4-11, P4-12, dan P6-01 sudah digabung dan belum dipasang. P6-02 Integrated di `5cab480` (PR #162 dan #163), belum dipasang. P6-03 Integrated di `f56f064` (PR #164). Revisi P4-12 Integrated di `bf627c2` (PR #167). TD-28 menahan pembukaan pendaftaran |
+| 4 Member, Klien, dan CRM | P4-01 sampai P4-07 Integrated; P4-08A dan P4-09 Deployed, belum Verified; P4-10 ditunda; P4-15 Integrated, tanpa member baru; P4-11 dan P4-12 Integrated, belum dipasang; P4-13 Integrated di `df9f3df`, menunggu tinjauan independen; P4-14 belum dimulai |
+| 6 Ruang Proyek | Sebagian, di [Sprint Member dan Proyek](SPRINT_MEMBER_PROJECT.md): P4-11, P4-12, dan P6-01 sudah digabung dan belum dipasang. P6-02 Integrated di `5cab480` (PR #162 dan #163), belum dipasang. P6-03 Integrated di `f56f064` (PR #164). Revisi P4-12 Integrated di `bf627c2` (PR #167). TD-28 diperbaiki di `b8bdeb7` (PR #168) dan menahan pembukaan pendaftaran sampai diverifikasi di development |
 | 5, 7 sampai 11 | Belum dimulai |
 | R | Pemeriksaannya berlaku untuk EOR tanpa dikurangi; belum terpenuhi |
 

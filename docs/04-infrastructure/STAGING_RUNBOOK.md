@@ -88,3 +88,30 @@ Pastikan `DEPLOY_STAGING` sudah `false` dulu, lalu cari penyebabnya. Jangan meng
 ## 6. Yang baru terbukti sesudah deploy ini
 
 CPU di bawah 10 ms per permintaan, trigger klien di D1 Cloudflare, login Google sungguhan, pemakaian kuota harian, dan hasil ekspor di Excel. Kuota paket Free dihitung per akun, jadi staging dan production nanti berbagi kuota yang sama.
+
+## 7. Pembaruan `e73e1b1` → `df9f3df`
+
+Memasang P4-11 sampai P4-13, P6-01 sampai P6-03, dan perbaikan TD-28. Database development sudah berisi data fiktif, jadi syarat 6 di bagian 1 tidak berlaku.
+
+**Kesiapan, 28 Desember 2026: HOLD** sampai PR #168 dan #169 mendapat GO independen dan pemilik proyek memberi aba-aba.
+
+| Pemeriksaan pada `df9f3df` | Hasil |
+|---|---|
+| Regresi penuh di CI | 2.030 test API dan 931 web lulus; lint, tipe, dan batas modul lulus |
+| Upgrade `0010` → `0014` dengan Wrangler di D1 lokal, dengan akun contoh | Keempatnya berhasil; akun dan peran lama tetap; foreign key bersih; 51 trigger; pendaftaran tertutup |
+| Tujuan dan `deploy --dry-run` | Benar: `core-isec-dev`. Tanpa secret atau pengaturan baru |
+| Worker kandidat di atas database hasil upgrade | Smoke test 8 dari 8; hak akses enam peran sesuai matriks |
+| `/portal/daftar` | Pindah ke `/portal/masuk?lanjut=daftar`; `POST /public/members` 403 |
+
+**Belum terbukti:** upgrade di D1 Cloudflare, login Google pintu Member di development, dan Worker lama di atas skema baru.
+
+**Urutan pada hari pemasangan:**
+
+1. 🟨 Syarat 5, 7, 8, dan 10 di bagian 1 diperiksa ulang; tidak ada Pull Request lain yang menunggu digabung.
+2. 🟦 **D1 → core-isec-dev → Time Travel**: catat titik waktunya. Workflow development tidak mencatatnya sendiri.
+3. Ikuti bagian 2, langkah 1 sampai 7. `DEPLOY_PRODUCTION` tetap `false`.
+4. 🟨 `/api/v1/health` menyebut commit baru, lalu smoke test sekarang dan 10 menit kemudian.
+5. 🟦 Console, hanya membaca: jumlah trigger 51, dan `SELECT is_open FROM member_registration` menjawab 0.
+6. 🟩 Uji di layar, dengan data fiktif: halaman Member sebagai Operasional dan Marketing; delegasi data klien dan tutup otomatis lima menit; `/portal/daftar` dan status pendaftaran tertutup; akun internal ditolak di pintu Member.
+
+**Bila gagal:** ikuti bagian 5. Migration ini membangun ulang tabel `members` yang masih kosong di development, dan selain itu menambah. Mengembalikan Worker ke `e73e1b1` belum diuji: di versi itu peran Member ikut tampil di pilihan peran, tetapi database menolaknya untuk akun internal. Memulihkan database lewat Time Travel butuh persetujuan khusus.

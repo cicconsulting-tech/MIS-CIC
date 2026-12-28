@@ -13,7 +13,7 @@ describe("Turnstile Member", () => {
     await expect(verify("fixture-token")).resolves.toBe(accepted);
     expect(send).toHaveBeenCalledWith(
       "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-      expect.objectContaining({ method: "POST", redirect: "error" }),
+      expect.objectContaining({ method: "POST", redirect: "manual" }),
     );
   });
 

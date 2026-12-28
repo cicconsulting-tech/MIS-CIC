@@ -1,6 +1,7 @@
 import type { UpdateMemberProfile } from "@cic/contracts";
 import type { Actor } from "../../../kernel/actor";
 import { NotFoundError, StaleVersionError, ValidationError } from "../../../kernel/app-error";
+import { auditLog } from "../../../platform/database/audit-log";
 import { D1UnitOfWork } from "../../../platform/database/d1-unit-of-work";
 import {
   type BasicMemberProfile,
@@ -40,8 +41,13 @@ export class D1MemberProfile implements MemberProfile {
         .first();
     if (!(await area()))
       throw new ValidationError({ cityCode: "Pilih kota atau kabupaten dalam provinsi tersebut." });
+    const current = await this.read(userId);
+    if (current.version !== version) throw new StaleVersionError();
+    const fields = (["name", "phoneE164", "cityCode", "districtName"] as const).filter(
+      (field) => current[field] !== input[field],
+    );
     try {
-      await new D1UnitOfWork(this.db)
+      const work = new D1UnitOfWork(this.db)
         .addVersioned(
           this.db
             .prepare(
@@ -57,8 +63,19 @@ export class D1MemberProfile implements MemberProfile {
            WHERE user_id = ? AND EXISTS (SELECT 1 FROM cities WHERE code = ? AND province_code = ?)`,
             )
             .bind(cityCode, districtName, at, userId, cityCode, provinceCode),
-        )
-        .commit();
+        );
+      if (fields.length > 0)
+        work.add(
+          auditLog(this.db, {
+            actor: { userId },
+            action: "member.profile-updated",
+            entityType: "member",
+            entityId: current.id,
+            metadata: { fields },
+            at,
+          }),
+        );
+      await work.commit();
     } catch (error) {
       if (error instanceof StaleVersionError && !(await area()))
         throw new ValidationError({

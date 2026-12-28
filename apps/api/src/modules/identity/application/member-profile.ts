@@ -21,7 +21,9 @@ export function isCompleteMemberProfile(profile: BasicMemberProfile): boolean {
   );
 }
 
-/** Prasyarat pengajuan konsultasi dan Pra-Assessment. Izin layanan tetap diperiksa terpisah. */
+/** P4-14 wajib memanggil ini di server sebelum menyimpan pengajuan layanan.
+ *  Pemeriksaan kelengkapan terpisah dari pemeriksaan izin layanan.
+ */
 export function requireCompleteMemberProfile(profile: BasicMemberProfile): void {
   if (!isCompleteMemberProfile(profile))
     throw new BusinessRuleError("Lengkapi profil dasar sebelum mengajukan layanan.");

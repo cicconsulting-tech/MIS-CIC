@@ -56,7 +56,9 @@ export class D1AuditLogReader implements AuditLogReader {
     const [entries, roles] = await this.db.batch<Record<string, unknown>>([
       this.db
         .prepare(
-          `SELECT a.id, a.occurred_at, a.actor_user_id, actor.full_name AS actor_name, a.action,
+          `SELECT a.id, a.occurred_at, a.actor_user_id,
+             CASE WHEN a.action = 'member.profile-updated' THEN 'Member' ELSE actor.full_name END AS actor_name,
+             a.action,
              a.entity_type,
              CASE a.entity_type
                WHEN 'user' THEN target_user.full_name

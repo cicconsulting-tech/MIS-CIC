@@ -6,9 +6,9 @@ import {
   publicRegistrationResponseSchema,
   REQUEST_MAX_BYTES,
 } from "@cic/contracts";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app";
-import { authServices } from "../src/composition-root";
+import { auditServices, authServices } from "../src/composition-root";
 import { uuidV7 } from "../src/kernel/uuid-v7";
 import { requireCompleteMemberProfile } from "../src/modules/identity/application/member-profile";
 import { createMemberRegistration } from "../src/modules/identity/application/member-registration";
@@ -285,7 +285,38 @@ describe("pendaftaran publik Member", () => {
     expect((await update(patch, "akun-lain")).status).toBe(409);
     expect((await update({ ...patch, email: "lain@example.test" })).status).toBe(400);
     expect((await update({ ...patch, provinceCode: "31" })).status).toBe(400);
-    const saved = await update(patch);
+    const entries = () =>
+      env.DB.prepare(
+        `SELECT occurred_at, actor_user_id, action, entity_type, entity_id, metadata_json
+       FROM audit_logs WHERE action = 'member.profile-updated' ORDER BY id`,
+      ).all();
+    await env.DB.prepare(`CREATE TRIGGER fail_member_profile_audit BEFORE INSERT ON audit_logs
+      WHEN NEW.action = 'member.profile-updated' BEGIN SELECT RAISE(ABORT, 'fixture'); END`).run();
+    try {
+      const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        expect((await update(patch)).status).toBe(500);
+        expect(JSON.stringify(errors.mock.calls)).not.toContain(patch.phoneE164);
+        expect(JSON.stringify(errors.mock.calls)).not.toContain(patch.name);
+      } finally {
+        errors.mockRestore();
+      }
+      expect((await entries()).results).toEqual([]);
+      expect(
+        memberProfileResponseSchema.parse(await (await call(path, { headers })).json()).data,
+      ).toEqual(initial);
+    } finally {
+      await env.DB.exec("DROP TRIGGER fail_member_profile_audit");
+    }
+    const logs = vi.spyOn(console, "info").mockImplementation(() => {});
+    let saved: Response;
+    try {
+      saved = await update(patch);
+      expect(JSON.stringify(logs.mock.calls)).not.toContain(patch.phoneE164);
+      expect(JSON.stringify(logs.mock.calls)).not.toContain(patch.name);
+    } finally {
+      logs.mockRestore();
+    }
     expect(saved.status).toBe(200);
     const updated = memberProfileResponseSchema.parse(await saved.json()).data;
     expect(updated).toMatchObject({
@@ -297,6 +328,33 @@ describe("pendaftaran publik Member", () => {
     expect(() => requireCompleteMemberProfile(updated)).not.toThrow();
     expect((await update(patch)).status).toBe(409);
     expect(await env.DB.prepare("SELECT id,list_key FROM members").first()).toEqual(before);
+    expect((await update({ ...patch, version: 2 })).status).toBe(200);
+    const rows = (await entries()).results;
+    expect(rows).toEqual([
+      {
+        occurred_at: expect.any(Number),
+        actor_user_id: me.data.id,
+        action: "member.profile-updated",
+        entity_type: "member",
+        entity_id: initial.id,
+        metadata_json: JSON.stringify({ fields: ["name", "phoneE164", "cityCode"] }),
+      },
+    ]);
+    const history = await auditServices(env).listAuditLogs({
+      pageSize: 25,
+      action: "member.profile-updated",
+    });
+    expect(history.data).toEqual([
+      expect.objectContaining({
+        occurredAt: new Date(Number(rows[0]?.occurred_at)).toISOString(),
+        actor: { id: me.data.id, name: "Member" },
+        action: "member.profile-updated",
+        target: { type: "member", name: null },
+        details: [{ label: "Diubah", value: "Nama lengkap, WhatsApp, Domisili" }],
+      }),
+    ]);
+    for (const value of [patch.phoneE164, patch.name, profile.email])
+      expect(JSON.stringify(history)).not.toContain(value);
   });
 
   it("mengembalikan semua baris ketika audit pendaftaran gagal", async () => {

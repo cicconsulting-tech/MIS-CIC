@@ -331,9 +331,9 @@ Modul `clients` menjawab memenuhi syarat atau tidak lewat `public.ts`; `projects
 | Proyek ditutup; anggota keluar atau berganti peran | Trigger `0012`, sudah ada |
 | Klien Tidak lanjut atau diarsipkan | Trigger baru di `0013` |
 | Akun dinonaktifkan; profil konsultan diarsipkan | Trigger baru di `0013` |
-| Peran Konsultan dicabut, lalu diberikan lagi | Trigger baru di `0013`. Menyimpan pengguna selalu menghapus lalu menulis ulang perannya, jadi hilangnya baris peran belum berarti dicabut; waktunya dicatat di `consultant_role_gaps` dan dibandingkan saat perannya kembali |
+| Peran Konsultan dicabut, lalu diberikan lagi | Pernyataan eksplisit di batch penyimpanan pengguna, sesudah semua peran final ditulis. Bukan trigger, karena menyimpan pengguna selalu menghapus lalu menulis ulang perannya |
 
-**Kontrak integrasi dengan identity (pemiliknya Codex, belum disetujui).** Tidak ada berkas identity yang diubah, tetapi `0013` memasang trigger di `users` dan `user_roles`, dan mengandalkan satu hal: dalam satu simpanan pengguna, `users.updated_at` ditulis lebih dulu dan bernilai sama dengan `user_roles.granted_at`. Begitulah `D1UserRepository.update` sekarang. Bila berubah, akibatnya delegasi tercabut berlebihan, bukan akses yang bocor. Alternatifnya satu pernyataan eksplisit di batch itu. **Acceptance P14 belum ditutup sampai Codex menyetujui salah satunya.**
+**Kontrak integrasi dengan identity (disetujui pemilik proyek dan Codex, 28 Desember 2026).** `D1UserRepository` wajib diberi satu pernyataan dari `composition-root.ts`, yang masuk batch `update` sesudah peran final dan sebelum audit. Identity tidak mengenal delegasi; pernyataannya milik modul `projects`, dan mencabut delegasi aktif orang itu bila `role-consultant` tidak ada di peran finalnya. Tidak ada waktu yang dibandingkan. Jalur baru yang menghapus baris `user_roles` wajib memasukkan pernyataan yang sama; `role-removal.test.ts` menolak penghapusan di berkas lain.
 
 **Dua audit yang berbeda:**
 
@@ -420,10 +420,10 @@ Selama P6-05 ditahan, hanya pemegang `projects.manage` yang mengelola. **Diusulk
 | P11 | Tidak pernah ada proyek tanpa ketua: ketua tidak bisa dikeluarkan, penggantian yang gagal di tengah mempertahankan ketua lama, dan dua penggantian bersamaan menghasilkan satu ketua serta satu 409 | Test |
 | P12 | Anggota yang dikeluarkan mendapat 404 di daftar, rincian, dan jumlah pada permintaan berikutnya; jawaban yang terlambat tidak menampilkan kembali proyeknya | Test |
 | P13 | Tanpa delegasi, tidak ada akses. Setiap syarat akses yang gugur satu per satu menghentikannya pada permintaan berikutnya | Test |
-| P14 | Klien dipulihkan atau dibuka kembali, akun diaktifkan lagi, profil dipulihkan, peran diberikan lagi, atau anggota masuk lagi: delegasi lama tetap mati. Menyimpan pengguna tanpa mengubah perannya tidak mencabut apa pun | Test, V7 |
+| P14 | Klien dipulihkan atau dibuka kembali, akun diaktifkan lagi, profil dipulihkan, peran diberikan lagi, atau anggota masuk lagi: delegasi lama tetap mati. Menyimpan pengguna tanpa mengubah perannya tidak mencabut apa pun. Berlaku juga bila peran dicabut dan dikembalikan pada milidetik yang sama, dan penyimpanan pengguna yang batal tidak mencabut apa pun | Test, V7 |
 | P15 | Delegasi ditolak untuk QA, anggota proyek lain, akun yang tidak sah, dan kelompok keuangan, lewat API **dan** penulisan langsung ke database. Syarat yang berubah tepat sebelum disimpan tidak menyisakan apa pun | Test |
-| P16 | Dua perubahan bersamaan menghasilkan satu 200, satu 409, dan paling banyak satu delegasi aktif | Test |
-| P17 | Delegasi hanya tampil di rincian bagi pemegang `clients.delegate`; tidak ada di daftar, jumlah, pencarian, cakupan `assigned`, pesan galat, catatan server, maupun isi audit | Test |
+| P16 | Dua perubahan bersamaan menghasilkan satu 200, satu 409, juga bila isinya sama persis, dan paling banyak satu delegasi aktif | Test |
+| P17 | Delegasi hanya tampil di rincian bagi pemegang `clients.delegate`; tidak ada di daftar, jumlah, pencarian, cakupan `assigned`, pesan galat, catatan server, maupun isi audit. Audit hanya memuat ID penerima serta kelompok sebelum dan sesudahnya; teks alasan, isi data, dan nama klien tidak | Test |
 | U1 | Kedua fitur rapi di 375 dan 1280 px, dan isolasi akun berlaku | V9 |
 
 Daftar Batch UAT dibuat saat sprint disetujui. Regresi penuh, satu pemasangan development, dan UAT dijalankan sekali di akhir.

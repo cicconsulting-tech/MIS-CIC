@@ -711,10 +711,6 @@ unik (project_id) bila `project_role = 'lead' AND left_at IS NULL`; unik (projec
 
 Daftar peran proyek: `key` (PK) dan `name`. Haknya ada di kode.
 
-### consultant_role_gaps
-
-Sementara: `user_id` (PK) dan `lost_at`, kapan peran Konsultan seorang penerima delegasi hilang. Dipakai trigger `0013` untuk membedakan peran yang ditulis ulang dari peran yang dicabut.
-
 ### client_access_days
 
 Penanda pembukaan data klien, satu baris per `user_id`, `project_id`, `client_id`, `field_group`, dan `day_on` (WIB), ditambah `opened_at`. Dipakai mulai P6-02 dan P6-03 (Q-52).

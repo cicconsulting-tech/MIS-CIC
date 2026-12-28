@@ -25,33 +25,9 @@ BEGIN
   WHERE user_id = NEW.user_id AND revoked_at IS NULL;
 END;
 
--- Menyimpan pengguna selalu menghapus lalu menulis ulang perannya, jadi hilangnya baris peran belum
--- berarti perannya dicabut. Waktu hilangnya dicatat; bila perannya kembali di simpanan yang sama
--- (`granted_at` sama dengan `updated_at` akunnya), tidak ada yang berubah. Selain itu delegasinya
--- dicabut. Selama perannya hilang, aksesnya sudah ditolak oleh pemeriksaan setiap permintaan.
-CREATE TABLE consultant_role_gaps (
-  user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
-  lost_at INTEGER NOT NULL
-) WITHOUT ROWID;
-
-CREATE TRIGGER user_roles_consultant_lost AFTER DELETE ON user_roles
-WHEN OLD.role_id = 'role-consultant'
-  AND EXISTS (SELECT 1 FROM client_delegations WHERE user_id = OLD.user_id AND revoked_at IS NULL)
-BEGIN
-  DELETE FROM consultant_role_gaps WHERE user_id = OLD.user_id;
-  INSERT INTO consultant_role_gaps (user_id, lost_at)
-  SELECT id, updated_at FROM users WHERE id = OLD.user_id;
-END;
-
-CREATE TRIGGER user_roles_consultant_returned AFTER INSERT ON user_roles
-WHEN NEW.role_id = 'role-consultant'
-  AND EXISTS (SELECT 1 FROM consultant_role_gaps WHERE user_id = NEW.user_id)
-BEGIN
-  UPDATE client_delegations SET revoked_at = NEW.granted_at
-  WHERE user_id = NEW.user_id AND revoked_at IS NULL
-    AND (SELECT lost_at FROM consultant_role_gaps WHERE user_id = NEW.user_id) <> NEW.granted_at;
-  DELETE FROM consultant_role_gaps WHERE user_id = NEW.user_id;
-END;
+-- Pencabutan peran Konsultan tidak memakai trigger. Menyimpan pengguna selalu menghapus lalu menulis
+-- ulang perannya, jadi hilangnya baris peran belum berarti dicabut. Delegasinya dicabut di batch yang
+-- sama oleh D1UserRepository.update, sesudah peran finalnya ditulis.
 
 -- Pelengkap pemeriksaan keanggotaan di 0012: penerimanya konsultan yang sah, bukan QA, dan kliennya
 -- masih berjalan.

@@ -5,6 +5,7 @@ import {
   type ProjectListQuery,
   type ProjectPage,
 } from "@cic/contracts";
+import { ACTIVE_ACCESS, NOT_ENDED } from "../../client-access/public";
 import { CLIENT_IS_CLOSED, READY_FOR_ASSESSMENT } from "../../clients/public";
 import type { CandidateOption, ProjectReader } from "../application/ports";
 import { nextStatuses, type ProjectRole, type Viewer } from "../domain/project";
@@ -119,8 +120,9 @@ type SeatRow = {
 const DELEGATION_COLUMNS = `, d.grant_reason AS reason,
   date(d.granted_at / 1000, 'unixepoch', '+7 hours') AS grantedOn,
   (SELECT group_concat(field_group) FROM client_delegation_groups WHERE delegation_id = d.id) AS groups`;
-const DELEGATION_JOIN = `LEFT JOIN client_delegations d ON d.user_id = m.user_id
-  AND d.client_id = p.client_id AND d.project_id = p.id AND d.revoked_at IS NULL`;
+/** Syaratnya sama dengan pembukaan datanya, supaya yang tampil aktif memang bisa dipakai. */
+const DELEGATION_JOIN = `LEFT JOIN client_delegations d ON d.user_id = m.user_id AND d.id IN (
+  SELECT d.id FROM ${ACTIVE_ACCESS} WHERE d.project_id = ? AND ${NOT_ENDED})`;
 
 const toMember = ({ name, role, origin, joinedOn }: SeatRow) => ({ name, role, origin, joinedOn });
 function toDelegation({ reason, grantedOn, groups }: SeatRow): ActiveDelegation | null {
@@ -159,7 +161,7 @@ export class D1ProjectReader implements ProjectReader {
   async find(
     id: string,
     viewer: Viewer,
-    { manages, delegates }: { manages: boolean; delegates: boolean },
+    { manages, delegates, at }: { manages: boolean; delegates: boolean; at: number },
   ): Promise<ProjectDetail | null> {
     const seesDelegations = viewer.scope === "all" && delegates;
     const followed = viewer.scope === "assigned" ? `AND ${FOLLOWED}` : "";
@@ -182,7 +184,7 @@ export class D1ProjectReader implements ProjectReader {
            WHERE p.id = ? ${followed} AND m.left_at IS NULL
            ORDER BY m.project_role <> 'lead', u.full_name COLLATE NOCASE, m.id LIMIT ?`,
         )
-        .bind(...args, MEMBER_LIMIT),
+        .bind(...(seesDelegations ? [id, at] : []), ...args, MEMBER_LIMIT),
     ]);
     const row = project?.results[0];
     if (!row) return null;

@@ -149,6 +149,39 @@ describe("memberi, mengubah, dan mencabut", () => {
     expect(results.map(({ status }) => status).sort()).toEqual([200, 409]);
     expect((await rows(id)).filter(({ revoked_at }) => revoked_at === null)).toHaveLength(1);
   });
+
+  // Yang mendahului: permintaan yang sama persis, disimpan penuh di titik yang ditentukan.
+  it.each([
+    ["memberi", "sebelum kelompoknya dibaca", ["business"], 2],
+    ["memberi", "tepat sebelum disimpan", ["business"], 6],
+    ["mencabut", "sebelum kelompoknya dibaca", [], 2],
+    ["mencabut", "tepat sebelum disimpan", [], 5],
+  ])("dua permintaan %s yang sama persis, didahului %s: 409, bukan 400 (P16)", async (...args) => {
+    const [, , groups, size] = args;
+    const id = groups.length > 0 ? await newProject() : (await delegated()).id;
+    const body = { version: await versionOf(id), groups, reason: REASON };
+    const path = `/projects/${id}/members/${await seatOf(id)}/delegation`;
+    let first: Response | undefined;
+    // Dua batch berukuran 2: keadaan proyek, lalu kelompoknya. Yang disela yang kedua.
+    let skipped = size === 2 ? 1 : 0;
+    const rival = {
+      run: async () => {
+        if (skipped-- > 0) return;
+        first ??= await set(id, body);
+      },
+    } as unknown as D1PreparedStatement;
+    const second = await requestRacing(rival, "PUT", path, body, { size });
+    expect(first?.status).toBe(200);
+    expect([second.status, (await errorOf(second)).code]).toEqual([409, "STALE_VERSION"]);
+    expect(await access(id)).toEqual(groups.length > 0 ? groups : null);
+    expect(await rows(id)).toHaveLength(1);
+    expect(
+      await rowsOf(
+        "SELECT 1 FROM audit_logs WHERE entity_id = ? AND action = 'project.delegation-changed'",
+        id,
+      ),
+    ).toHaveLength(groups.length > 0 ? 1 : 2);
+  });
 });
 
 /** Setiap kejadian beserta pemulihannya, lewat API yang dipakai pengguna. */
@@ -219,8 +252,63 @@ describe("akses berhenti seketika dan tidak hidup lagi sendiri (P13, P14)", () =
     await patchUser({ name: "Nama Baru" });
     await patchUser({ roleIds: ["role-consultant", "role-marketing"] });
     expect(await access(id)).toEqual(["business", "identity"]);
-    expect(await rowsOf("SELECT 1 FROM consultant_role_gaps")).toEqual([]);
     await patchUser({});
+  });
+
+  it("peran dicabut dan dikembalikan pada milidetik yang sama: tetap mati, orang lain utuh (P14)", async () => {
+    const { id } = await delegated();
+    const other = await newProject({ members: [{ userId: "k2", role: "consultant" }] });
+    await saved(await set(other));
+    await saved(await set(other, {}, { user: "k2" }));
+    const at = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(at);
+    try {
+      await patchUser({ roleIds: ["role-marketing"] });
+      const ended = [...(await rows(id)), ...(await rows(other))].map((row) => [
+        row.user_id,
+        row.revoked_at,
+        row.revoked_by,
+      ]);
+      expect(ended).toEqual([
+        ["consultant", at, null],
+        ["consultant", at, null],
+        ["k2", null, null],
+      ]);
+      await patchUser({});
+    } finally {
+      clock.mockRestore();
+    }
+    expect([await access(id), await access(other)]).toEqual([null, null]);
+    expect(await access(other, "k2")).toEqual(["business"]);
+    await saved(await set(id));
+    expect(await access(id)).toEqual(["business"]);
+  });
+
+  it("penyimpanan pengguna yang batal di akhir mengembalikan peran dan delegasinya", async () => {
+    const { id } = await delegated();
+    const state = async () => [
+      await rows(id),
+      await rowsOf("SELECT * FROM users WHERE id = 'consultant'"),
+      await rowsOf("SELECT * FROM user_roles WHERE user_id = 'consultant'"),
+    ];
+    const before = await state();
+    await sql(
+      `CREATE TRIGGER uji_audit_gagal BEFORE INSERT ON audit_logs WHEN NEW.action = 'user.updated'
+       BEGIN SELECT RAISE(ABORT, 'uji'); END`,
+    ).run();
+    try {
+      const response = await request("super-admin", "PATCH", "/admin/users/consultant", {
+        name: "Nama consultant",
+        roleIds: ["role-marketing"],
+        status: "active",
+        version: before[1]?.[0]?.version,
+      });
+      expect(response.status).toBe(500);
+    } finally {
+      await sql("DROP TRIGGER uji_audit_gagal").run();
+    }
+    expect(await state()).toEqual(before);
+    expect(await access(id)).toEqual(["business", "identity"]);
   });
 
   it("keluar lalu masuk lagi, dan ganti ketua: tanpa akses", async () => {
@@ -301,6 +389,16 @@ describe("berubah tepat sebelum disimpan (P15)", () => {
       ),
     );
     expect(response.status).toBe(422);
+  });
+
+  it("rincian tidak menampilkan delegasi yang sudah tidak bisa dipakai", async () => {
+    const { id } = await delegated();
+    // Langsung di database, jadi barisnya belum dicabut walau aksesnya sudah tertutup.
+    await sql("DELETE FROM user_roles WHERE user_id = 'consultant'").run();
+    expect(await access(id)).toBeNull();
+    expect((await rows(id))[0]?.revoked_at).toBeNull();
+    const seen = await detail("operations", id);
+    expect(seen.members[0]).toMatchObject({ delegation: null });
   });
 
   it("delegasi lama yang mati di tengah perubahan tidak diganti diam-diam", async () => {

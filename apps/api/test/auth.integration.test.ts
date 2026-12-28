@@ -255,9 +255,9 @@ describe("penautan akun Google pertama", () => {
       realm: "internal" | "member" = "internal",
     ) => {
       const sessions = new D1SessionRepository(env.DB);
-      const read = sessions.findAccount.bind(sessions);
+      const read = sessions.findAccounts.bind(sessions);
       let isFirst = true;
-      sessions.findAccount = async (...args) => {
+      sessions.findAccounts = async (...args) => {
         const found = await read(...args);
         if (isFirst) {
           isFirst = false;

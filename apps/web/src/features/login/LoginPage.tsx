@@ -16,6 +16,7 @@ const failures: Record<MemberDoorFailure, string> = {
   "akun-nonaktif": "Akun Anda sedang dinonaktifkan. Hubungi Super Admin.",
   "akun-google-berbeda":
     "Email ini sudah tertaut ke akun Google lain. Minta Super Admin memeriksanya.",
+  "perlu-diperiksa": "Login ini perlu diperiksa dulu. Hubungi Super Admin.",
   "salah-pintu": "Akun ini memakai pintu masuk lain. Pilih pintu yang sesuai di bawah.",
   "pendaftaran-ditutup": "Pendaftaran Member sedang ditutup.",
   "email-tidak-didukung": "Email Google ini belum dapat digunakan untuk pendaftaran.",

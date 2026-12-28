@@ -5,6 +5,7 @@ import {
   FolderKanban,
   History,
   House,
+  IdCard,
   ListChecks,
   type LucideIcon,
   Milestone,
@@ -62,6 +63,13 @@ export const navigation: NavigationItem[] = [
     icon: FolderKanban,
     permission: "projects.read",
     scope: "assigned",
+  },
+  {
+    to: "/app/member",
+    label: "Member",
+    icon: IdCard,
+    permission: "members.read",
+    scope: "all",
   },
   { to: "/app/pengguna", label: "Pengguna", icon: Users, permission: "users.manage" },
   {

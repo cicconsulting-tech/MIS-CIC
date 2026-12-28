@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { listQuerySchema, pageSchema } from "./list";
 import { phoneE164Schema } from "./phone";
 import { cityCodeSchema, provinceCodeSchema } from "./regions";
 import { visibleText } from "./text";
@@ -64,3 +65,58 @@ export const memberProfileResponseSchema = z.object({
   }),
 });
 export type MemberProfileData = z.infer<typeof memberProfileResponseSchema>["data"];
+
+const memberFilterId = z.string().max(100).default("");
+/** Sama untuk semua peran. Saringan tanggal, `id`, `listKey`, dan urutan lain ditolak. */
+export const memberSearchSchema = listQuerySchema.extend({
+  province: provinceCodeSchema.or(z.literal("")).default(""),
+  sector: memberFilterId,
+  status: z.enum(["all", "active", "disabled"]).default("all"),
+  /** `createdAt:desc` hanya bagi yang melihat data lengkap. */
+  sort: z.enum(["name:asc", "createdAt:desc"]).default("name:asc"),
+});
+export type MemberSearch = z.infer<typeof memberSearchSchema>;
+
+const limitedMemberSchema = z.strictObject({
+  name: z.string(),
+  phoneE164: z.string().nullable(),
+  businessName: z.string().nullable(),
+  sector: z.string().nullable(),
+  city: z.string().nullable(),
+  province: z.string().nullable(),
+  status: z.enum(["active", "disabled"]),
+});
+export type LimitedMember = z.infer<typeof limitedMemberSchema>;
+const fullMemberSchema = limitedMemberSchema.extend({
+  id: z.string(),
+  version: z.number().int().positive(),
+  email: z.string(),
+  districtName: z.string().nullable(),
+  businessAddress: z.string().nullable(),
+  /** Tanggal WIB, YYYY-MM-DD. */
+  registeredOn: z.iso.date(),
+});
+export type FullMember = z.infer<typeof fullMemberSchema>;
+
+/** Dua bentuk yang ketat, supaya kolom berlebih ditolak layar, bukan ditampilkan. */
+export const memberPageSchema = z.discriminatedUnion("view", [
+  pageSchema(fullMemberSchema)
+    .extend({ view: z.literal("full") })
+    .strict(),
+  pageSchema(limitedMemberSchema)
+    .extend({ view: z.literal("limited") })
+    .strict(),
+]);
+export type MemberPage = z.infer<typeof memberPageSchema>;
+
+export const memberFilterOptionsResponseSchema = z.object({
+  data: z.strictObject({
+    sectors: z.array(z.strictObject({ id: z.string(), label: z.string() })),
+  }),
+});
+export type MemberFilterOptions = z.infer<typeof memberFilterOptionsResponseSchema>["data"];
+
+export const memberVersionSchema = z.strictObject({ version: z.number().int().positive() });
+export const memberVersionResponseSchema = z.object({
+  data: z.strictObject({ id: z.string(), version: z.number().int().positive() }),
+});

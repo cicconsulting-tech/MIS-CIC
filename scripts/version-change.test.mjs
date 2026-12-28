@@ -246,8 +246,11 @@ test("pembanding: dengan aturan cache lama, memuat ulang tidak memulihkan halama
   await page.goto(`${base.replace("127.0.0.1", "localhost")}/app/masuk`);
   await visible(page, BLOCKED, FALLBACK);
   serve("b");
+  // Ditandai, supaya yang diperiksa benar-benar dokumen sesudah dimuat ulang.
+  await page.evaluate("window.isOld = true");
   await click(page, `document.querySelector("a[href='']")`);
-  await page.waitFor(`document.readyState === "complete"`);
+  assert.ok(await page.waitFor(`!window.isOld && document.readyState === "complete"`));
+  assert.equal(htmlRequests(), 1);
   await visible(page, BLOCKED, FALLBACK);
   await page.close();
 });

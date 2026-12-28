@@ -60,6 +60,7 @@ describe("akun konsultan yang belum diaktifkan", () => {
     ).toEqual({
       ok: false,
       reason: "akun-nonaktif",
+      mayRegister: false,
     });
     expect(await sessions.listLocalUsers()).not.toContainEqual(
       expect.objectContaining({ id: "user-1" }),

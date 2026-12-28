@@ -14,6 +14,8 @@ import { addUser, clearIdentity } from "./fixtures";
 type Realm = "internal" | "member";
 let profile: GoogleProfile;
 let approved: boolean;
+/** Berapa kali pendaftaran benar-benar dimulai, terlepas dari penjaga database di dalamnya. */
+let begun: number;
 /** Bawaannya pendaftaran terbuka penuh, supaya terbukti tabrakan tidak pernah sampai ke sana. */
 const app = createApp({
   authServices: (bindings, request) => ({
@@ -23,8 +25,8 @@ const app = createApp({
       fetchProfile: async () => profile,
     },
   }),
-  registrationServices: (bindings) =>
-    createMemberRegistration({
+  registrationServices: (bindings) => {
+    const services = createMemberRegistration({
       store: new D1MemberRegistration(bindings.DB),
       consents: [{ version: "uji", body: "Teks sintetis." }],
       approved,
@@ -32,7 +34,15 @@ const app = createApp({
       now: () => Date.now(),
       newId: uuidV7,
       userAgent: null,
-    }),
+    });
+    return {
+      ...services,
+      begin: (...args) => {
+        begun += 1;
+        return services.begin(...args);
+      },
+    };
+  },
 });
 const call = (path: string, cookie = "") =>
   app.request(
@@ -89,6 +99,7 @@ const roles = { internal: ["role-qa"], member: ["role-member"] };
 
 beforeEach(async () => {
   approved = true;
+  begun = 0;
   await env.DB.batch(
     [
       "DELETE FROM members",
@@ -113,7 +124,7 @@ describe("ID Google cocok dengan akun A, emailnya milik akun B", () => {
     const response = await loginAs(google("g-a", "b"), door);
     expect(response.headers.get("Location")).toBe(unknownAt[door]);
     expect(cookiesOf(response)).not.toMatch(/(session|onboarding)=\S/);
-    expect([await count("sessions"), await count("member_onboarding")]).toEqual([0, 0]);
+    expect([await count("sessions"), await count("member_onboarding"), begun]).toEqual([0, 0, 0]);
     expect(await identities()).toEqual(before);
     expect(await denials()).toEqual(conflictOf("a", "b"));
   });
@@ -151,7 +162,7 @@ describe("ID Google cocok dengan akun A, emailnya milik akun B", () => {
       await addUser({ id: "b", realm: "member" });
       approved = open;
       const conflict = await loginAs(google("g-a", "b", hostedDomain), door);
-      expect([await count("sessions"), await count("member_onboarding")]).toEqual([0, 0]);
+      expect([await count("sessions"), await count("member_onboarding"), begun]).toEqual([0, 0, 0]);
       expect(await denials()).toEqual(conflictOf("a", "b"));
       // Orang tak dikenal yang emailnya dijamin memang ditawari pendaftaran saat terbuka, jadi
       // pembandingnya kegagalan mendapat bukti: jawabannya sama dengan saat pendaftaran tertutup.
@@ -221,7 +232,7 @@ describe("tanpa tabrakan, perilakunya tetap", () => {
     await addUser({ id: "a", googleSub: "g-a" });
     const response = await loginAs(google("g-baru", "baru"), "member");
     expect(response.headers.get("Location")).toBe("/portal/masuk?lanjut=daftar");
-    expect(await count("member_onboarding")).toBe(1);
+    expect([await count("member_onboarding"), begun]).toEqual([1, 1]);
   });
 });
 

@@ -23,7 +23,11 @@ export default defineConfig({
           cloudflareTest({
             remoteBindings: false,
             wrangler: { configPath: "./wrangler.jsonc" },
-            miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
+            miniflare: {
+              bindings: { TEST_MIGRATIONS: migrations },
+              // Kosong; diisi dan dinaikkan oleh migration-upgrade.integration.test.ts.
+              d1Databases: { UPGRADE_DB: "upgrade" },
+            },
           }),
         ],
         test: {

@@ -93,7 +93,7 @@ CPU di bawah 10 ms per permintaan, trigger klien di D1 Cloudflare, login Google 
 
 Memasang P4-11 sampai P4-13, P6-01 sampai P6-03, dan perbaikan TD-28. Database development sudah berisi data fiktif, jadi syarat 6 di bagian 1 tidak berlaku.
 
-**Kesiapan, 28 Desember 2026: HOLD** sampai PR #168 dan #169 mendapat GO independen dan pemilik proyek memberi aba-aba.
+**Kesiapan, 28 Desember 2026: siap.** Codex memberi GO independen untuk [#168](https://github.com/coreisecconsulting/MIS-CIC/pull/168#issuecomment-8146358665) dan [#169](https://github.com/coreisecconsulting/MIS-CIC/pull/169#issuecomment-8146346963) pada `df9f3df`, dan pemilik proyek menyetujui pemasangan **development saja**. PR #170 tergabung saat sakelar masih `false`, jadi tidak memasang apa pun; pemicunya PR dokumen berikutnya. Kode aplikasinya tetap `df9f3df`.
 
 | Pemeriksaan pada `df9f3df` | Hasil |
 |---|---|
@@ -102,8 +102,9 @@ Memasang P4-11 sampai P4-13, P6-01 sampai P6-03, dan perbaikan TD-28. Database d
 | Tujuan dan `deploy --dry-run` | Benar: `core-isec-dev`. Tanpa secret atau pengaturan baru |
 | Worker kandidat di atas database hasil upgrade | Smoke test 8 dari 8; hak akses enam peran sesuai matriks |
 | `/portal/daftar` | Pindah ke `/portal/masuk?lanjut=daftar`; `POST /public/members` 403 |
+| Worker `e73e1b1` di atas skema `0014`, untuk pemulihan | Smoke test 8 dari 8; login dan fitur lama berjalan untuk enam peran |
 
-**Belum terbukti:** upgrade di D1 Cloudflare, login Google pintu Member di development, dan Worker lama di atas skema baru.
+**Belum terbukti:** upgrade di D1 Cloudflare, dan login Google pintu Member di development.
 
 **Urutan pada hari pemasangan:**
 
@@ -112,6 +113,13 @@ Memasang P4-11 sampai P4-13, P6-01 sampai P6-03, dan perbaikan TD-28. Database d
 3. Ikuti bagian 2, langkah 1 sampai 7. `DEPLOY_PRODUCTION` tetap `false`.
 4. 🟨 `/api/v1/health` menyebut commit baru, lalu smoke test sekarang dan 10 menit kemudian.
 5. 🟦 Console, hanya membaca: jumlah trigger 51, dan `SELECT is_open FROM member_registration` menjawab 0.
-6. 🟩 Uji di layar, dengan data fiktif: halaman Member sebagai Operasional dan Marketing; delegasi data klien dan tutup otomatis lima menit; `/portal/daftar` dan status pendaftaran tertutup; akun internal ditolak di pintu Member.
+6. 🟩 Jalankan [Batch UAT](../06-planning/BATCH_UAT_MEMBER_PROJECT.md) dan pemantauannya.
 
-**Bila gagal:** ikuti bagian 5. Migration ini membangun ulang tabel `members` yang masih kosong di development, dan selain itu menambah. Mengembalikan Worker ke `e73e1b1` belum diuji: di versi itu peran Member ikut tampil di pilihan peran, tetapi database menolaknya untuk akun internal. Memulihkan database lewat Time Travel butuh persetujuan khusus.
+**Bila gagal,** berhenti dan jangan mengulang sebelum keadaannya jelas:
+
+| Keadaan | Tindakan |
+|---|---|
+| Migration gagal | File yang gagal batal, dan file sebelumnya tetap terpasang. Aplikasi lama tetap berjalan. Perbaiki dengan migration baru |
+| Migration berhasil, pemasangan gagal | Aplikasi lama tetap berjalan di atas skema baru; ini sudah diuji di lokal. Tidak perlu memulihkan database. Baca penyebabnya sebelum mengulang |
+| Aplikasi baru bermasalah | 🟦 **core-isec-dashboard-dev → Deployments → Rollback** ke versi `e73e1b1`, atas persetujuan pemilik proyek. Database dibiarkan. Di versi itu peran Member ikut tampil di pilihan peran, tetapi database menolaknya untuk akun internal |
+| Data rusak | Time Travel, hanya dengan persetujuan tertulis khusus: [Memulihkan D1](DEPLOYMENT_STRATEGY.md#memulihkan-d1) |

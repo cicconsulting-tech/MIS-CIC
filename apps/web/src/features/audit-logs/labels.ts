@@ -29,6 +29,8 @@ export const actionLabels: Record<AuditAction, string> = {
   "client.data-opened": "Data klien dibuka lewat delegasi",
   "member.registered": "Member mendaftar",
   "member.profile-updated": "Profil Member diubah",
+  "member.disabled": "Member dinonaktifkan",
+  "member.enabled": "Member diaktifkan kembali",
   "project.created": "Proyek dibuat",
   "project.updated": "Data proyek diubah",
   "project.status-changed": "Status proyek diubah",

@@ -10,6 +10,7 @@ import {
   identityServices,
   masterDataServices,
   memberProfileServices,
+  memberServices,
   ownProfileServices,
   projectServices,
   regionServices,
@@ -31,6 +32,7 @@ import {
   createRegistrationRoutes,
   type RegistrationServices,
 } from "./modules/identity/presentation/member-registration.routes";
+import { createMemberRoutes } from "./modules/identity/presentation/members.routes";
 import { createMasterDataRoutes } from "./modules/master-data/presentation/master-data.routes";
 import { createRegionRoutes } from "./modules/master-data/presentation/regions.routes";
 import { createProjectRoutes } from "./modules/projects/presentation/projects.routes";
@@ -79,6 +81,7 @@ export function createApp(options: Options = {}): Hono<HttpEnv> {
   );
   app.route("/api/v1", createIdentityRoutes(identityServices));
   app.route("/api/v1/portal", createMemberProfileRoutes(memberProfileServices));
+  app.route("/api/v1/members", createMemberRoutes(memberServices));
   app.route("/api/v1/admin", createMasterDataRoutes(masterDataServices));
   app.route("/api/v1/admin", createAuditRoutes(auditServices));
   app.route("/api/v1/regions", createRegionRoutes(regionServices));

@@ -12,7 +12,7 @@
 |---|---|---|---|---|
 | P4-11 Pintu masuk member | Codex | Claude | `feature/member-login` | Tinggi |
 | P4-12 Pendaftaran member | Codex | Claude | `feature/member-registration` | Tinggi |
-| P4-13 Database Member | Codex | Claude | `feature/member-database` | Tinggi |
+| P4-13 Database Member | **Claude** (dialihkan pemilik proyek, 28 Desember 2026) | Codex | `feature/member-database` | Tinggi |
 | P6-01 Proyek pra-assessment dan anggota | Claude | Codex | `feature/project-foundation` | Tinggi |
 | P6-02 Delegasi data klien | Claude | Codex | `feature/project-delegation` | Tinggi |
 | P6-03 Proyek Saya untuk konsultan | Claude | Codex | `feature/project-consultant-view` | Tinggi |
@@ -30,7 +30,7 @@ Codex mendapat Member karena persiapannya sudah ia kerjakan. Claude mendapat Pro
 | PR kontrak bersama | Ya | Hanya memuat yang sudah diputuskan |
 | P4-11 Pintu masuk member | **Ya, sudah disetujui** | `0011` baru difinalkan sesudah tinjauan ulang bagian 3 |
 | P4-12 Pendaftaran member | **Ya, sesudah P4-11.** Direvisi menjadi *progressive profiling* (bagian 4A.2) di PR #167, belum digabung | **Membuka** pendaftaran: teks persetujuan (Q-36), konfirmasi kebijakan email (Q-59), dan kunci Turnstile |
-| P4-13 Database Member | **Belum** | Menunggu temuan Medium dinyatakan selesai oleh Codex |
+| P4-13 Database Member | **Ya, disetujui 28 Desember 2026** | Sakelar buka/tutup pendaftaran **ditunda** sampai teks persetujuan sah dan pendaftaran siap dibuka |
 | P6-01 Proyek pra-assessment | **Sesudah GO Codex** atas bagian 4B | Peran ketua, konsultan, dan QA. Proyek dikelola pemegang `projects.manage` saja; PIC belum ada |
 | P6-02 Delegasi | **Ya, disetujui 27 Desember 2026** | Kodenya digabung sesudah kontrak di bagian 4B.1 mendapat GO Codex |
 | P6-03 Proyek Saya | Provisional, bertumpuk di atas P6-02 | Q-57: tanpa delegasi, yang tampil hanya kode, jenis, status, tim, dan tanggal |
@@ -44,7 +44,7 @@ Tidak satu pun yang ditahan mengharuskan pekerjaan sebelumnya dibongkar: peran b
 | Area | Pemilik |
 |---|---|
 | `modules/identity`, `platform/http/authenticate.ts`, `session/`, `features/login`, `features/portal`, `features/member-*`, `features/members` | Codex |
-| Bagian member di `modules/clients` (berkas baru saja) | Codex |
+| P4-13: berkas member baru di `modules/identity` (pemilik tabel `members`) dan `features/members` | Claude |
 | `modules/projects`, `modules/client-access`, `features/projects` | Claude |
 | Berkas `modules/clients` yang sudah ada | Claude |
 | `database/migrations/0011_members.sql`, utuh, masuk bersama **P4-11** | Codex |
@@ -224,13 +224,14 @@ Metode lain di alamat itu, dan alamat `/public/*` lain, tidak ada. **Data wilaya
 | Dikirim dari situs lain | `Sec-Fetch-Site` atau `Origin`, yang sudah berlaku untuk semua penulisan |
 | Banjir permintaan | Satu aturan rate limiting Cloudflare per IP. Paket Free menyediakan **satu** aturan dengan jendela 10 detik; dipasang pemilik akun, dan bukan pengganti batas di atas |
 
-### 4A.3 Member di dalam aplikasi (Codex, P4-13)
+### 4A.3 Member di dalam aplikasi (Claude, P4-13)
 
 | Endpoint | Izin | Isi |
 |---|---|---|
 | `POST /api/v1/members/search` | `members.read` | Membaca lewat POST seperti pencarian klien, supaya nama dan WA tidak ada di alamat. Aturannya di bawah |
-| `POST /api/v1/members/{id}/disable`, `/enable` | `members.manage` | `version` dari akunnya. Menjawab `{ id, version }`. Mengaktifkan tidak menghidupkan sesi lama |
-| `GET`, `PUT /api/v1/admin/registration` | `registration.manage` | `isOpen`, versi teks, dan `version`. Tidak bisa dibuka tanpa versi teks. Diaudit |
+| `GET /api/v1/members/filter-options` | `members.read` | Pilihan jenis bisnis untuk saringan: data acuan, tanpa jumlah atau data member. Ditambahkan saat rekonsiliasi, karena daftar yang ada membutuhkan izin lain |
+| `POST /api/v1/members/{id}/disable`, `/enable` | `members.manage` | `version` dari akunnya. Menjawab `{ id, version }`. Status, pencabutan semua sesi, dan audit `member.disabled` atau `member.enabled` satu batch. Kedua arah mencabut sesi, jadi mengaktifkan tidak menghidupkan sesi lama. Versi usang 409; status yang sudah sama 422 |
+| `GET`, `PUT /api/v1/admin/registration` | `registration.manage` | **Ditunda, bukan bagian P4-13** (pemilik proyek, 28 Desember 2026): menunggu teks persetujuan sah dan kesiapan pendaftaran. `isOpen`, versi teks, dan `version`. Tidak bisa dibuka tanpa versi teks. Diaudit |
 | `GET`, `PATCH /api/v1/portal/profile` | `portal.profile`, cakupan `own` | Profil sendiri, tanpa ID di alamat (P4-12). `PATCH` menerima nama, WA, provinsi, kota, kecamatan, dan `version`; isian lain, termasuk email, 400. Kota harus berada di provinsinya. Versi usang 409. Audit `member.profile-updated` di batch yang sama, berisi nama kolom saja |
 
 **Status di sprint ini hanya Aktif dan Nonaktif**, dari `users.status`. "Belum mengajukan", "Mengajukan", dan "Klien" menunggu P4-14.
@@ -255,7 +256,14 @@ Kolom yang tidak diizinkan tidak di-`SELECT` dan tidak ada di jawaban.
 - Skemanya ketat: saringan tanggal, `id`, `listKey`, dan urutan lain ditolak 400 untuk semua peran.
 - P4-14 tidak boleh mengirim `clients.member_id` ke Marketing.
 
-Sisa yang diterima: orang yang membuka daftar setiap hari bisa menyadari ada nama baru. Itu melekat pada hak melihat daftar.
+**Profil yang belum lengkap** (pemilik proyek, 28 Desember 2026): tetap tampil bagi Marketing. Kolom yang kosong ditulis “—”, tanpa status kelengkapan, urutan atau waktu daftar, dan tanda Member baru. “Belum diisi” hanya bagi yang memegang `members.contact.read`.
+
+**Bentuk jawabannya dua,** dibedakan `view`: `full` bagi pemegang `members.contact.read`, dan `limited` bagi yang lain. Skemanya ketat, jadi kolom berlebih ditolak layar.
+
+**Sisa yang diterima:**
+
+- Orang yang membuka daftar setiap hari bisa menyadari ada nama baru. Itu melekat pada hak melihat daftar.
+- Kolom kosong memberi petunjuk. Sejak progressive profiling, member yang WA, kota, dan usahanya kosong kemungkinan baru mendaftar atau belum melengkapi profil. Marketing bisa menebaknya, juga lewat saringan provinsi dan jenis bisnis yang tidak memuat baris kosong. Tidak ada waktu yang bisa dibaca dari situ.
 
 **Catatan server** hanya memuat metode, pola alamat, status, lama proses, dan kode galat, seperti sekarang. Isi pencarian tidak pernah dicatat, baik berhasil maupun gagal.
 

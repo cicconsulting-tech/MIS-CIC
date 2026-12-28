@@ -90,6 +90,11 @@ import type { OwnProfileServices } from "./modules/consultants/presentation/own-
 import { createDeviceServices } from "./modules/identity/application/devices";
 import { createMemberRegistration } from "./modules/identity/application/member-registration";
 import {
+  createChangeMemberStatus,
+  createListMemberFilterOptions,
+  createSearchMembers,
+} from "./modules/identity/application/members";
+import {
   createLoginAsLocalUser,
   createLoginWithGoogle,
   createLogout,
@@ -98,6 +103,7 @@ import {
 } from "./modules/identity/application/sessions";
 import { createCreateUser, createUpdateUser } from "./modules/identity/application/users";
 import { deviceSummary } from "./modules/identity/domain/device";
+import { D1MemberDirectory } from "./modules/identity/infrastructure/d1-member-directory";
 import { D1MemberProfile } from "./modules/identity/infrastructure/d1-member-profile";
 import { D1MemberRegistration } from "./modules/identity/infrastructure/d1-member-registration";
 import { D1SessionRepository } from "./modules/identity/infrastructure/d1-session-repository";
@@ -106,6 +112,7 @@ import { GoogleOAuthLogin } from "./modules/identity/infrastructure/google-login
 import { createTurnstileVerifier } from "./modules/identity/infrastructure/turnstile";
 import type { AuthServices } from "./modules/identity/presentation/auth.routes";
 import type { IdentityServices } from "./modules/identity/presentation/identity.routes";
+import type { MemberServices } from "./modules/identity/presentation/members.routes";
 import { readSessionToken } from "./modules/identity/presentation/session-cookie";
 import { createCreateOption } from "./modules/master-data/application/create-option";
 import { createListOptions } from "./modules/master-data/application/list-options";
@@ -174,6 +181,15 @@ export function authServices(env: Env, request: Request): AuthServices {
 }
 
 export const memberProfileServices = (env: Env) => new D1MemberProfile(env.DB, Date.now);
+
+export function memberServices(env: Env): MemberServices {
+  const members = new D1MemberDirectory(env.DB);
+  return {
+    searchMembers: createSearchMembers({ members }),
+    listFilterOptions: createListMemberFilterOptions({ members }),
+    changeStatus: createChangeMemberStatus({ members, now }),
+  };
+}
 
 export function registrationServices(env: Env, request: Request) {
   const settings: Env & { TURNSTILE_SECRET?: string; MEMBER_REGISTRATION_APPROVED?: string } = env;

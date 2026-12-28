@@ -1,3 +1,5 @@
+/portal/daftar /portal/masuk?lanjut=daftar 302
+/portal/daftar/ /portal/masuk?lanjut=daftar 302
 /portal /app 200
 /app/* /app 200
 /portal/* /app 200

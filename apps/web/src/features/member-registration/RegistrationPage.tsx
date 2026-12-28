@@ -116,7 +116,6 @@ const failures: Record<MemberDoorFailure, string> = {
   "belum-disiapkan": "Login Google belum tersedia.",
   "pendaftaran-ditutup": "Pendaftaran Member sedang ditutup.",
   "akun-nonaktif": "Akun Anda sedang dinonaktifkan. Hubungi Admin.",
-  "perlu-diperiksa": "Login ini perlu diperiksa dulu. Hubungi Admin.",
   "salah-pintu": "Gunakan pintu masuk yang sesuai dengan akun Anda.",
   "email-tidak-didukung": "Email Google ini belum dapat digunakan untuk pendaftaran.",
   "akun-google-berbeda": "Email ini sudah tertaut ke akun Google lain.",

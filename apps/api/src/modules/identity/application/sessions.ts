@@ -14,7 +14,19 @@ import { hashToken, randomToken } from "./tokens";
 
 type Dependencies = { userAgent?: string | null; sessions: SessionRepository; now: () => number };
 
-export type LoginResult = { ok: true; token: string } | { ok: false; reason: MemberDoorFailure };
+export type LoginResult =
+  | { ok: true; token: string }
+  | {
+      ok: false;
+      /** Hanya untuk ditampilkan. Beberapa penolakan sengaja memakai jawaban yang sama. */
+      reason: MemberDoorFailure;
+      /** Satu-satunya penentu pendaftaran: benar hanya bila tidak ada akun yang cocok. */
+      mayRegister: boolean;
+    };
+
+/** Alasan yang hanya untuk audit. Di browser, jawabannya sama dengan akun tak dikenal. */
+const HIDDEN: ReadonlySet<LoginDenial> = new Set(["email-tidak-dijamin", "identitas-bertabrakan"]);
+const isShown = (denied: LoginDenial): denied is MemberDoorFailure => !HIDDEN.has(denied);
 
 type Matches = Awaited<ReturnType<SessionRepository["findAccounts"]>>;
 
@@ -78,10 +90,13 @@ export function createLoginWithGoogle(deps: Dependencies) {
           deps.now(),
         );
       }
-      if (denied === "identitas-bertabrakan") return { ok: false, reason: "perlu-diperiksa" };
       // Gunakan jawaban akun tak dikenal dari pintu yang sama, tanpa mengubah audit.
       const unknown = door === "member" ? "pendaftaran-ditutup" : "belum-terdaftar";
-      return { ok: false, reason: denied === "email-tidak-dijamin" ? unknown : denied };
+      return {
+        ok: false,
+        reason: isShown(denied) ? denied : unknown,
+        mayRegister: door === "member" && accountOf(matches) === null,
+      };
     };
 
     const matches = await read();

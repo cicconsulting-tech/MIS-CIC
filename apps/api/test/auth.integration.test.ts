@@ -276,7 +276,11 @@ describe("penautan akun Google pertama", () => {
     const login = racing(2);
     const results = await Promise.all([login(ana), login({ ...ana, sub: "g-saingan" })]);
     expect(results.filter(({ ok }) => ok)).toHaveLength(1);
-    expect(results.find(({ ok }) => !ok)).toEqual({ ok: false, reason: "akun-google-berbeda" });
+    expect(results.find(({ ok }) => !ok)).toMatchObject({
+      ok: false,
+      reason: "akun-google-berbeda",
+      mayRegister: false,
+    });
     const winner = results[0]?.ok ? "g-ana" : "g-saingan";
     expect((await account())?.google_sub).toBe(winner);
     expect(await countSessions()).toBe(1);
@@ -293,7 +297,7 @@ describe("penautan akun Google pertama", () => {
     const result = await racing(1)(ana, () =>
       env.DB.exec("UPDATE users SET status = 'disabled' WHERE id = 'ana'"),
     );
-    expect(result).toEqual({ ok: false, reason: "akun-nonaktif" });
+    expect(result).toEqual({ ok: false, reason: "akun-nonaktif", mayRegister: false });
     expect(await account()).toEqual({ google_sub: null, status: "disabled" });
     expect(await countSessions()).toBe(0);
   });
@@ -306,7 +310,7 @@ describe("penautan akun Google pertama", () => {
       () => env.DB.exec("UPDATE users SET status = 'disabled' WHERE id = 'peserta'"),
       "member",
     );
-    expect(result).toEqual({ ok: false, reason: "akun-nonaktif" });
+    expect(result).toEqual({ ok: false, reason: "akun-nonaktif", mayRegister: false });
     expect(await countSessions()).toBe(0);
   });
 });

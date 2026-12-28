@@ -17,8 +17,6 @@ export const loginFailureSchema = z.enum([
   "belum-terdaftar",
   "akun-nonaktif",
   "akun-google-berbeda",
-  /** Sengaja umum: tidak menyebut bahwa ada akun lain. */
-  "perlu-diperiksa",
   "dibatalkan",
   "gangguan",
   "belum-disiapkan",

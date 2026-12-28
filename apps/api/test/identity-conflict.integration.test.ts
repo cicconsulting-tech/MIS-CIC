@@ -13,7 +13,8 @@ import { addUser, clearIdentity } from "./fixtures";
 
 type Realm = "internal" | "member";
 let profile: GoogleProfile;
-/** Pendaftaran dibuka penuh di sini, supaya terbukti tabrakan tidak pernah sampai ke sana. */
+let approved: boolean;
+/** Bawaannya pendaftaran terbuka penuh, supaya terbukti tabrakan tidak pernah sampai ke sana. */
 const app = createApp({
   authServices: (bindings, request) => ({
     ...authServices(bindings, request),
@@ -26,7 +27,7 @@ const app = createApp({
     createMemberRegistration({
       store: new D1MemberRegistration(bindings.DB),
       consents: [{ version: "uji", body: "Teks sintetis." }],
-      approved: true,
+      approved,
       verify: async () => true,
       now: () => Date.now(),
       newId: uuidV7,
@@ -73,10 +74,21 @@ const conflictOf = (...ids: string[]) =>
     entity_id,
     metadata_json: '{"reason":"identitas-bertabrakan"}',
   }));
-const pages = { internal: "/app/masuk", member: "/portal/masuk" };
+/** Alasan yang sama dengan akun tak dikenal yang tidak mendapat bukti pendaftaran. */
+const unknownAt = {
+  internal: "/app/masuk?gagal=belum-terdaftar",
+  member: "/portal/masuk?gagal=pendaftaran-ditutup",
+};
+/** Seluruh yang terlihat browser, kecuali nomor permintaannya. */
+const visible = async (response: Response) => ({
+  status: response.status,
+  headers: [...response.headers].filter(([name]) => name !== "x-request-id"),
+  body: await response.text(),
+});
 const roles = { internal: ["role-qa"], member: ["role-member"] };
 
 beforeEach(async () => {
+  approved = true;
   await env.DB.batch(
     [
       "DELETE FROM members",
@@ -99,7 +111,7 @@ describe("ID Google cocok dengan akun A, emailnya milik akun B", () => {
     await addUser({ id: "b", realm: b, roles: roles[b] });
     const before = await identities();
     const response = await loginAs(google("g-a", "b"), door);
-    expect(response.headers.get("Location")).toBe(`${pages[door]}?gagal=perlu-diperiksa`);
+    expect(response.headers.get("Location")).toBe(unknownAt[door]);
     expect(cookiesOf(response)).not.toMatch(/(session|onboarding)=\S/);
     expect([await count("sessions"), await count("member_onboarding")]).toEqual([0, 0]);
     expect(await identities()).toEqual(before);
@@ -115,7 +127,7 @@ describe("ID Google cocok dengan akun A, emailnya milik akun B", () => {
     await addUser({ id: "b", ...other });
     const before = await identities();
     const response = await loginAs(google("g-a", "b", hostedDomain), "internal");
-    expect(response.headers.get("Location")).toBe("/app/masuk?gagal=perlu-diperiksa");
+    expect(response.headers.get("Location")).toBe(unknownAt.internal);
     expect(await count("sessions")).toBe(0);
     expect(await identities()).toEqual(before);
   });
@@ -124,8 +136,31 @@ describe("ID Google cocok dengan akun A, emailnya milik akun B", () => {
     await addUser({ id: "a", googleSub: "g-a", status: "disabled" });
     await addUser({ id: "b" });
     const response = await loginAs(google("g-a", "b"), "internal");
-    expect(response.headers.get("Location")).toBe("/app/masuk?gagal=perlu-diperiksa");
+    expect(response.headers.get("Location")).toBe(unknownAt.internal);
   });
+
+  const situations = (["internal", "member"] as const).flatMap((door) =>
+    ([true, false] as const).flatMap((open) =>
+      (["contoh.test", null] as const).map((hd) => [door, open, hd] as const),
+    ),
+  );
+  it.each(situations)(
+    "pintu %s, pendaftaran terbuka %s, domain %s: browser tidak bisa membedakannya",
+    async (door, open, hostedDomain) => {
+      await addUser({ id: "a", googleSub: "g-a" });
+      await addUser({ id: "b", realm: "member" });
+      approved = open;
+      const conflict = await loginAs(google("g-a", "b", hostedDomain), door);
+      expect([await count("sessions"), await count("member_onboarding")]).toEqual([0, 0]);
+      expect(await denials()).toEqual(conflictOf("a", "b"));
+      // Orang tak dikenal yang emailnya dijamin memang ditawari pendaftaran saat terbuka, jadi
+      // pembandingnya kegagalan mendapat bukti: jawabannya sama dengan saat pendaftaran tertutup.
+      if (door === "member" && open && hostedDomain) approved = false;
+      const unknown = await loginAs(google("g-asing", "asing", hostedDomain), door);
+      expect(await visible(conflict)).toEqual(await visible(unknown));
+      expect(conflict.headers.get("Location")).not.toMatch(/periksa|tabrak|konflik|lanjut/);
+    },
+  );
 
   it("sesi yang sudah ada milik kedua akun tidak tersentuh", async () => {
     await addUser({ id: "a", googleSub: "g-a" });
@@ -206,7 +241,7 @@ describe("berubah di antara pembacaan akun dan pembuatan sesi", () => {
     };
     return createLoginWithGoogle({ sessions, now: () => Date.now() })(next, realm);
   };
-  const conflict = { ok: false, reason: "perlu-diperiksa" };
+  const conflict = { ok: false, reason: "belum-terdaftar", mayRegister: false };
 
   it.each(["internal", "member"] as const)(
     "akun lain dibuat dengan email itu (%s)",
@@ -244,11 +279,18 @@ describe("berubah di antara pembacaan akun dan pembuatan sesi", () => {
       () => env.DB.exec("UPDATE users SET email_normalized = 'lain@contoh.test' WHERE id = 'a'"),
       "internal",
     );
-    expect(result).toEqual({ ok: false, reason: "belum-terdaftar" });
+    expect(result).toEqual({ ok: false, reason: "belum-terdaftar", mayRegister: false });
     expect(await count("sessions")).toBe(0);
     expect(await rowsOf("SELECT google_sub FROM users WHERE id = 'a'")).toEqual([
       { google_sub: null },
     ]);
+  });
+
+  it("di pintu Member, tabrakan yang muncul di tengah login tidak boleh mendaftar", async () => {
+    await addUser({ id: "a", realm: "member", googleSub: "g-a" });
+    const result = await loginAfter(google("g-a", "b"), () => addUser({ id: "b" }), "member");
+    expect(result).toEqual({ ok: false, reason: "pendaftaran-ditutup", mayRegister: false });
+    expect(await denials()).toEqual(conflictOf("a", "b"));
   });
 
   it("login biasa yang bersamaan dengan yang bertabrakan: hanya yang sah mendapat sesi", async () => {

@@ -20,8 +20,7 @@ export type GoogleProfile = {
 };
 
 /** Yang dicatat di audit. Alasan yang hanya ada di sini tidak pernah dikirim ke browser. */
-export type LoginDenial =
-  Exclude<MemberDoorFailure, "perlu-diperiksa"> | "email-tidak-dijamin" | "identitas-bertabrakan";
+export type LoginDenial = MemberDoorFailure | "email-tidak-dijamin" | "identitas-bertabrakan";
 
 /** Yang sudah dibuktikan Google. Emailnya sudah dinormalkan. */
 export type GoogleIdentity = { sub: string; emailNormalized: string };

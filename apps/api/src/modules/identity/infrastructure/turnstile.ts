@@ -16,7 +16,7 @@ export function createTurnstileVerifier(
     const response = await send("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
       method: "POST",
       body: new URLSearchParams({ secret, response: token }),
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(5_000),
     });
     if (!response.ok) throw new Error("Pemeriksaan Turnstile tidak tersedia.");

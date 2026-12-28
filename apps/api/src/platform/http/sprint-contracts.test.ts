@@ -7,6 +7,7 @@ import {
   projectPageSchema,
   publicRegistrationResponseSchema,
   registerMemberSchema,
+  setDelegationSchema,
 } from "@cic/contracts";
 import { describe, expect, it } from "vitest";
 
@@ -178,5 +179,69 @@ describe("kontrak proyek", () => {
     expect(
       changeProjectStatusSchema.safeParse({ version: 1, status, reason: "Alasan contoh" }).success,
     ).toBe(true);
+  });
+});
+
+describe("kontrak delegasi data klien", () => {
+  const body = { version: 1, groups: ["identity", "business"], reason: "Menyiapkan IBC" };
+  const accepts = (changes: object) =>
+    setDelegationSchema.safeParse({ ...body, ...changes }).success;
+
+  it("menerima kelompok yang sah, dan kosong untuk mencabut", () => {
+    expect(accepts({})).toBe(true);
+    expect(accepts({ groups: [] })).toBe(true);
+    expect(
+      accepts({ groups: ["identity", "business", "staffing", "operations", "performance"] }),
+    ).toBe(true);
+  });
+
+  it.each(["financial", "summary", "system", "notes", "origin", "all", "*"])(
+    "menolak kelompok %s",
+    (group) => {
+      expect(accepts({ groups: [group] })).toBe(false);
+      expect(accepts({ groups: ["business", group] })).toBe(false);
+    },
+  );
+
+  it("menolak pilihan berulang, tanpa alasan, dan alasan yang tidak terlihat", () => {
+    expect(accepts({ groups: ["business", "business"] })).toBe(false);
+    for (const reason of ["", "  ", undefined, "\u3164\u3164\u3164"])
+      expect(accepts({ reason })).toBe(false);
+    // Mencabut juga wajib beralasan.
+    expect(accepts({ groups: [], reason: "" })).toBe(false);
+  });
+
+  it.each(["clientId", "userId", "projectId", "grantedBy", "expiresAt"])(
+    "menolak %s dari luar",
+    (key) => {
+      expect(accepts({ [key]: "x" })).toBe(false);
+    },
+  );
+
+  const delegation = { groups: ["business"], reason: "Contoh", grantedOn: "2026-12-27" };
+  const shown = (scope: "all" | "assigned", value: unknown) =>
+    projectDetailResponseSchema.safeParse({
+      data: {
+        scope,
+        ...item,
+        ...(scope === "all" && { central }),
+        members: [{ ...member, ...(value !== undefined && { delegation: value }) }],
+      },
+    }).success;
+
+  it("rincian Tim Pusat boleh memuatnya, kosong, atau tidak menyebutnya", () => {
+    for (const value of [delegation, null, undefined]) expect(shown("all", value)).toBe(true);
+    expect(shown("all", { ...delegation, groups: [] })).toBe(false);
+    expect(shown("all", { ...delegation, groups: ["financial"] })).toBe(false);
+    expect(shown("all", { ...delegation, clientName: "x" })).toBe(false);
+  });
+
+  it("cakupan assigned dan daftar proyek menolaknya, juga bila kosong", () => {
+    for (const value of [delegation, null]) expect(shown("assigned", value)).toBe(false);
+    const rows = { scope: "all", meta: { page: 1, pageSize: 25, total: 1 } };
+    const listed = (extra: object) =>
+      projectPageSchema.safeParse({ ...rows, data: [{ ...item, central, ...extra }] }).success;
+    expect(listed({})).toBe(true);
+    expect(listed({ delegation })).toBe(false);
   });
 });

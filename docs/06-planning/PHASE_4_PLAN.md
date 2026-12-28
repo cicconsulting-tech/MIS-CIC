@@ -281,7 +281,7 @@ semua klien tidak terarsip
 | `0009_client_integrity.sql` | trigger tambahan untuk klien, riwayat, dan daftar tahap | sesudah P4-03 |
 | `0010_client_followup_rules.sql` | alasan tanpa jadwal, waktu dihentikan, satu follow up aktif per klien, dan empat trigger | P4-09 |
 | `0011_members.sql` | realm peran, members, consent_records, bukti dan batas pendaftaran, sakelar, peran dan izin member; rinciannya di [SPRINT_MEMBER_PROJECT](SPRINT_MEMBER_PROJECT.md) | P4-11, dipakai P4-12 dan P4-13 |
-| `0013_consultation_requests.sql` | programs, consultation_requests, `clients.member_id`. `0012` dipakai Proyek | P4-14 |
+| `consultation_requests`, nomor bebas berikutnya | programs, consultation_requests, `clients.member_id`. `0012` dan `0013` dipakai Proyek | P4-14 |
 
 Berbeda dari rancangan tabel: ditambah `clients.created_by`, dan tanpa `owner_email`. `drive_folder_id`, `custom_fields_json`, `logo_file_id`, dan shift pilihan ditunda sampai fasenya. Kelompok pilihan baru hanya menambah nilai `set_key`.
 
@@ -511,7 +511,7 @@ Berlaku untuk semua tugas: test berhasil, input salah, tanpa login, peran salah,
 ### P4-14 Pengajuan konsultasi · L
 
 - **Tujuan:** pengajuan member langsung menjadi klien di CRM.
-- **Database:** migration `0013`.
+- **Database:** migration dengan nomor bebas berikutnya.
 - **Backend:** `GET` dan `POST /portal/requests`. Pengajuan pertama membuat satu klien di tahap awal dari data member; berikutnya memakai klien yang sama.
 - **Frontend:** beranda dan pengajuan di portal dengan langkah saat ini, serta tanda pengajuan di rincian klien.
 - **Keamanan:** pemilik diambil dari sesi; data member lain dijawab 404; portal tidak menampilkan catatan, kelayakan, atau follow up.

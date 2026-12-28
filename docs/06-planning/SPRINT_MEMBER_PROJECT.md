@@ -32,7 +32,7 @@ Codex mendapat Member karena persiapannya sudah ia kerjakan. Claude mendapat Pro
 | P4-12 Pendaftaran member | **Ya, sesudah P4-11** | **Membuka** pendaftaran: teks persetujuan (Q-36), konfirmasi kebijakan email (Q-59), dan kunci Turnstile |
 | P4-13 Database Member | **Belum** | Menunggu temuan Medium dinyatakan selesai oleh Codex |
 | P6-01 Proyek pra-assessment | **Sesudah GO Codex** atas bagian 4B | Peran ketua, konsultan, dan QA. Proyek dikelola pemegang `projects.manage` saja; PIC belum ada |
-| P6-02 Delegasi | Sesudah P6-01 | Satu fitur pada satu waktu |
+| P6-02 Delegasi | **Ya, disetujui 27 Desember 2026** | Kodenya digabung sesudah kontrak di bagian 4B.1 mendapat GO Codex |
 | P6-03 Proyek Saya | Sesudah P6-02 | Q-57: tanpa delegasi, yang tampil hanya kode, jenis, status, tim, dan tanggal |
 | P6-04 Proyek pendampingan | **Tidak** | Q-55: isi syarat administrasi. Server menolak jenis `engagement` sampai tugas ini digabung |
 | P6-05 PIC dan Supervising Lead | **Tidak** | Q-54 |
@@ -71,7 +71,7 @@ P6-04 dan P6-05 menyusul sesudah keputusannya ada, dan tidak menahan akhir sprin
 
 **Penyimpangan, 27 Desember 2026:** PR #155 (`0012`) digabung pukul 13.34 WIB, satu menit **sebelum** PR #156 (`0011`), dan keduanya sebelum verdict tinjauan silang. Tidak ada dampak pada data: belum ada lingkungan yang dipasangi keduanya, dan pemasangan mengikuti nomor berkas. Diperiksa pada `47011f6` dengan data sintetis: pemasangan baru `0001` sampai `0012` dan upgrade `0010` → `0011` → `0012` menghasilkan skema yang sama, tanpa perubahan data, peran, atau izin lama, dan tanpa pelanggaran foreign key. Kedua migration tidak diubah.
 
-**Nomor migration:** `0011` Codex, `0012` Claude, `0013` untuk pengajuan konsultasi (P4-14). Koreksi sesudah digabung memakai nomor berikutnya yang dibagikan integrator. Migration yang sudah digabung tidak pernah diubah, jadi `0011` memuat semua yang dibutuhkan P4-11 sampai P4-13.
+**Nomor migration:** `0011` Codex, `0012` Claude, `0013` untuk P6-02 (Claude), `0014` dicadangkan untuk revisi P4-12 bila perlu (Codex), dan pengajuan konsultasi (P4-14) memakai nomor bebas berikutnya. `0013` dan `0014` tidak saling bergantung, jadi tidak saling menunggu. Koreksi sesudah digabung memakai nomor berikutnya yang dibagikan integrator. Migration yang sudah digabung tidak pernah diubah, jadi `0011` memuat semua yang dibutuhkan P4-11 sampai P4-13.
 
 ## 3. Skema database
 
@@ -101,7 +101,7 @@ Trigger di `0011`:
 | P4-13: status dan versi | `users.status` dan `users.version`. Tanpa kolom baru |
 | P4-12: isi teks persetujuan | Disimpan di kode menurut versinya, ditinjau lewat PR, dan teks lama tidak diubah. Database hanya menyimpan versinya. Daftarnya **kosong** sampai Q-36 dijawab, jadi pendaftaran memang tidak bisa dibuka |
 | P4-12: nama pendaftar | Diketik sendiri. Nama dari Google tidak disimpan di bukti; hanya emailnya yang terkunci |
-| P4-14 | `0013`, tidak mengubah `0011` |
+| P4-14 | Migration tersendiri, tidak mengubah `0011` |
 
 **`0012_projects.sql`**, menurut DRAFT_SQL_SCHEMA bagian 4 dan 7:
 
@@ -306,6 +306,35 @@ Modul `clients` menjawab memenuhi syarat atau tidak lewat `public.ts`; `projects
 
 **Perpindahan status proyek:** Persiapan → Berjalan atau Dibatalkan; Berjalan ↔ Ditunda; Berjalan atau Ditunda → Selesai atau Dibatalkan. Ditunda dan Dibatalkan wajib beralasan. Selesai dan Dibatalkan adalah akhir.
 
+### 4B.1 Delegasi data klien (Claude, P6-02)
+
+`PUT /api/v1/projects/{id}/members/{memberId}/delegation` menerima `{ version, groups[], reason }` dan menjawab `{ version }`. Bentuknya di `delegations.ts`.
+
+| Hal | Aturan |
+|---|---|
+| Izin | `clients.delegate` **dan** `projects.read`, keduanya cakupan `all`. Menjadi ketua tidak memberi hak ini |
+| Penerima | Anggota aktif berperan `lead` atau `consultant`, dengan akun internal aktif, peran Konsultan, dan profil tidak terarsip. Kesediaan tidak disyaratkan (BR-06). `qa` ditolak 422, karena haknya dari peran sistem |
+| Lingkup | Satu orang, satu proyek, dan klien proyek itu. Klien dibaca server; keanggotaan proyek lain dijawab 404 |
+| Kelompok | `identity`, `business`, `staffing`, `operations`, `performance`. Lainnya 400. Isinya menggantikan seluruh kelompok sebelumnya; kosong berarti mencabut |
+| Tidak ada perubahan | Kelompok yang sama persis, atau mencabut yang memang kosong: 400 di `groups`, tanpa menulis apa pun |
+| Keadaan | Proyek tertutup 422. Klien Tidak lanjut atau terarsip 422 untuk memberi; **mencabut selalu boleh** selama proyeknya terbuka |
+| Penyimpanan | Satu batch: versi proyek naik, delegasi lama dicabut, yang baru dibuat, dan audit. Syarat penerima dan klien diperiksa lagi di dalam batch. Versi usang 409 |
+| Membaca | `GET /projects/{id}` cakupan `all` memuat `members[].delegation` hanya bagi pemegang `clients.delegate`: `null` berarti tanpa akses, dan tidak ada untuk `qa`. Daftar proyek dan cakupan `assigned` tidak pernah memuatnya |
+| Audit | `project.delegation-changed`: ID penerima serta kelompok sebelum dan sesudahnya. Tanpa teks alasan, nama klien, dan isi data |
+
+**Akses dihitung ulang di setiap permintaan** oleh modul `client-access`, bukan disimpan di sesi: akun internal aktif, peran Konsultan, profil tidak terarsip, anggota aktif, delegasi belum dicabut, proyek terbuka, dan klien tidak berhenti. Satu saja tidak terpenuhi berarti tanpa akses. P6-03 memakai hasil yang sama untuk membuka datanya.
+
+**Akses yang berakhir tidak pernah hidup lagi sendiri.** Penghitungan ulang saja tidak cukup, karena memulihkan klien atau akun akan membuka lagi delegasi lamanya. Karena itu kejadian berikut mencabut delegasinya untuk seterusnya, dan akses baru harus diberikan ulang beserta alasannya:
+
+| Kejadian | Dicabut oleh |
+|---|---|
+| Proyek ditutup; anggota keluar atau berganti peran | Trigger `0012`, sudah ada |
+| Klien Tidak lanjut atau diarsipkan | Trigger baru di `0013` |
+| Akun dinonaktifkan; profil konsultan diarsipkan | Trigger baru di `0013` |
+| Peran Konsultan dicabut | Batch perubahan pengguna. **Bukan trigger:** menyimpan pengguna selalu menghapus lalu menulis ulang perannya, jadi trigger akan mencabut delegasi walau perannya tetap |
+
+Baris terakhir menyentuh `d1-user-repository.ts` milik Codex: satu pernyataan tambahan yang dititipkan lewat `composition-root.ts`, tanpa identity mengenal delegasi. **Menunggu persetujuan Codex.**
+
 ## 5. Matriks izin
 
 Izin yang tidak disebut berarti ditolak. Baris Member mengikuti [PHASE_4_PLAN 2B](PHASE_4_PLAN.md); baris Proyek adalah usulan dari [AUTHORIZATION_MATRIX](../03-security/AUTHORIZATION_MATRIX.md).
@@ -367,6 +396,11 @@ Selama P6-05 ditahan, hanya pemegang `projects.manage` yang mengelola. **Diusulk
 | P10 | Klien yang menjadi tidak layak, atau konsultan yang menjadi tidak bersedia, tepat sebelum penyimpanan tetap ditolak tanpa sisa baris atau nomor kode | Test |
 | P11 | Tidak pernah ada proyek tanpa ketua: ketua tidak bisa dikeluarkan, penggantian yang gagal di tengah mempertahankan ketua lama, dan dua penggantian bersamaan menghasilkan satu ketua serta satu 409 | Test |
 | P12 | Anggota yang dikeluarkan mendapat 404 di daftar, rincian, dan jumlah pada permintaan berikutnya; jawaban yang terlambat tidak menampilkan kembali proyeknya | Test |
+| P13 | Tanpa delegasi, tidak ada akses. Setiap syarat akses yang gugur satu per satu menghentikannya pada permintaan berikutnya | Test |
+| P14 | Klien dipulihkan atau dibuka kembali, akun diaktifkan lagi, profil dipulihkan, peran diberikan lagi, atau anggota masuk lagi: delegasi lama tetap mati. Menyimpan pengguna tanpa mengubah perannya tidak mencabut apa pun | Test, V7 |
+| P15 | Delegasi ditolak untuk QA, anggota proyek lain, akun yang tidak sah, dan kelompok keuangan, lewat API **dan** penulisan langsung ke database. Syarat yang berubah tepat sebelum disimpan tidak menyisakan apa pun | Test |
+| P16 | Dua perubahan bersamaan menghasilkan satu 200, satu 409, dan paling banyak satu delegasi aktif | Test |
+| P17 | Delegasi hanya tampil di rincian bagi pemegang `clients.delegate`; tidak ada di daftar, jumlah, pencarian, cakupan `assigned`, pesan galat, catatan server, maupun isi audit | Test |
 | U1 | Kedua fitur rapi di 375 dan 1280 px, dan isolasi akun berlaku | V9 |
 
 Daftar Batch UAT dibuat saat sprint disetujui. Regresi penuh, satu pemasangan development, dan UAT dijalankan sekali di akhir.

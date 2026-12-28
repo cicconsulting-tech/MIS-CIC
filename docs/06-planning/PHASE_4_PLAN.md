@@ -152,7 +152,7 @@ Yang tidak disebut berarti ditolak. Setiap peran mendapat izinnya sendiri; tidak
 8. Riwayat Aktivitas hanya mencatat nama kolom keuangan yang berubah, tanpa nilai lama atau baru, dan hanya bisa dibuka Super Admin.
 9. **Catatan bebas [K]** (alasan tahap, alasan tidak lanjut, dan follow up) punya izin sendiri, terpisah dari kontak pemilik. Izin itu tidak memberi hak memindahkan tahap atau mengelola follow up, dan sebaliknya. Omzet, modal, kinerja, dan hasil assessment **tidak boleh** ditulis di sana: layarnya wajib mengingatkan (P4-07, P4-09), dan aplikasi tidak pernah menyalin kolom tersebut ke catatan. Server tidak bisa mengenali isi tulisan bebas, jadi ini tetap bergantung pada pengisinya. Catatan assessment (Phase 7) memakai izin lain.
 
-Marketing melihat member untuk ditindaklanjuti: nama, WA, usaha, jenis bisnis, kota, dan status; tanpa email, kecamatan, dan alamat.
+Marketing melihat member untuk ditindaklanjuti: nama, WA, usaha, jenis bisnis, kota, provinsi, dan status; tanpa email, kecamatan, dan alamat. Provinsi beserta saringannya ditegaskan pemilik proyek 28 Desember 2026.
 
 **Lebih ketat dari spesifikasi asli, atas keputusan pemilik proyek:** QA dan Marketing tidak lagi melihat semua data klien; Marketing tanpa arsip, pulihkan, ekspor, dan nonaktifkan member; Manajemen hanya melihat dan mengekspor; arsip hanya Super Admin dan Operasional.
 

@@ -333,7 +333,7 @@ Modul `clients` menjawab memenuhi syarat atau tidak lewat `public.ts`; `projects
 | Akun dinonaktifkan; profil konsultan diarsipkan | Trigger baru di `0013` |
 | Peran Konsultan dicabut, lalu diberikan lagi | Pernyataan eksplisit di batch penyimpanan pengguna, sesudah semua peran final ditulis. Bukan trigger, karena menyimpan pengguna selalu menghapus lalu menulis ulang perannya |
 
-**Kontrak integrasi dengan identity (disetujui pemilik proyek dan Codex, 28 Desember 2026).** `D1UserRepository` wajib diberi satu pernyataan dari `composition-root.ts`, yang masuk batch `update` sesudah peran final dan sebelum audit. Identity tidak mengenal delegasi; pernyataannya milik modul `projects`, dan mencabut delegasi aktif orang itu bila `role-consultant` tidak ada di peran finalnya. Tidak ada waktu yang dibandingkan. Jalur baru yang menghapus baris `user_roles` wajib memasukkan pernyataan yang sama; `role-removal.test.ts` menolak penghapusan di berkas lain.
+**Kontrak integrasi dengan identity (disetujui pemilik proyek dan Codex, 28 Desember 2026).** `D1UserRepository` wajib diberi satu pernyataan dari `composition-root.ts`, yang masuk batch `update` sesudah peran final dan sebelum audit. Identity tidak mengenal delegasi; pernyataannya milik modul `projects`, dan mencabut delegasi aktif orang itu bila `role-consultant` tidak ada di peran finalnya. Tidak ada waktu yang dibandingkan. Jalur baru yang menghapus baris `user_roles` wajib memasukkan pernyataan yang sama; `role-removal.test.ts` menolak penghapusan di berkas lain. SQL langsung di luar aplikasi tidak tercegah; batas dan prosedurnya di [SECURITY_ARCHITECTURE bagian 4](../03-security/SECURITY_ARCHITECTURE.md#peran-hanya-diubah-lewat-identity).
 
 **Dua audit yang berbeda:**
 

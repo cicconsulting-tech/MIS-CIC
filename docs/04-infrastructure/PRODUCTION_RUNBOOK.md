@@ -219,3 +219,19 @@ Diisi setiap rilis.
 | 26 Desember 2026, 12.11–12.12 | `7d0b29c` | [51901224220](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/51901224220), percobaan 1. **Tercatat gagal** karena smoke test berjalan sebelum alamatnya siap; pemasangannya berhasil. Jangan dijalankan ulang | `00000002-00000000-0000514d-d2ca5196bd90273fd1731460863b2f35` | Lulus: smoke test ulang 8 dari 8, dan semua langkah bagian 8. Migration `0001`–`0009`; Worker `746a90c6-f8c7-45c6-9e29-87c7660239ac` | Pengecualian rilis terbatas, sampai 25 Januari 2027 |
 | 26 Desember 2026, 22.45 | `f9967f4` | [51970101603](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/51970101603) | `0000002e-00000000-0000514d-83fa85cae3ed3bed994d433bcb3eaccc` | **Tidak lengkap.** Smoke test 8 dari 8. Migration `0010`; Worker `59ea07ed-a4e4-4c16-bbda-fcdc071e1f42` | **Belum ada** |
 | 27 Desember 2026, 10.38 | `8b4188e` | [52051707873](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/52051707873) | `00000049-00000000-0000514e-c5d3aeb38bb2a007e291ea057b597481` | **Tidak lengkap**; [keadaannya](../06-planning/SPRINT_DASHBOARD_01.md#verifikasi-production-8b4188e). Smoke test 8 dari 8. Tanpa migration; Worker `a9d0df38-a2b6-478c-9f87-be6f19f05cf7` | **Belum ada** |
+
+## 12. Perbaikan darurat yang menyentuh peran
+
+Berlaku untuk development dan production. Peran diubah lewat menu **Pengguna**; SQL langsung hanya bila menu itu tidak bisa dipakai dan masalahnya tidak bisa menunggu. Alasannya di [SECURITY_ARCHITECTURE bagian 4](../03-security/SECURITY_ARCHITECTURE.md#peran-hanya-diubah-lewat-identity). Restore Time Travel yang mengembalikan peran atau delegasi lama juga mengikuti langkah 5 dan 6.
+
+1. 🟩 Persetujuan tertulis khusus untuk kejadian itu: akun mana, peran apa, dan alasannya. Persetujuan rilis atau perbaikan lain tidak berlaku.
+2. 🟨 Siapkan satu skrip yang ditinjau orang kedua dan diuji di database lokal. Isinya, dalam **satu transaksi**:
+   - mencabut semua delegasi aktif orang itu (`client_delegations.revoked_at`);
+   - mengubah perannya;
+   - menambah catatan di `audit_logs`: akun, peran, dan bahwa ini perbaikan darurat, tanpa nama, email, atau alasan bebas.
+3. 🟨 Buktikan dulu di database lokal bahwa kegagalan di perintah terakhir membatalkan semuanya. Bila itu belum terbukti untuk cara menjalankannya, jangan dilanjutkan. Menempel beberapa perintah di Console tidak dianggap satu transaksi.
+4. 🟦 Catat titik Time Travel, lalu jalankan satu kali.
+5. 🟦 Periksa sebelum akses dipulihkan. Jawabannya harus `0`:
+   `SELECT COUNT(*) AS aktif FROM client_delegations WHERE user_id = '<ID akun>' AND revoked_at IS NULL`.
+   Pastikan juga perannya benar dan catatan auditnya ada. Bila salah satu tidak sesuai, peran Konsultan **jangan** dikembalikan.
+6. 🟩 Peran dikembalikan lewat menu Pengguna bila sudah bisa dipakai. Akses data klien diberikan ulang per proyek beserta alasannya, bukan dengan menghidupkan delegasi lama.

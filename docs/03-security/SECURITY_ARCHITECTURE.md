@@ -88,6 +88,17 @@ flowchart LR
 
 Resource di luar scope dijawab **404**, agar orang tidak bisa menebak data mana yang ada. Daftar lengkap ada di [AUTHORIZATION_MATRIX](AUTHORIZATION_MATRIX.md).
 
+### Peran hanya diubah lewat Identity
+
+Disetujui pemilik proyek 28 Desember 2026. Peran operasional hanya diubah lewat menu Pengguna, yang memakai penyimpanan Identity. Di sana peran, pencabutan delegasi data klien, dan catatan audit tersimpan bersama atau batal bersama. **SQL langsung untuk perubahan peran rutin tidak didukung.** Satu-satunya pengecualian adalah pembuatan Super Admin pertama, yang hanya menambah akun baru.
+
+**Risiko yang tersisa: database tidak mencegah jalan pintas ini.** Orang yang memegang izin tulis D1 bisa menghapus baris `user_roles` langsung. Akibatnya:
+
+- Akses data klien tertutup selama peran Konsultan hilang, tetapi delegasinya **tidak** tercabut. Bila barisnya dikembalikan, delegasi lama hidup lagi tanpa persetujuan baru.
+- Tidak ada catatan di Riwayat Aktivitas.
+
+Pengendalinya adalah prosedur, bukan database: izin tulis D1 hanya boleh dipegang pemilik akun Cloudflare dan workflow rilis, dan perbaikan darurat mengikuti [PRODUCTION_RUNBOOK bagian 12](../04-infrastructure/PRODUCTION_RUNBOOK.md#12-perbaikan-darurat-yang-menyentuh-peran). `role-removal.test.ts` hanya menjaga kode aplikasi. Tidak ada trigger tambahan, karena database tidak bisa membedakan peran yang dicabut dari peran yang ditulis ulang.
+
 ## 5. Ancaman dan kontrol
 
 | Ancaman | Kontrol |

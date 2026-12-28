@@ -4,6 +4,7 @@ import { ForbiddenError, NotFoundError } from "../../../kernel/app-error";
 import {
   assertManagesProjects,
   assertTypeIsOpen,
+  delegatesClients,
   managesProjects,
   type ProjectRole,
   viewerOf,
@@ -23,9 +24,13 @@ export function createListProjects({ reader }: Dependencies) {
   };
 }
 
-export function createGetProject({ reader }: Dependencies) {
+export function createGetProject({ reader, now }: Dependencies & { now: () => number }) {
   return async (actor: Actor, id: string): Promise<ProjectDetail> => {
-    const project = await reader.find(id, viewerOf(actor), managesProjects(actor));
+    const project = await reader.find(id, viewerOf(actor), {
+      manages: managesProjects(actor),
+      delegates: delegatesClients(actor),
+      at: now(),
+    });
     if (!project) throw new NotFoundError(PROJECT_NOT_FOUND);
     return project;
   };

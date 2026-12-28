@@ -10,6 +10,7 @@ import {
   projectFormOptionsResponseSchema,
   projectMemberOptionsResponseSchema,
   projectVersionResponseSchema,
+  type SetDelegation,
   type UpdateProject,
 } from "@cic/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -127,20 +128,26 @@ export type ProjectChange =
   | { kind: "status"; input: ChangeProjectStatus }
   | { kind: "members"; input: AddProjectMember }
   | { kind: "lead"; input: ChangeProjectLead }
-  | { kind: "remove"; memberId: string; input: { version: number } };
+  | { kind: "remove"; memberId: string; input: { version: number } }
+  | { kind: "delegation"; memberId: string; input: SetDelegation };
 
 export function useChangeProject(id: string) {
   const client = useQueryClient();
   const path = `/projects/${encodeURIComponent(id)}`;
   const targetOf = (change: ProjectChange) =>
-    change.kind === "remove"
-      ? `${path}/members/${encodeURIComponent(change.memberId)}/remove`
+    "memberId" in change
+      ? `${path}/members/${encodeURIComponent(change.memberId)}/${change.kind}`
       : `${path}/${change.kind}`;
+  const methods = { update: "PATCH", delegation: "PUT" } as const;
   return useGuardedWrite({
     send: (change: ProjectChange, headers) =>
-      change.kind === "update"
-        ? apiSend("PATCH", path, change.input, projectVersionResponseSchema, headers)
-        : apiSend("POST", targetOf(change), change.input, projectVersionResponseSchema, headers),
+      apiSend(
+        change.kind === "update" || change.kind === "delegation" ? methods[change.kind] : "POST",
+        change.kind === "update" ? path : targetOf(change),
+        change.input,
+        projectVersionResponseSchema,
+        headers,
+      ),
     // Rincian ditunggu, supaya tindakan berikutnya sudah memakai versi terbaru.
     onSuccess: () => client.invalidateQueries({ queryKey: DETAIL }),
     onSettled: (error) => {

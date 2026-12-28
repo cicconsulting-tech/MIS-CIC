@@ -33,6 +33,7 @@ export const actionLabels: Record<AuditAction, string> = {
   "project.member-added": "Anggota proyek ditambahkan",
   "project.member-removed": "Anggota proyek dikeluarkan",
   "project.lead-changed": "Ketua proyek diganti",
+  "project.delegation-changed": "Akses data klien diubah",
   "crm-stage.updated": "Pengaturan tahap klien diubah",
   "crm-column.updated": "Kolom papan CRM diubah",
   "crm-column.reordered": "Urutan kolom papan CRM diubah",

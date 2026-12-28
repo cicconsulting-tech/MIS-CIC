@@ -8,10 +8,12 @@ import { ErrorNotice } from "@/components/molecules/ErrorNotice";
 import { Dialog } from "@/components/organisms/Dialog";
 import { formatDay } from "@/lib/calendar-day";
 import { useProject } from "../../api";
-import { originLabels, roleLabels, statusLabels, typeLabels } from "../../labels";
+import { groupLabels, originLabels, roleLabels, statusLabels, typeLabels } from "../../labels";
 import {
   AddMemberDialog,
   ChangeLeadDialog,
+  type Delegate,
+  DelegationDialog,
   EditDialog,
   RemoveMemberDialog,
   StatusDialog,
@@ -20,7 +22,8 @@ import {
 type Action =
   | { kind: "edit" | "add" | "lead" }
   | { kind: "status"; to: ProjectStatus }
-  | { kind: "remove"; member: { memberId: string; name: string } };
+  | { kind: "remove"; member: { memberId: string; name: string } }
+  | { kind: "access"; member: Delegate };
 /** Proyek dan versinya saat tindakan dibuka. */
 type Open = { action: Action; project: CentralProjectDetail; version: number };
 
@@ -57,6 +60,8 @@ function ActionFor({ action, ...props }: Open & { onClose: () => void }) {
       return <AddMemberDialog {...props} />;
     case "lead":
       return <ChangeLeadDialog {...props} />;
+    case "access":
+      return <DelegationDialog {...props} member={action.member} />;
     case "status":
       return <StatusDialog {...props} to={action.to} />;
     case "remove":
@@ -124,7 +129,7 @@ function Details({
       <section aria-label="Anggota proyek" className="mt-6">
         <h4 className="mb-2.5 font-display font-bold text-brand">Anggota</h4>
         <ul className="divide-y divide-line">
-          {members.map(({ memberId, name, role, origin, joinedOn }) => (
+          {members.map(({ memberId, name, role, origin, joinedOn, delegation }) => (
             <li
               key={memberId ?? `${name} ${role}`}
               className="flex flex-wrap items-center justify-between gap-2 py-2.5"
@@ -134,17 +139,39 @@ function Details({
                 <span className="block text-small text-ink-soft">
                   {`${roleLabels[role]} · ${originLabels[origin]} · sejak ${formatDay(joinedOn)}`}
                 </span>
+                {delegation !== undefined && (
+                  <span className="block text-small text-ink-soft">
+                    {`Akses data klien: ${delegation ? delegation.groups.map((group) => groupLabels[group]).join(", ") : "tidak ada"}`}
+                  </span>
+                )}
               </span>
-              {canChange && memberId && role !== "lead" && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  aria-label={`Keluarkan ${name}`}
-                  onClick={() => onAction({ kind: "remove", member: { memberId, name } })}
-                >
-                  Keluarkan
-                </Button>
-              )}
+              <span className="flex flex-wrap gap-2">
+                {canChange && memberId && delegation !== undefined && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    aria-label={`Atur akses data ${name}`}
+                    onClick={() =>
+                      onAction({
+                        kind: "access",
+                        member: { memberId, name, groups: delegation?.groups ?? [] },
+                      })
+                    }
+                  >
+                    Atur akses
+                  </Button>
+                )}
+                {canChange && memberId && role !== "lead" && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    aria-label={`Keluarkan ${name}`}
+                    onClick={() => onAction({ kind: "remove", member: { memberId, name } })}
+                  >
+                    Keluarkan
+                  </Button>
+                )}
+              </span>
             </li>
           ))}
         </ul>

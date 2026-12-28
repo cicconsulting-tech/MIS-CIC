@@ -127,8 +127,11 @@ import {
   createListProjectClients,
   createListProjects,
 } from "./modules/projects/application/read-projects";
+import { createSetDelegation } from "./modules/projects/application/set-delegation";
+import { D1ProjectDelegations } from "./modules/projects/infrastructure/d1-project-delegations";
 import { D1ProjectReader } from "./modules/projects/infrastructure/d1-project-reader";
 import { D1ProjectWriter } from "./modules/projects/infrastructure/d1-project-writer";
+import { endDelegationsWithoutRole } from "./modules/projects/infrastructure/end-delegations";
 import type { ProjectServices } from "./modules/projects/presentation/projects.routes";
 import { createGetDashboardSummary } from "./modules/reporting/application/get-dashboard-summary";
 import type { DashboardServices } from "./modules/reporting/presentation/dashboard.routes";
@@ -187,7 +190,9 @@ export function registrationServices(env: Env, request: Request) {
 }
 
 export function identityServices(env: Env): IdentityServices {
-  const users = new D1UserRepository(env.DB);
+  const users = new D1UserRepository(env.DB, (userId, at) =>
+    endDelegationsWithoutRole(env.DB, userId, at),
+  );
   const sessions = new D1SessionRepository(env.DB);
   return {
     ...createDeviceServices(sessions, now),
@@ -278,7 +283,7 @@ export function projectServices(env: Env): ProjectServices {
   const writing = { projects: new D1ProjectWriter(env.DB), newId: uuidV7, now };
   return {
     listProjects: createListProjects({ reader }),
-    getProject: createGetProject({ reader }),
+    getProject: createGetProject({ reader, now }),
     listClients: createListProjectClients({ reader }),
     listCandidates: createListProjectCandidates({ reader }),
     createProject: createCreateProject({ ...writing, dateOf: dateInWib }),
@@ -287,6 +292,10 @@ export function projectServices(env: Env): ProjectServices {
     addMember: createAddProjectMember(writing),
     removeMember: createRemoveProjectMember(writing),
     changeLead: createChangeProjectLead(writing),
+    setDelegation: createSetDelegation({
+      ...writing,
+      delegations: new D1ProjectDelegations(env.DB),
+    }),
   };
 }
 

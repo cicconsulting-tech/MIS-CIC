@@ -16,6 +16,8 @@ import {
   projectListQuerySchema,
   projectMemberOptionsQuerySchema,
   removeProjectMemberSchema,
+  type SetDelegation,
+  setDelegationSchema,
   type UpdateProject,
   updateProjectSchema,
 } from "@cic/contracts";
@@ -41,6 +43,12 @@ export type ProjectServices = {
   addMember: (actor: Actor, id: string, input: AddProjectMember) => Promise<Saved>;
   removeMember: (actor: Actor, id: string, memberId: string, input: Saved) => Promise<Saved>;
   changeLead: (actor: Actor, id: string, input: ChangeProjectLead) => Promise<Saved>;
+  setDelegation: (
+    actor: Actor,
+    id: string,
+    memberId: string,
+    input: SetDelegation,
+  ) => Promise<Saved>;
   listClients: (
     actor: Actor,
     query: { type: ProjectType; q: string },
@@ -55,6 +63,7 @@ export type ProjectServices = {
 export function createProjectRoutes(services: (env: Env) => ProjectServices): Hono<HttpEnv> {
   const canRead = requires("projects.read");
   const canManage = requires("projects.manage");
+  const canDelegate = requires("clients.delegate");
 
   return new Hono<HttpEnv>()
     .get("/", canRead, sameActor, validate("query", projectListQuerySchema), async (c) =>
@@ -123,6 +132,18 @@ export function createProjectRoutes(services: (env: Env) => ProjectServices): Ho
         return c.json({
           data: await removeMember(c.get("actor"), id, memberId, c.req.valid("json")),
         });
+      },
+    )
+    .put(
+      "/:id/members/:memberId/delegation",
+      canDelegate,
+      sameActor,
+      validate("json", setDelegationSchema),
+      async (c) => {
+        const { id, memberId } = c.req.param();
+        const { setDelegation } = services(c.env);
+        const data = await setDelegation(c.get("actor"), id, memberId, c.req.valid("json"));
+        return c.json({ data });
       },
     )
     .post(

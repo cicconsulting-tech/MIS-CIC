@@ -1,4 +1,11 @@
-import type { ProjectDetail, ProjectListQuery, ProjectPage } from "@cic/contracts";
+import {
+  type ActiveDelegation,
+  delegableGroupSchema,
+  type ProjectDetail,
+  type ProjectListQuery,
+  type ProjectPage,
+} from "@cic/contracts";
+import { ACTIVE_ACCESS, NOT_ENDED } from "../../client-access/public";
 import { CLIENT_IS_CLOSED, READY_FOR_ASSESSMENT } from "../../clients/public";
 import type { CandidateOption, ProjectReader } from "../application/ports";
 import { nextStatuses, type ProjectRole, type Viewer } from "../domain/project";
@@ -99,6 +106,35 @@ const toCentral = (row: CentralRow) => ({
   },
 });
 
+type SeatRow = {
+  id: string;
+  name: string;
+  role: ProjectRole;
+  origin: "central" | "regional";
+  joinedOn: string;
+  reason?: string | null;
+  grantedOn?: string | null;
+  groups?: string | null;
+};
+/** Kolomnya hanya dibaca untuk yang berhak memberi delegasi. */
+const DELEGATION_COLUMNS = `, d.grant_reason AS reason,
+  date(d.granted_at / 1000, 'unixepoch', '+7 hours') AS grantedOn,
+  (SELECT group_concat(field_group) FROM client_delegation_groups WHERE delegation_id = d.id) AS groups`;
+/** Syaratnya sama dengan pembukaan datanya, supaya yang tampil aktif memang bisa dipakai. */
+const DELEGATION_JOIN = `LEFT JOIN client_delegations d ON d.user_id = m.user_id AND d.id IN (
+  SELECT d.id FROM ${ACTIVE_ACCESS} WHERE d.project_id = ? AND ${NOT_ENDED})`;
+
+const toMember = ({ name, role, origin, joinedOn }: SeatRow) => ({ name, role, origin, joinedOn });
+function toDelegation({ reason, grantedOn, groups }: SeatRow): ActiveDelegation | null {
+  if (!reason || !grantedOn || !groups) return null;
+  const names = groups.split(",");
+  return {
+    groups: delegableGroupSchema.options.filter((group) => names.includes(group)),
+    reason,
+    grantedOn,
+  };
+}
+
 export class D1ProjectReader implements ProjectReader {
   constructor(private readonly db: D1Database) {}
 
@@ -122,7 +158,12 @@ export class D1ProjectReader implements ProjectReader {
   }
 
   /** Keanggotaannya diperiksa di setiap query, jadi yang sudah keluar tidak membaca apa pun. */
-  async find(id: string, viewer: Viewer, manages: boolean): Promise<ProjectDetail | null> {
+  async find(
+    id: string,
+    viewer: Viewer,
+    { manages, delegates, at }: { manages: boolean; delegates: boolean; at: number },
+  ): Promise<ProjectDetail | null> {
+    const seesDelegations = viewer.scope === "all" && delegates;
     const followed = viewer.scope === "assigned" ? `AND ${FOLLOWED}` : "";
     const args = viewer.scope === "assigned" ? [id, viewer.userId] : [id];
     const [project, people] = await this.db.batch<Record<string, unknown>>([
@@ -136,31 +177,33 @@ export class D1ProjectReader implements ProjectReader {
         .prepare(
           `SELECT m.id, u.full_name AS name, m.project_role AS role, ${ORIGIN} AS origin,
              date(m.joined_at / 1000, 'unixepoch', '+7 hours') AS joinedOn
+             ${seesDelegations ? DELEGATION_COLUMNS : ""}
            FROM projects p JOIN project_members m ON m.project_id = p.id
            JOIN users u ON u.id = m.user_id
+           ${seesDelegations ? DELEGATION_JOIN : ""}
            WHERE p.id = ? ${followed} AND m.left_at IS NULL
            ORDER BY m.project_role <> 'lead', u.full_name COLLATE NOCASE, m.id LIMIT ?`,
         )
-        .bind(...args, MEMBER_LIMIT),
+        .bind(...(seesDelegations ? [id, at] : []), ...args, MEMBER_LIMIT),
     ]);
     const row = project?.results[0];
     if (!row) return null;
-    const seats = (people?.results ?? []) as (Omit<ProjectDetail["members"][number], "memberId"> & {
-      id: string;
-    })[];
+    const seats = (people?.results ?? []) as SeatRow[];
     if (viewer.scope === "assigned")
       return {
         scope: "assigned",
         ...toAssigned(row as AssignedRow),
-        members: seats.map(({ id: _, ...member }) => member),
+        members: seats.map(toMember),
       };
     const central = row as CentralRow & { version?: number };
     return {
       scope: "all",
       ...toCentral(central),
-      members: seats.map(({ id: memberId, ...member }) =>
-        manages ? { ...member, memberId } : member,
-      ),
+      members: seats.map((seat) => ({
+        ...toMember(seat),
+        ...((manages || delegates) && { memberId: seat.id }),
+        ...(delegates && seat.role !== "qa" && { delegation: toDelegation(seat) }),
+      })),
       ...(central.version !== undefined && {
         manage: { version: central.version, nextStatuses: nextStatuses(central.status) },
       }),

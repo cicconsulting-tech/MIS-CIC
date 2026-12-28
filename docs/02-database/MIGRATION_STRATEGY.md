@@ -25,7 +25,7 @@
 | `0010_client_followup_rules.sql` | Aturan follow up: satu aktif per klien, alasan tanpa jadwal, dan penghentian | 4 |
 | `0011_members.sql` | realm peran, members, consent_records, member_registration, member_onboarding, member_registration_attempts, peran dan izin member | 4 |
 | `0012_projects.sql` | projects, project_roles, project_members, client_delegations, client_delegation_groups, client_access_days, izin proyek | 6, sebagian |
-| `0013_delegation_endings.sql` | consultant_role_gaps, serta trigger yang mencabut delegasi saat klien berhenti, akun nonaktif, profil konsultan diarsipkan, atau peran Konsultan hilang | 6, sebagian |
+| `0013_delegation_endings.sql` | Trigger yang mencabut delegasi saat klien berhenti, akun nonaktif, atau profil konsultan diarsipkan, serta pemeriksaan penerimanya. Pencabutan peran Konsultan diurus aplikasi, bukan trigger | 6, sebagian |
 | `0014` (cadangan) | revisi profil Member minimal, P4-12, bila dibutuhkan Codex | 4 |
 | `0015_consultation_requests.sql` (rencana) | programs, consultation_requests, `clients.member_id` | 4 |
 | Menyusul sesuai fitur | app_settings, files (beserta `consultants.photo_file_id`), import_jobs bila dibutuhkan | 3–5 |

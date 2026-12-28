@@ -85,6 +85,13 @@ export function createMemberRegistration(deps: Dependencies) {
     const consent = deps.consents.find(({ version }) => version === policy.consentVersion);
     return policy.isOpen && consent ? { policy, consent } : null;
   };
+  /** Mengapa orang ini tidak mendapat bukti pendaftaran, sebelum database ditanya. */
+  const blocked = (settings: unknown, profile: GoogleProfile): MemberDoorFailure | null => {
+    if (!settings) return "pendaftaran-ditutup";
+    return isGoogleAuthoritative(profile.email, profile.hostedDomain)
+      ? null
+      : "email-tidak-didukung";
+  };
   const read = async (token: string | undefined) =>
     token && token.length === 43 ? store.proof(await hashToken(token)) : null;
 
@@ -93,9 +100,8 @@ export function createMemberRegistration(deps: Dependencies) {
       profile: GoogleProfile,
     ): Promise<{ token: string } | { reason: MemberDoorFailure }> {
       const settings = await policyOf();
-      if (!settings) return { reason: "pendaftaran-ditutup" };
-      if (!isGoogleAuthoritative(profile.email, profile.hostedDomain))
-        return { reason: "email-tidak-didukung" };
+      const reason = blocked(settings, profile);
+      if (reason || !settings) return { reason: reason ?? "pendaftaran-ditutup" };
       const token = randomToken();
       const { name: googleName, ...identity } = profile;
       const name = memberNameSchema.safeParse(googleName).data;
@@ -106,6 +112,14 @@ export function createMemberRegistration(deps: Dependencies) {
         settings.policy,
       );
       return issued ? { token } : { reason: "pendaftaran-ditutup" };
+    },
+
+    /**
+     * Jawaban `begin` bagi yang tidak boleh mendaftar, tanpa menulis apa pun. Yang emailnya dijamin
+     * mendapat jawaban yang sama dengan bukti yang gagal diterbitkan.
+     */
+    async refuse(profile: GoogleProfile): Promise<{ reason: MemberDoorFailure }> {
+      return { reason: blocked(await policyOf(), profile) ?? "pendaftaran-ditutup" };
     },
 
     async form(

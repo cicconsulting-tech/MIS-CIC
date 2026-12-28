@@ -127,7 +127,11 @@ export function createAuthRoutes(
       const result = await loginWithGoogle(profile, door);
       if (!result.ok) {
         if (door === "member" && result.reason === "pendaftaran-ditutup" && registration) {
-          const outcome = await registration(c.env, c.req.raw).begin(profile);
+          const onboarding = registration(c.env, c.req.raw);
+          // Alasannya hanya untuk ditampilkan; boleh tidaknya mendaftar punya penentunya sendiri.
+          const outcome = result.mayRegister
+            ? await onboarding.begin(profile)
+            : await onboarding.refuse(profile);
           if ("reason" in outcome) {
             clearMemberProof(c);
             return failed(c, outcome.reason, door);

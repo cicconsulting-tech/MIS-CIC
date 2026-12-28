@@ -6,7 +6,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
+import { constants, DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 
 const FOLDER = new URL("../database/migrations/", import.meta.url);
@@ -32,9 +32,52 @@ const attempt = (step, work) => {
 };
 
 export function openDatabase() {
-  const db = new DatabaseSync(":memory:");
+  const db = new DatabaseSync(":memory:", { allowExtension: false });
   db.exec("PRAGMA temp_store = MEMORY");
   return db;
+}
+
+// Tetap terpasang setelah import: trigger atau view dari ekspor juga tidak boleh membuka file.
+const safePragmas = new Set([
+  "defer_foreign_keys",
+  "foreign_keys",
+  "foreign_key_check",
+  "integrity_check",
+  "quick_check",
+  "table_info",
+]);
+const importActions = new Set([
+  constants.SQLITE_ALTER_TABLE,
+  constants.SQLITE_CREATE_INDEX,
+  constants.SQLITE_CREATE_TABLE,
+  constants.SQLITE_CREATE_TRIGGER,
+  constants.SQLITE_CREATE_VIEW,
+  constants.SQLITE_DELETE,
+  constants.SQLITE_DROP_INDEX,
+  constants.SQLITE_DROP_TABLE,
+  constants.SQLITE_DROP_TRIGGER,
+  constants.SQLITE_DROP_VIEW,
+  constants.SQLITE_FUNCTION,
+  constants.SQLITE_INSERT,
+  constants.SQLITE_READ,
+  constants.SQLITE_RECURSIVE,
+  constants.SQLITE_REINDEX,
+  constants.SQLITE_SAVEPOINT,
+  constants.SQLITE_SELECT,
+  constants.SQLITE_TRANSACTION,
+  constants.SQLITE_UPDATE,
+]);
+
+function restrictImport(db) {
+  if (typeof db.setAuthorizer !== "function")
+    throw new Stop("Node SQLite tidak mendukung authorizer. Ekspor tidak dimuat.");
+  db.setAuthorizer((action, argument) => {
+    const allowed =
+      action === constants.SQLITE_PRAGMA
+        ? safePragmas.has(argument?.toLowerCase())
+        : importActions.has(action);
+    return allowed ? constants.SQLITE_OK : constants.SQLITE_DENY;
+  });
 }
 
 /** Satu berkas satu transaksi, seperti Wrangler. */
@@ -75,7 +118,6 @@ const differences = (actual, expected) => [
   ...actual.filter((item) => !expected.includes(item)),
   ...expected.filter((item) => !actual.includes(item)),
 ];
-const names = (items) => [...new Set(items.map((item) => item.split(":")[0]))].join(", ");
 
 /** Sidik setiap baris, menurut kolom yang ada sebelum migration. */
 function snapshot(db, columns) {
@@ -132,7 +174,7 @@ export function rehearse(db, migrations = MIGRATIONS) {
   applyMigrations(reference, migrations.slice(0, applied.length));
   const check = (label) => {
     const drift = differences(inventory(db), inventory(reference));
-    expect(drift.length === 0, `${label}: skema berbeda di ${names(drift)}`);
+    expect(drift.length === 0, `${label}: ${drift.length} definisi skema berbeda`);
     const grants = differences(permissions(db), permissions(reference));
     expect(grants.length === 0, `${label}: ${grants.length} izin peran berbeda`);
     const broken = rows(db, "PRAGMA foreign_key_check").length;
@@ -141,6 +183,10 @@ export function rehearse(db, migrations = MIGRATIONS) {
     expect(integrity === "ok", `${label}: pemeriksaan keutuhan gagal`);
   };
   check("Sebelum");
+  if (problems.length > 0) {
+    reference.close();
+    return { problems, tables: [] };
+  }
   const superAdmins = count(db, SUPER_ADMINS);
   expect(superAdmins > 0, "Sebelum: tidak ada Super Admin aktif");
   expect(
@@ -181,40 +227,50 @@ export function rehearse(db, migrations = MIGRATIONS) {
 /** Berkas dimuat tanpa pemeriksaan foreign key, lalu semuanya diperiksa oleh `rehearse`. */
 export function loadBackup(sql) {
   const db = openDatabase();
-  attempt("Backup tidak bisa dimuat", () => {
-    db.exec("PRAGMA foreign_keys = OFF");
-    db.exec(sql);
-    db.exec("PRAGMA foreign_keys = ON");
-  });
+  try {
+    restrictImport(db);
+    attempt("Backup tidak bisa dimuat", () => {
+      db.exec("PRAGMA foreign_keys = OFF");
+      db.exec(sql);
+      if (db.isTransaction) throw new Stop("Transaksi ekspor belum ditutup");
+      db.exec("PRAGMA foreign_keys = ON");
+    });
+  } catch (error) {
+    db.close();
+    throw error;
+  }
   return db;
 }
 
 function isEncrypted(file) {
   if (process.platform !== "win32") return false;
-  const command = "(Get-Item -LiteralPath $env:CIC_BACKUP -Force).Attributes.ToString()";
+  const command =
+    "$item = Get-Item -LiteralPath $env:CIC_BACKUP -Force -ErrorAction Stop; " +
+    "(!$item.PSIsContainer -and !$item.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint) " +
+    "-and $item.Attributes.HasFlag([IO.FileAttributes]::Encrypted)).ToString()";
   const attributes = execFileSync("powershell.exe", ["-NoProfile", "-Command", command], {
     encoding: "utf8",
     env: { ...process.env, CIC_BACKUP: file },
   });
-  return attributes.includes("Encrypted");
+  return attributes.trim() === "True";
 }
 
 function main([file, checksum, option]) {
   if (!file || !/^[0-9a-f]{64}$/i.test(checksum ?? ""))
     throw new Stop("Pemakaian: node scripts/rehearse-backup.mjs <backup.sql> <SHA-256>");
-  const content = attempt("Berkas tidak terbaca", () => readFileSync(file));
-  if (createHash("sha256").update(content).digest("hex") !== checksum.toLowerCase())
-    throw new Stop("SHA-256 berkas berbeda dari yang dicatat");
   // Hanya untuk mencoba langkahnya dengan data buatan; backup production wajib terenkripsi.
   if (option !== "--data-sintetis" && !isEncrypted(file))
     throw new Stop("Berkas tidak terenkripsi oleh Windows (EFS)");
+  const content = attempt("Berkas tidak terbaca", () => readFileSync(file));
+  if (createHash("sha256").update(content).digest("hex") !== checksum.toLowerCase())
+    throw new Stop("SHA-256 berkas berbeda dari yang dicatat");
   const result = rehearse(loadBackup(content.toString("utf8")));
+  for (const problem of result.problems) console.log(`TIDAK COCOK ${problem}`);
+  if (result.problems.length > 0) throw new Stop(`${result.problems.length} ketidakcocokan`);
   console.table(result.tables);
   console.log(
     `Migration ${result.applied} menjadi ${result.total}; trigger ${result.triggers}; Super Admin aktif ${result.superAdmins}.`,
   );
-  for (const problem of result.problems) console.log(`TIDAK COCOK ${problem}`);
-  if (result.problems.length > 0) throw new Stop(`${result.problems.length} ketidakcocokan`);
   console.log("LULUS: backup bisa dimuat, dan migration tidak mengubah data lama.");
 }
 

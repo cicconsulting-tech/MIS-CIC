@@ -268,7 +268,7 @@ Berlaku untuk pemasangan pertama yang memuat `0011`–`0014`. Bagian ini **bukan
 2. 🟦 Jalankan `scripts/preflight-production.sql` di Console, satu per satu: S1, S2, U1, U2, U3. Simpan hasil U3.
 3. Rilis menurut bagian 4. Workflow mencatat titik pemulihan sebelum migration.
 4. 🟦 Ulangi U1, U2, U3, lalu T1 dan T2. U3 harus sama, kecuali sesi dan audit milik pemilik sendiri.
-5. Pemeriksaan bagian 8, baru akses dibuka.
+5. Jalankan pemeriksaan bagian 8 melalui jalur verifikasi yang disetujui tanpa membuka akses publik. Containment tetap aktif selama dan setelah limited deployment. Pelepasannya memerlukan persetujuan owner terpisah setelah seluruh operational release gate yang relevan terpenuhi.
 
 ### Berhenti bila
 
@@ -293,7 +293,7 @@ Diuji 28 Desember 2026 di D1 lokal: 1.202 test integrasi API milik `8b4188e` dij
 | Akun Member | Tidak bisa login baru. Sesi lamanya diterima sebagai pengguna tanpa izin apa pun |
 | Memberi peran Member lewat menu Pengguna | Perannya tampil sebagai pilihan, tetapi penyimpanannya gagal (500). Tidak ada data yang tersimpan |
 
-Jadi rollback itu **berfungsi, tetapi menurunkan keamanan**.
+Rollback Worker tersebut menurunkan keamanan dan tidak memulihkan isi atau skema D1.
 
 ### Bila rilis bermasalah
 

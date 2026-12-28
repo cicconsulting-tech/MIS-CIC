@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -79,11 +79,8 @@ for (const amount of [9, 10])
   });
 
 const mismatches = {
-  "trigger hilang": [
-    "DROP TRIGGER client_followups_kept",
-    /skema berbeda di trigger client_followups_kept/,
-  ],
-  "tabel yang tidak dikenal": ["CREATE TABLE lain (id TEXT)", /skema berbeda di table lain/],
+  "trigger hilang": ["DROP TRIGGER client_followups_kept", /definisi skema berbeda/],
+  "tabel yang tidak dikenal": ["CREATE TABLE lain (id TEXT)", /definisi skema berbeda/],
   "izin peran diubah langsung": [
     "DELETE FROM role_permissions WHERE role_id = 'role-qa'",
     /izin peran berbeda/,
@@ -102,6 +99,18 @@ const mismatches = {
     /foreign key rusak/,
   ],
 };
+
+test("import menolak operasi file SQLite dan penggantian penyimpanan temporer", () => {
+  const output = path.join(temporary, "fixture-output.sqlite").replaceAll("'", "''");
+  for (const sql of [
+    `ATTACH DATABASE '${output}' AS fixture;`,
+    `VACUUM INTO '${output}';`,
+    "PRAGMA temp_store = FILE;",
+  ]) {
+    assert.throws(() => loadBackup(sql), /Backup tidak bisa dimuat/);
+    assert.equal(existsSync(output), false);
+  }
+});
 for (const [name, [change, problem]] of Object.entries(mismatches))
   test(`tidak lulus: ${name}`, () => assert.match(problemsAfter(change), problem));
 
@@ -173,6 +182,7 @@ test("perintahnya: memeriksa SHA-256 dan enkripsi, dan tidak pernah menampilkan 
     },
   );
   assert.match(plain.stdout, /BERHENTI: Berkas tidak terenkripsi/);
+  assert.doesNotMatch(run(`${good}\nCREATE TABLE "Nama Rahasia" (id TEXT);`).output, /Rahasia/);
 });
 
 test("preflight-production.sql: nilai `harus` cocok sebelum dan sesudah, dan hanya membaca", () => {

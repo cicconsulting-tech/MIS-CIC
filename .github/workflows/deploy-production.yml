@@ -96,3 +96,7 @@ jobs:
       - run: pnpm smoke "$APP_URL" production
         env:
           APP_URL: ${{ vars.PRODUCTION_URL }}
+      # Halaman benar-benar tergambar di Chrome, bukan hanya HTML-nya yang terkirim.
+      - run: pnpm smoke:web "$APP_URL"
+        env:
+          APP_URL: ${{ vars.PRODUCTION_URL }}

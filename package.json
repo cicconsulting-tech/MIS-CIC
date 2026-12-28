@@ -18,9 +18,11 @@
     "test": "pnpm -r test",
     "test:scripts": "node --test scripts/branch-rules.test.mjs scripts/deploy.test.mjs",
     "test:unit": "pnpm -r test:unit",
+    "test:versions": "node --test scripts/version-change.test.mjs",
     "db:migrate:local": "pnpm --filter @cic/api exec wrangler d1 migrations apply DB --local",
     "db:prepare:local": "pnpm db:migrate:local && pnpm --filter @cic/api exec wrangler d1 execute DB --local --file ../../database/seeds/local.sql",
     "smoke": "node scripts/smoke.mjs",
+    "smoke:web": "node scripts/smoke-web.mjs",
     "prepare": "lefthook install"
   },
   "devDependencies": {

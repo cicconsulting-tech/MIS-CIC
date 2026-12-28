@@ -12,6 +12,8 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap se
 
 **[Sprint EOR-01](SPRINT_EOR_01.md):** **Deployed, belum Verified**: P4-08A, TD-08 beserta penutupan impor/ekspor, TD-18, dan P4-09 dengan migration `0010`. Bagian otomatis Batch UAT M1 lulus; sisanya masuk Batch UAT gabungan.
 
+**Production Readiness Sprint:** perbaikan halaman kosong sesudah pergantian versi (PR-03) serta latihan backup, migration `0011`–`0014`, dan rollback (PR-04) menunggu tinjauan independen. P4-14 belum dimulai.
+
 ## Fase
 
 | Fase | Status |
@@ -27,7 +29,7 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap se
 
 | Lingkungan | Commit | Keadaan |
 |---|---|---|
-| Development | `e73e1b1` | Data fiktif. Migration sampai `0010`. Dipasang 27 Desember 2026; smoke test 8 dari 8. Delta UAT berjalan |
+| Development | `7cfa0ce` | Data fiktif. Migration sampai `0014`. Dipasang 28 Desember 2026. Memuat AUTH-01 dan AUTH-02; Authentication Delta UAT oleh Codex berjalan |
 | Production | `8b4188e` | **Deployed, belum Verified, belum Released, dan bukan EOR.** Dipasang pemilik proyek dari `main` 27 Desember 2026 pukul 10.38 WIB, [run 52051707873](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/52051707873), isinya sama dengan `e73e1b1`; tanpa migration baru; smoke test 8 dari 8. Batas rilis terbatas tetap berlaku sampai 25 Januari 2027: tanpa data asli |
 
 `DEPLOY_STAGING` dan `DEPLOY_PRODUCTION` bernilai `false`.

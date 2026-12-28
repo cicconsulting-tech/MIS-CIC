@@ -73,6 +73,21 @@ Rollback Worker bisa ditolak bila D1 yang terhubung sudah dihapus atau diubah di
 
 **Deploy pertama.** Belum ada versi Worker sebelumnya, jadi rollback tidak tersedia. Titik database sebelum deploy adalah database kosong. Selama isinya hanya data fiktif, lebih sederhana menutup alamatnya (**Settings → Domains & Routes**, hapus alamatnya) lalu mengulang dengan database baru.
 
+### Pergantian versi di browser
+
+Setiap versi Worker hanya memuat asetnya sendiri. Sesudah pemasangan **atau rollback**, tab lama dan HTML yang tiba lebih dulu bisa meminta berkas yang tidak ada, dan dijawab 404.
+
+| Berkas | Cache browser | Alasan |
+|---|---|---|
+| HTML | Diperiksa ulang setiap dibuka (bawaan Cloudflare) | Selalu menyebut aset versi yang berjalan |
+| Aset yang disebut langsung oleh HTML build itu | Satu tahun, `immutable` | Namanya memuat sidik isi. Aturannya ditulis per berkas saat build oleh `cacheRules()` di `apps/web/vite.config.ts` |
+| Potongan halaman lain | Diperiksa ulang (304 bila sama) | Batas Cloudflare 100 aturan `_headers` |
+| Berkas yang tidak ada (404) | Diperiksa ulang | Tidak cocok dengan aturan mana pun |
+
+**Jangan memakai aturan seperti `/build/*` untuk `immutable`.** `_headers` tidak membedakan 200 dan 404, jadi 404 sesaat ikut tersimpan setahun, dan halamannya kosong walau dimuat ulang. Itulah perilaku versi sampai `7cfa0ce`. Folder asetnya dipindah satu kali dari `/assets/` ke `/build/`, supaya 404 yang telanjur tersimpan tidak terpakai lagi.
+
+Bila aset utamanya gagal dimuat, HTML menampilkan pesan dan tautan **Muat ulang** tanpa JavaScript. Bila hanya potongan halaman yang gagal, tombol **Muat ulang** tampil di layar galat. Keduanya tidak pernah memuat ulang sendiri. Dijaga `pnpm test:versions` (butuh Chrome dan hasil `pnpm build`), dan `pnpm smoke:web <alamat>` memeriksanya sesudah pemasangan.
+
 ### Memulihkan D1
 
 Dijalankan **pemilik akun Cloudflare**, bukan Claude dan bukan CI. D1 menyimpan riwayat otomatis (*Time Travel*) selama **7 hari** di paket Free. Titik yang lebih lama tidak bisa dipulihkan. Contohnya untuk development; untuk production, ganti `core-isec-dev` dengan `core-isec-prod` **dan** `--env development` dengan `--env production` di setiap perintah, lalu matikan `DEPLOY_PRODUCTION` juga. Perintah di bawah selalu bekerja pada database sungguhan, dan dijalankan dari folder `apps/api` sesudah `pnpm exec wrangler login`.

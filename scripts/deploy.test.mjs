@@ -435,6 +435,9 @@ test("pemasangan development: sakelar, pemeriksaan tujuan, migration, lalu aplik
     '      - run: pnpm smoke "$APP_URL" development',
     "        env:",
     "          APP_URL: ${{ vars.DEVELOPMENT_URL }}",
+    '      - run: pnpm smoke:web "$APP_URL"',
+    "        env:",
+    "          APP_URL: ${{ vars.DEVELOPMENT_URL }}",
   ]);
 });
 
@@ -476,6 +479,9 @@ test("rilis production: diperiksa, diperiksa lagi, titik pemulihan, migration, a
     "          COMMIT: ${{ inputs.commit }}",
     ...CREDENTIALS,
     '      - run: pnpm smoke "$APP_URL" production',
+    "        env:",
+    "          APP_URL: ${{ vars.PRODUCTION_URL }}",
+    '      - run: pnpm smoke:web "$APP_URL"',
     "        env:",
     "          APP_URL: ${{ vars.PRODUCTION_URL }}",
   ]);

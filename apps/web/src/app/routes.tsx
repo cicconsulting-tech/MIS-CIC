@@ -39,7 +39,7 @@ const crashed = (
   <main className="p-6">
     <PageHeader
       title="Halaman ini gagal ditampilkan"
-      description="Muat ulang halaman. Bila masih terjadi, beri tahu tim pengembang."
+      description="Aplikasi mungkin baru diperbarui. Muat ulang halaman. Bila masih terjadi, beri tahu tim pengembang."
     />
     <Button onClick={() => window.location.reload()}>Muat ulang</Button>
   </main>

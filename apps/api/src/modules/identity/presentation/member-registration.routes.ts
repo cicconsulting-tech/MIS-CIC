@@ -1,4 +1,4 @@
-import { publicRegistrationQuerySchema, registerMemberSchema } from "@cic/contracts";
+import { registerMemberSchema } from "@cic/contracts";
 import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { HttpEnv } from "../../../platform/http/http-env";
@@ -37,11 +37,9 @@ export function createRegistrationRoutes(
     .get(
       "/registration",
       (c, next) => (c.req.raw.method === "GET" ? next() : c.notFound()),
-      validate("query", publicRegistrationQuerySchema),
       async (c) => {
         const result = await services(c.env, c.req.raw).form(
           readProof(c),
-          c.req.valid("query").province,
           c.req.header("X-Registration-Context"),
         );
         c.header("Cache-Control", "no-store");

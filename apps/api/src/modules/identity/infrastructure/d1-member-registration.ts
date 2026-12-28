@@ -1,10 +1,4 @@
-import type { RegisterMember } from "@cic/contracts";
-import {
-  ConflictError,
-  StaleVersionError,
-  UnauthenticatedError,
-  ValidationError,
-} from "../../../kernel/app-error";
+import { ConflictError, StaleVersionError, UnauthenticatedError } from "../../../kernel/app-error";
 import { auditLog } from "../../../platform/database/audit-log";
 import { D1UnitOfWork } from "../../../platform/database/d1-unit-of-work";
 import {
@@ -18,8 +12,6 @@ import {
 } from "../application/member-registration";
 import type { GoogleProfile } from "../application/ports";
 import { normalizeEmail } from "../domain/email";
-
-const sectorCondition = "set_key = 'business_sector' AND is_active = 1";
 
 export class D1MemberRegistration implements RegistrationStore {
   constructor(private readonly db: D1Database) {}
@@ -58,8 +50,8 @@ export class D1MemberRegistration implements RegistrationStore {
       .addVersioned(
         this.db
           .prepare(
-            `INSERT INTO member_onboarding (token_hash, google_sub, email, issued_at, expires_at)
-         SELECT ?, ?, ?, ?, ? FROM member_registration
+            `INSERT INTO member_onboarding (token_hash, google_sub, email, google_name, issued_at, expires_at)
+         SELECT ?, ?, ?, ?, ?, ? FROM member_registration
          WHERE id = 1 AND is_open = 1 AND version = ? AND consent_version = ?
            AND NOT EXISTS (SELECT 1 FROM users WHERE google_sub = ? OR email_normalized = ?)`,
           )
@@ -67,6 +59,7 @@ export class D1MemberRegistration implements RegistrationStore {
             hash,
             profile.sub,
             email,
+            profile.name ?? null,
             at,
             at + ONBOARDING_SECONDS * 1000,
             policy.version,
@@ -87,7 +80,7 @@ export class D1MemberRegistration implements RegistrationStore {
   proof(hash: string): Promise<Onboarding | null> {
     return this.db
       .prepare(
-        `SELECT token_hash AS hash, google_sub AS sub, email,
+        `SELECT token_hash AS hash, google_sub AS sub, email, google_name AS googleName,
          expires_at AS expiresAt, used_at AS usedAt
        FROM member_onboarding WHERE token_hash = ?`,
       )
@@ -107,36 +100,13 @@ export class D1MemberRegistration implements RegistrationStore {
     return result.meta.changes === 1;
   }
 
-  async sectors() {
-    const result = await this.db
-      .prepare(
-        `SELECT id, label FROM master_options WHERE ${sectorCondition} ORDER BY sort_order, id LIMIT 100`,
-      )
-      .all<{ id: string; label: string }>();
-    return result.results;
-  }
-
-  async validateOptions({ businessSectorOptionId, cityCode }: RegisterMember) {
-    const rows = await this.db
-      .prepare(
-        `SELECT EXISTS(SELECT 1 FROM cities WHERE code = ?) AS city,
-         EXISTS(SELECT 1 FROM master_options WHERE id = ? AND ${sectorCondition}) AS sector`,
-      )
-      .bind(cityCode, businessSectorOptionId)
-      .first<{ city: number; sector: number }>();
-    const errors: Record<string, string> = {};
-    if (!rows?.city) errors.cityCode = "Pilih kota atau kabupaten yang tersedia.";
-    if (!rows?.sector) errors.businessSectorOptionId = "Pilih jenis bisnis yang masih aktif.";
-    if (Object.keys(errors).length > 0) throw new ValidationError(errors);
-  }
-
   async register(input: RegistrationSubmission): Promise<void> {
-    const { proof, policy, fields, at, memberId, userId, consentId } = input;
+    const { proof, policy, name, consentVersion, at, memberId, userId, consentId } = input;
     const batch = new D1UnitOfWork(this.db)
       .addVersioned(
         this.db
           .prepare(
-            `UPDATE member_onboarding SET used_at = ?, google_sub = NULL, email = NULL
+            `UPDATE member_onboarding SET used_at = ?, google_sub = NULL, email = NULL, google_name = NULL
          WHERE token_hash = ? AND google_sub = ? AND used_at IS NULL AND expires_at > ?`,
           )
           .bind(at, proof.hash, proof.sub, at),
@@ -147,26 +117,16 @@ export class D1MemberRegistration implements RegistrationStore {
             `UPDATE member_registration SET version = version
          WHERE id = 1 AND is_open = 1 AND version = ? AND consent_version = ?`,
           )
-          .bind(policy.version, fields.consentVersion),
+          .bind(policy.version, consentVersion),
       )
       .add(
         this.db
           .prepare(
-            `INSERT INTO users (id, realm, email, email_normalized, google_sub, full_name, phone_e164,
+            `INSERT INTO users (id, realm, email, email_normalized, google_sub, full_name,
            status, last_login_at, created_at, updated_at)
-         VALUES (?, 'member', ?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
+         VALUES (?, 'member', ?, ?, ?, ?, 'active', ?, ?, ?)`,
           )
-          .bind(
-            userId,
-            proof.email,
-            normalizeEmail(proof.email),
-            proof.sub,
-            fields.name,
-            fields.phoneE164,
-            at,
-            at,
-            at,
-          ),
+          .bind(userId, proof.email, normalizeEmail(proof.email), proof.sub, name, at, at, at),
       )
       .add(
         this.db
@@ -175,26 +135,10 @@ export class D1MemberRegistration implements RegistrationStore {
           )
           .bind(userId, at),
       )
-      .addVersioned(
+      .add(
         this.db
-          .prepare(
-            `INSERT INTO members (id, user_id, city_code, district_name, business_name,
-           business_sector_option_id, business_address, created_at, updated_at)
-         SELECT ?, ?, c.code, ?, ?, o.id, ?, ?, ? FROM cities c
-         JOIN master_options o ON o.id = ?
-         WHERE c.code = ? AND o.set_key = 'business_sector' AND o.is_active = 1`,
-          )
-          .bind(
-            memberId,
-            userId,
-            fields.districtName,
-            fields.businessName,
-            fields.businessAddress,
-            at,
-            at,
-            fields.businessSectorOptionId,
-            fields.cityCode,
-          ),
+          .prepare("INSERT INTO members (id, user_id, created_at, updated_at) VALUES (?, ?, ?, ?)")
+          .bind(memberId, userId, at, at),
       )
       .add(
         this.db
@@ -202,7 +146,7 @@ export class D1MemberRegistration implements RegistrationStore {
             `INSERT INTO consent_records (id, user_id, purpose, policy_version, granted_at)
          VALUES (?, ?, 'service_processing', ?, ?)`,
           )
-          .bind(consentId, userId, fields.consentVersion, at),
+          .bind(consentId, userId, consentVersion, at),
       )
       .add(
         this.db
@@ -230,9 +174,8 @@ export class D1MemberRegistration implements RegistrationStore {
         if (!current.isOpen) throw registrationClosed();
         if (!latest || latest.expiresAt <= at)
           throw new UnauthenticatedError("Mulai lagi pendaftaran melalui Google.");
-        if (current.version !== policy.version || current.consentVersion !== fields.consentVersion)
+        if (current.version !== policy.version || current.consentVersion !== consentVersion)
           throw new ConflictError("Teks persetujuan sudah berubah. Baca dan setujui kembali.");
-        await this.validateOptions(fields);
       }
       for (let cause = error; cause instanceof Error; cause = cause.cause) {
         if (/UNIQUE constraint failed: users\.(?:email_normalized|google_sub)/.test(cause.message))

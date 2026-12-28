@@ -98,6 +98,7 @@ import {
 } from "./modules/identity/application/sessions";
 import { createCreateUser, createUpdateUser } from "./modules/identity/application/users";
 import { deviceSummary } from "./modules/identity/domain/device";
+import { D1MemberProfile } from "./modules/identity/infrastructure/d1-member-profile";
 import { D1MemberRegistration } from "./modules/identity/infrastructure/d1-member-registration";
 import { D1SessionRepository } from "./modules/identity/infrastructure/d1-session-repository";
 import { D1UserRepository } from "./modules/identity/infrastructure/d1-user-repository";
@@ -172,6 +173,8 @@ export function authServices(env: Env, request: Request): AuthServices {
   };
 }
 
+export const memberProfileServices = (env: Env) => new D1MemberProfile(env.DB, Date.now);
+
 export function registrationServices(env: Env, request: Request) {
   const settings: Env & { TURNSTILE_SECRET?: string; MEMBER_REGISTRATION_APPROVED?: string } = env;
   const approved = settings.MEMBER_REGISTRATION_APPROVED === "true";
@@ -181,7 +184,6 @@ export function registrationServices(env: Env, request: Request) {
       : null;
   return createMemberRegistration({
     store: new D1MemberRegistration(env.DB),
-    regions: new D1RegionRepository(env.DB),
     consents: memberConsentTexts,
     verify,
     approved,

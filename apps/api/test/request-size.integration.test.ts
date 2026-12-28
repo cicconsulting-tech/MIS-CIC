@@ -36,6 +36,7 @@ const everything: Actor = {
   name: "Semua izin",
   permissions: new Map(permissionSchema.options.map((name) => [name, "all"] as const)),
 };
+const memberPermissions = new Map(everything.permissions).set("portal.profile", "own");
 const WRITES = [
   ...new Set(
     createApp()
@@ -61,7 +62,16 @@ const send = (
   { actor = everything as Actor | null, sender = "u", origin = "http://localhost" } = {},
 ) => {
   const [method = "", path = ""] = route.split(" ");
-  return createApp({ resolveActor: async () => actor }).request(
+  const realm = path.startsWith("/api/v1/portal/") ? "member" : "internal";
+  return createApp({
+    resolveActor: async () =>
+      actor && {
+        ...actor,
+        realm,
+        permissions:
+          realm === "member" && actor === everything ? memberPermissions : actor.permissions,
+      },
+  }).request(
     origin + path.replace(/:\w+/g, "contoh"),
     {
       method,

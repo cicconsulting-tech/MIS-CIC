@@ -6,6 +6,7 @@ type Widget = {
     options: {
       sitekey: string;
       action: string;
+      size: "compact";
       callback: (token: string) => void;
       "expired-callback": () => void;
       "error-callback": () => void;
@@ -65,6 +66,7 @@ export function TurnstileWidget({
         const id = api.render(container.current, {
           sitekey,
           action: "member-registration",
+          size: "compact",
           callback: (token) => {
             if (active) onToken(token);
           },
@@ -88,7 +90,7 @@ export function TurnstileWidget({
       {failed && (
         <p role="status" className="text-danger">
           Pemeriksaan keamanan gagal.{" "}
-          <button type="button" className="underline" onClick={onRetry}>
+          <button type="button" className="min-h-11 underline" onClick={onRetry}>
             Coba lagi
           </button>
         </p>

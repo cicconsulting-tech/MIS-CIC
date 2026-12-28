@@ -16,6 +16,7 @@ export type GoogleProfile = {
   email: string;
   /** Domain Google Workspace, atau null untuk akun pribadi. */
   hostedDomain: string | null;
+  name?: string;
 };
 
 /** Yang dicatat di audit. Alasan yang hanya ada di sini tidak pernah dikirim ke browser. */

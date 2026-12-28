@@ -77,7 +77,7 @@ const untouchable = new Proxy({} as D1Database, {
 });
 
 /** Route yang tetap berjalan, atau sempat membaca D1, walau pembukanya tidak disebut atau berbeda. */
-async function unboundRoutes(app: App): Promise<string[]> {
+async function unboundRoutes(app: App, memberApp: App): Promise<string[]> {
   const found = new Set<string>();
   for (const route of routesOf(app)) {
     if (PUBLIC.has(route)) continue;
@@ -87,7 +87,8 @@ async function unboundRoutes(app: App): Promise<string[]> {
       [{ [EXPECTED_ACTOR_HEADER]: "orang-lain" }, "ACTOR_MISMATCH"],
     ];
     for (const [headers, code] of attempts) {
-      const response = await call(app, route, headers, { ...env, DB: untouchable });
+      const target = route.split(" ")[1]?.startsWith("/api/v1/portal/") ? memberApp : app;
+      const response = await call(target, route, headers, { ...env, DB: untouchable });
       const body = (await response.json().catch(() => null)) as { error?: { code: string } } | null;
       if (response.status !== 409 || body?.error?.code !== code) found.add(route);
     }
@@ -122,9 +123,17 @@ describe("setiap pembacaan dan penulisan terikat pada pengguna yang membuka laya
   const permissions = new Map(permissionSchema.options.map((name) => [name, "all"] as const));
   const powerful = () =>
     createApp({ resolveActor: async () => ({ userId: "u", name: "Semua izin", permissions }) });
+  const memberApp = createApp({
+    resolveActor: async () => ({
+      userId: "u",
+      name: "Member",
+      realm: "member",
+      permissions: new Map([["portal.profile", "own"]]),
+    }),
+  });
 
   it("tanpa pengecualian, selain route publik dan daftar tertutup di atas", async () => {
-    expect(await unboundRoutes(powerful())).toEqual(UNBOUND);
+    expect(await unboundRoutes(powerful(), memberApp)).toEqual(UNBOUND);
     expect([...PUBLIC].filter((route) => !route.startsWith("GET "))).toEqual([
       "POST /api/v1/public/members",
       "POST /auth/local",
@@ -141,7 +150,7 @@ describe("setiap pembacaan dan penulisan terikat pada pengguna yang membuka laya
     const forgotten = ["DELETE", "GET", "PATCH", "POST", "PUT"].map(
       (method) => `${method} /api/v1/invoices/:id`,
     );
-    expect(await unboundRoutes(app)).toEqual([...forgotten, ...UNBOUND].sort());
+    expect(await unboundRoutes(app, memberApp)).toEqual([...forgotten, ...UNBOUND].sort());
   });
 
   it("route yang memeriksa sesudah membaca D1 juga ketahuan", async () => {
@@ -155,7 +164,7 @@ describe("setiap pembacaan dan penulisan terikat pada pengguna yang membuka laya
       sameActor,
       (c) => c.json({ data: "terbaca" }),
     );
-    expect(await unboundRoutes(app)).toContain("GET /api/v1/invoices");
+    expect(await unboundRoutes(app, memberApp)).toContain("GET /api/v1/invoices");
   });
 
   it("hak akses diperiksa lebih dulu: penanda yang cocok tidak membuka apa pun", async () => {

@@ -2,7 +2,6 @@ import {
   loginOptionsSchema,
   type MemberDoorFailure,
   memberDoorFailureSchema,
-  type Realm,
 } from "@cic/contracts";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
@@ -25,42 +24,30 @@ const failures: Record<MemberDoorFailure, string> = {
   "belum-disiapkan": "Login Google belum disiapkan di server ini.",
 };
 
-export default function LoginPage({ door = "internal" }: { door?: Realm }) {
-  const member = door === "member";
-  const query = member ? "?door=member" : "";
+export default function LoginPage() {
   const [search] = useSearchParams();
   const failure = memberDoorFailureSchema.safeParse(search.get("gagal"));
   const options = useQuery({
-    queryKey: ["login-options", door],
-    queryFn: () => authGet(`/options${query}`, loginOptionsSchema),
+    queryKey: ["login-options", "internal"],
+    queryFn: () => authGet("/options", loginOptionsSchema),
     select: (response) => response.data,
   });
   const localLogin = useMutation({
-    mutationFn: (userId: string) => authPost(`/local${query}`, { userId }),
-    onSuccess: () => window.location.assign(member ? "/portal" : "/app"),
+    mutationFn: (userId: string) => authPost("/local", { userId }),
+    onSuccess: () => window.location.assign("/app"),
   });
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 px-5 py-10">
       <div>
         <Brand />
-        <h1 className="mt-5 text-2xl font-semibold">
-          {member ? "Masuk ke portal Member" : "Masuk ke dashboard"}
-        </h1>
+        <h1 className="mt-5 text-2xl font-semibold">Masuk ke dashboard</h1>
       </div>
       <nav aria-label="Pintu masuk" className="flex gap-4">
-        <Link
-          to="/app/masuk"
-          aria-current={member ? undefined : "page"}
-          className="text-brand underline"
-        >
+        <Link to="/app/masuk" aria-current="page" className="text-brand underline">
           Internal
         </Link>
-        <Link
-          to="/portal/masuk"
-          aria-current={member ? "page" : undefined}
-          className="text-brand underline"
-        >
+        <Link to="/portal/masuk" className="text-brand underline">
           Member
         </Link>
       </nav>
@@ -69,15 +56,10 @@ export default function LoginPage({ door = "internal" }: { door?: Realm }) {
           {failures[failure.data]}
         </p>
       )}
-      {member && (
-        <a href="/portal/daftar" className="text-brand underline">
-          Pendaftaran Member
-        </a>
-      )}
       {options.isError && <ErrorNotice error={options.error} onRetry={() => options.refetch()} />}
       {options.data?.google && (
         <a
-          href={`/auth/google/start${query}`}
+          href="/auth/google/start"
           className="inline-flex min-h-12 items-center justify-center rounded-md bg-brand px-4 font-medium text-surface hover:bg-brand-strong"
         >
           Masuk dengan Google

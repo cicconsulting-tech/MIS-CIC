@@ -242,6 +242,20 @@ export function auditDetails(
     case "client.updated":
       add("Diubah", fieldNames(CLIENT_FIELDS, metadata.fields));
       break;
+    case "member.profile-updated":
+      add(
+        "Diubah",
+        fieldNames(
+          {
+            name: "Nama lengkap",
+            phoneE164: "WhatsApp",
+            cityCode: "Domisili",
+            districtName: "Kecamatan",
+          },
+          metadata.fields,
+        ),
+      );
+      break;
     case "consultant.updated": {
       add("Diubah", fieldNames(CONSULTANT_FIELDS, metadata.fields));
       if (typeof metadata.isAvailable === "boolean")

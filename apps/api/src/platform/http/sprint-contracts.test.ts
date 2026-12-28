@@ -13,12 +13,6 @@ import { describe, expect, it } from "vitest";
 
 const registration = {
   name: "Contoh Member",
-  phoneE164: "+6281200000001",
-  cityCode: "3201",
-  districtName: "Cibinong",
-  businessName: "Usaha Contoh",
-  businessSectorOptionId: "sector-1",
-  businessAddress: null,
   consentVersion: "v1",
   consent: true,
   turnstileToken: "token",
@@ -63,24 +57,12 @@ describe("kontrak pendaftaran member", () => {
     },
   );
 
-  it("menerima alamat yang tidak dikirim, dikosongkan, atau diisi dengan benar", () => {
-    const { businessAddress: _, ...withoutAddress } = registration;
-    expect(registerMemberSchema.parse(withoutAddress).businessAddress).toBeNull();
-    expect(registerMemberSchema.parse(registration).businessAddress).toBeNull();
-    const filled = { ...registration, businessAddress: "  Jalan Contoh 1  " };
-    expect(registerMemberSchema.parse(filled).businessAddress).toBe("Jalan Contoh 1");
-  });
-
-  it.each([
-    ["kosong", ""],
-    ["spasi saja", "   "],
-    ["karakter tersembunyi", "Jalan\u202EContoh"],
-    ["terlalu panjang", "a".repeat(501)],
-    ["bukan teks", 12],
-  ])("menolak alamat yang %s", (_, businessAddress) => {
-    expect(registerMemberSchema.safeParse({ ...registration, businessAddress }).success).toBe(
-      false,
-    );
+  it("menerima consent tanpa nama bila nama tersedia dari Google", () => {
+    const { name: _, ...minimal } = registration;
+    expect(registerMemberSchema.safeParse(minimal).success).toBe(true);
+    expect(
+      registerMemberSchema.safeParse({ ...minimal, businessAddress: "Alamat Contoh" }).success,
+    ).toBe(false);
   });
 
   it("menolak tanpa persetujuan dan nama yang tidak terlihat", () => {

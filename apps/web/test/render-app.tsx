@@ -16,6 +16,7 @@ await Promise.all([
   import("@/features/consultants/own-profile/OwnProfilePage"),
   import("@/features/devices/DevicesPage"),
   import("@/features/master-data/OptionsPage"),
+  import("@/features/projects/MyProjectsPage"),
   import("@/features/projects/ProjectsPage"),
   import("@/features/users/UsersPage"),
 ]);
@@ -24,7 +25,7 @@ await Promise.all([
 export type Replies = Record<string, () => Response | Promise<Response>>;
 
 /**
- * Izin ditulis `nama` untuk cakupan all, atau `nama:own`. Beberapa peran digabung seperti di server:
+ * Izin ditulis `nama` untuk cakupan all, `nama:assigned`, atau `nama:own`. Beberapa peran digabung seperti di server:
  * cakupan terluas yang berlaku, dan `own` tetap tercatat.
  */
 export const meData = (
@@ -34,10 +35,13 @@ export const meData = (
   roles: readonly string[] = [],
   realm: "internal" | "member" = "internal",
 ) => {
-  const own = grants.filter((grant) => grant.endsWith(":own")).map((grant) => grant.slice(0, -4));
-  const all = grants.filter((grant) => !grant.endsWith(":own"));
+  const only = (scope: string) =>
+    grants.filter((grant) => grant.endsWith(`:${scope}`)).map((grant) => grant.split(":")[0] ?? "");
+  const own = only("own");
+  const all = grants.filter((grant) => !grant.includes(":"));
   const scopes = Object.fromEntries([
     ...own.map((permission) => [permission, "own"]),
+    ...only("assigned").map((permission) => [permission, "assigned"]),
     ...all.map((permission) => [permission, "all"]),
   ]);
   return { id, name, realm, roles, permissions: Object.keys(scopes), scopes, ownPermissions: own };

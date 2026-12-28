@@ -13,12 +13,7 @@ import { useProjects } from "./api";
 import { ProjectDetailPanel } from "./components/ProjectDetail";
 import { ProjectForm } from "./components/ProjectForm";
 import { ProjectTable } from "./components/ProjectTable";
-import { statusLabels } from "./labels";
-
-const statuses = [
-  { value: "all", label: "Semua status" },
-  ...Object.entries(statusLabels).map(([value, { label }]) => ({ value, label })),
-];
+import { statusChoices } from "./labels";
 
 /** Seluruh layar, termasuk formulir yang terbuka, dibuang saat pengguna atau izinnya berganti. */
 export default function ProjectsPage() {
@@ -66,7 +61,7 @@ function ProjectsScreen() {
         <FilterSelect
           label="Status"
           value={status}
-          choices={statuses}
+          choices={statusChoices}
           onChange={(next) => update({ status: next })}
         />
       </Toolbar>

@@ -4,6 +4,8 @@ import { StatusBadge } from "@/components/atoms/Badge";
 import { LoadingSkeleton } from "@/components/atoms/Skeleton";
 import { DescriptionItem } from "@/components/molecules/DescriptionList";
 import { ErrorNotice } from "@/components/molecules/ErrorNotice";
+import { FieldGroupSection } from "@/components/molecules/FieldGroupSection";
+import { ClientDataGroups } from "@/components/organisms/ClientDataGroups";
 import { Dialog } from "@/components/organisms/Dialog";
 import { isAccessError } from "@/session/private-data";
 import { useCan } from "@/session/session";
@@ -11,7 +13,6 @@ import { useClient } from "../../api";
 import { qualificationLabels, statusLabels } from "../../labels";
 import { ClientForm } from "../ClientForm";
 import { ClientStagesSection, EMPTY_DRAFT, type StageDraft } from "../ClientStages";
-import { FieldGroupSection } from "../FieldGroupSection";
 import { EMPTY_FOLLOW_UP_DRAFT, type FollowUpDraft, FollowUpsSection } from "../FollowUps";
 import { ClientActions } from "./ClientActions";
 
@@ -114,8 +115,7 @@ export function ClientDetailPanel({ id, notice, onClose }: Props) {
 
 /** Kelompok yang tidak dikirim server tidak ditampilkan sama sekali, juga tidak sebagai kosong. */
 function Groups({ groups }: Pick<ClientDetail, "groups">) {
-  const { summary, identity, business, staffing, operations, financial, performance } = groups;
-  const { system, notes, origin } = groups;
+  const { summary, system, notes, origin } = groups;
   return (
     <>
       <div className="mb-4.5 pr-12">
@@ -133,55 +133,7 @@ function Groups({ groups }: Pick<ClientDetail, "groups">) {
           </>
         )}
       </div>
-      {identity && (
-        <FieldGroupSection title="Pemilik">
-          <DescriptionItem label="Nama">{identity.ownerName}</DescriptionItem>
-          <DescriptionItem label="WA">{identity.ownerPhoneE164}</DescriptionItem>
-          <DescriptionItem label="Jabatan">{identity.ownerPosition}</DescriptionItem>
-        </FieldGroupSection>
-      )}
-      {business && (
-        <FieldGroupSection title="Profil usaha">
-          <DescriptionItem label="Bidang usaha">{summary?.sector?.label}</DescriptionItem>
-          <DescriptionItem label="Kepemilikan">{business.ownership?.label}</DescriptionItem>
-          <DescriptionItem label="Bentuk usaha">{business.legalForm?.label}</DescriptionItem>
-          <DescriptionItem label="Masa usaha">{business.businessAge?.label}</DescriptionItem>
-          <DescriptionItem label="Lokasi">{business.city?.label}</DescriptionItem>
-          <DescriptionItem label="Jumlah karyawan">{business.employeeCount}</DescriptionItem>
-          <DescriptionItem label="Jumlah cabang">{business.branchCount}</DescriptionItem>
-        </FieldGroupSection>
-      )}
-      {staffing && (
-        <FieldGroupSection title="SDM">
-          <DescriptionItem label="Skema imbalan">{staffing.payScheme?.label}</DescriptionItem>
-          <DescriptionItem label="Tugas jelas sejak awal">
-            {staffing.dutyClarity?.label}
-          </DescriptionItem>
-        </FieldGroupSection>
-      )}
-      {operations && (
-        <FieldGroupSection title="Operasional">
-          <DescriptionItem label="Pengelola harian">
-            {operations.dailyManager?.label}
-          </DescriptionItem>
-        </FieldGroupSection>
-      )}
-      {financial && (
-        <FieldGroupSection title="Keuangan">
-          <DescriptionItem label="Omzet per bulan">{financial.revenueRange?.label}</DescriptionItem>
-          <DescriptionItem label="Sumber modal">{financial.capitalSource?.label}</DescriptionItem>
-        </FieldGroupSection>
-      )}
-      {performance && (
-        <FieldGroupSection title="Kinerja">
-          <DescriptionItem label="Fase usaha">{performance.operatingPhase?.label}</DescriptionItem>
-          <DescriptionItem label="Model bisnis">
-            {performance.businessModel && (
-              <span className="whitespace-pre-line">{performance.businessModel}</span>
-            )}
-          </DescriptionItem>
-        </FieldGroupSection>
-      )}
+      <ClientDataGroups groups={groups} sector={summary?.sector?.label ?? null} />
       <FieldGroupSection title="Data sistem">
         {system && (
           <>

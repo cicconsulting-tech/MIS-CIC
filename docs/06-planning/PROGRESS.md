@@ -2,7 +2,7 @@
 
 Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap sesi kerja. Histori, keputusan lama, dan buktinya ada di [PROGRESS_ARCHIVE](PROGRESS_ARCHIVE.md); dibaca hanya bila dibutuhkan. Arti status ada di [GIT_WORKFLOW bagian 8](../05-development/GIT_WORKFLOW.md#8-status-pekerjaan).
 
-**Diperbarui:** 27 Desember 2026
+**Diperbarui:** 28 Desember 2026
 
 ## Fokus
 
@@ -12,14 +12,16 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap se
 
 **[Sprint EOR-01](SPRINT_EOR_01.md):** **Deployed, belum Verified**: P4-08A, TD-08 beserta penutupan impor/ekspor, TD-18, dan P4-09 dengan migration `0010`. Bagian otomatis Batch UAT M1 lulus; sisanya masuk Batch UAT gabungan.
 
+**Production Readiness Sprint:** perbaikan halaman kosong sesudah pergantian versi (PR-03) serta latihan backup, migration `0011`–`0014`, dan rollback (PR-04) menunggu tinjauan independen. P4-14 belum dimulai.
+
 ## Fase
 
 | Fase | Status |
 |---|---|
 | 0, 2A, 3 | Selesai. Phase 3: impor dan ekspor untuk pekerjaan belum diizinkan |
 | 1, 2, 2B | Bagian yang dibutuhkan selesai; sisanya di [arsip](PROGRESS_ARCHIVE.md) |
-| 4 Member, Klien, dan CRM | P4-01 sampai P4-07 Integrated; P4-08A dan P4-09 Deployed, belum Verified; P4-10 ditunda; P4-15 Integrated, tanpa member baru; P4-11 sampai P4-14 belum dimulai |
-| 6 Ruang Proyek | Sebagian, di [Sprint Member dan Proyek](SPRINT_MEMBER_PROJECT.md): P4-11, P4-12, dan P6-01 sudah digabung dan belum dipasang. P6-02 dimulai dari kontraknya |
+| 4 Member, Klien, dan CRM | P4-01 sampai P4-07 Integrated; P4-08A dan P4-09 Deployed, belum Verified; P4-10 ditunda; P4-15 Integrated, tanpa member baru; P4-11 dan P4-12 Integrated, belum dipasang; P4-13 Integrated di `df9f3df`, GO independen; P4-14 belum dimulai |
+| 6 Ruang Proyek | Sebagian, di [Sprint Member dan Proyek](SPRINT_MEMBER_PROJECT.md): P4-11, P4-12, dan P6-01 sudah digabung dan belum dipasang. P6-02 Integrated di `5cab480` (PR #162 dan #163), belum dipasang. P6-03 Integrated di `f56f064` (PR #164). Revisi P4-12 Integrated di `bf627c2` (PR #167). TD-28 diperbaiki di `b8bdeb7` (PR #168) dan menahan pembukaan pendaftaran sampai diverifikasi di development |
 | 5, 7 sampai 11 | Belum dimulai |
 | R | Pemeriksaannya berlaku untuk EOR tanpa dikurangi; belum terpenuhi |
 
@@ -27,7 +29,7 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap se
 
 | Lingkungan | Commit | Keadaan |
 |---|---|---|
-| Development | `e73e1b1` | Data fiktif. Migration sampai `0010`. Dipasang 27 Desember 2026; smoke test 8 dari 8. Delta UAT berjalan |
+| Development | `7cfa0ce` | Data fiktif. Migration sampai `0014`. Dipasang 28 Desember 2026. Memuat AUTH-01 dan AUTH-02; Authentication Delta UAT oleh Codex berjalan |
 | Production | `8b4188e` | **Deployed, belum Verified, belum Released, dan bukan EOR.** Dipasang pemilik proyek dari `main` 27 Desember 2026 pukul 10.38 WIB, [run 52051707873](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/52051707873), isinya sama dengan `e73e1b1`; tanpa migration baru; smoke test 8 dari 8. Batas rilis terbatas tetap berlaku sampai 25 Januari 2027: tanpa data asli |
 
 `DEPLOY_STAGING` dan `DEPLOY_PRODUCTION` bernilai `false`.

@@ -4,6 +4,8 @@ import { uuidV7 } from "./kernel/uuid-v7";
 import { createListAuditLogs } from "./modules/audit/application/list-audit-logs";
 import { D1AuditLogReader } from "./modules/audit/infrastructure/d1-audit-log-reader";
 import type { AuditServices } from "./modules/audit/presentation/audit.routes";
+import { createOpenDelegatedClient } from "./modules/client-access/application/open-client";
+import { D1ClientAccess } from "./modules/client-access/infrastructure/d1-client-access";
 import {
   createGetClientStages,
   createMoveClientStage,
@@ -88,6 +90,11 @@ import type { OwnProfileServices } from "./modules/consultants/presentation/own-
 import { createDeviceServices } from "./modules/identity/application/devices";
 import { createMemberRegistration } from "./modules/identity/application/member-registration";
 import {
+  createChangeMemberStatus,
+  createListMemberFilterOptions,
+  createSearchMembers,
+} from "./modules/identity/application/members";
+import {
   createLoginAsLocalUser,
   createLoginWithGoogle,
   createLogout,
@@ -96,6 +103,8 @@ import {
 } from "./modules/identity/application/sessions";
 import { createCreateUser, createUpdateUser } from "./modules/identity/application/users";
 import { deviceSummary } from "./modules/identity/domain/device";
+import { D1MemberDirectory } from "./modules/identity/infrastructure/d1-member-directory";
+import { D1MemberProfile } from "./modules/identity/infrastructure/d1-member-profile";
 import { D1MemberRegistration } from "./modules/identity/infrastructure/d1-member-registration";
 import { D1SessionRepository } from "./modules/identity/infrastructure/d1-session-repository";
 import { D1UserRepository } from "./modules/identity/infrastructure/d1-user-repository";
@@ -103,6 +112,7 @@ import { GoogleOAuthLogin } from "./modules/identity/infrastructure/google-login
 import { createTurnstileVerifier } from "./modules/identity/infrastructure/turnstile";
 import type { AuthServices } from "./modules/identity/presentation/auth.routes";
 import type { IdentityServices } from "./modules/identity/presentation/identity.routes";
+import type { MemberServices } from "./modules/identity/presentation/members.routes";
 import { readSessionToken } from "./modules/identity/presentation/session-cookie";
 import { createCreateOption } from "./modules/master-data/application/create-option";
 import { createListOptions } from "./modules/master-data/application/list-options";
@@ -127,8 +137,11 @@ import {
   createListProjectClients,
   createListProjects,
 } from "./modules/projects/application/read-projects";
+import { createSetDelegation } from "./modules/projects/application/set-delegation";
+import { D1ProjectDelegations } from "./modules/projects/infrastructure/d1-project-delegations";
 import { D1ProjectReader } from "./modules/projects/infrastructure/d1-project-reader";
 import { D1ProjectWriter } from "./modules/projects/infrastructure/d1-project-writer";
+import { endDelegationsWithoutRole } from "./modules/projects/infrastructure/end-delegations";
 import type { ProjectServices } from "./modules/projects/presentation/projects.routes";
 import { createGetDashboardSummary } from "./modules/reporting/application/get-dashboard-summary";
 import type { DashboardServices } from "./modules/reporting/presentation/dashboard.routes";
@@ -167,6 +180,17 @@ export function authServices(env: Env, request: Request): AuthServices {
   };
 }
 
+export const memberProfileServices = (env: Env) => new D1MemberProfile(env.DB, Date.now);
+
+export function memberServices(env: Env): MemberServices {
+  const members = new D1MemberDirectory(env.DB);
+  return {
+    searchMembers: createSearchMembers({ members }),
+    listFilterOptions: createListMemberFilterOptions({ members }),
+    changeStatus: createChangeMemberStatus({ members, now }),
+  };
+}
+
 export function registrationServices(env: Env, request: Request) {
   const settings: Env & { TURNSTILE_SECRET?: string; MEMBER_REGISTRATION_APPROVED?: string } = env;
   const approved = settings.MEMBER_REGISTRATION_APPROVED === "true";
@@ -176,7 +200,6 @@ export function registrationServices(env: Env, request: Request) {
       : null;
   return createMemberRegistration({
     store: new D1MemberRegistration(env.DB),
-    regions: new D1RegionRepository(env.DB),
     consents: memberConsentTexts,
     verify,
     approved,
@@ -187,7 +210,9 @@ export function registrationServices(env: Env, request: Request) {
 }
 
 export function identityServices(env: Env): IdentityServices {
-  const users = new D1UserRepository(env.DB);
+  const users = new D1UserRepository(env.DB, (userId, at) =>
+    endDelegationsWithoutRole(env.DB, userId, at),
+  );
   const sessions = new D1SessionRepository(env.DB);
   return {
     ...createDeviceServices(sessions, now),
@@ -278,7 +303,12 @@ export function projectServices(env: Env): ProjectServices {
   const writing = { projects: new D1ProjectWriter(env.DB), newId: uuidV7, now };
   return {
     listProjects: createListProjects({ reader }),
-    getProject: createGetProject({ reader }),
+    getProject: createGetProject({ reader, now }),
+    openClient: createOpenDelegatedClient({
+      access: new D1ClientAccess(env.DB),
+      now,
+      dateOf: dateInWib,
+    }),
     listClients: createListProjectClients({ reader }),
     listCandidates: createListProjectCandidates({ reader }),
     createProject: createCreateProject({ ...writing, dateOf: dateInWib }),
@@ -287,6 +317,10 @@ export function projectServices(env: Env): ProjectServices {
     addMember: createAddProjectMember(writing),
     removeMember: createRemoveProjectMember(writing),
     changeLead: createChangeProjectLead(writing),
+    setDelegation: createSetDelegation({
+      ...writing,
+      delegations: new D1ProjectDelegations(env.DB),
+    }),
   };
 }
 

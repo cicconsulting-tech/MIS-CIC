@@ -39,6 +39,7 @@ sequenceDiagram
 
 - **Scope login** hanya `openid email profile`. Scope Drive, Gmail, dan Calendar tidak pernah diminta dari pengguna.
 - **Account linking.** Login pertama mencocokkan email, lalu menyimpan `google_sub`, **hanya bila Google menjamin pemilik emailnya**: `@gmail.com`, atau akun Google Workspace (`hd` terisi). `email_verified` saja tidak cukup, karena pemilik email pihak ketiga bisa sudah berganti ([panduan Google](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)). Yang lain dijawab sama dengan email tidak terdaftar; alasannya hanya ada di Riwayat Aktivitas. Tautan dipasang dengan syarat di database, jadi login bersamaan tidak bisa menimpanya. Setelah itu `google_sub` yang dipakai. Bila email cocok tetapi `google_sub` berbeda, login ditolak dan harus diperiksa Super Admin.
+- **Tabrakan identitas (AUTH-02, 28 Desember 2026).** Bila ID Google cocok dengan akun A sedangkan emailnya milik akun B, login ditolak di pintu mana pun, sebelum keadaan akunnya diperiksa. Tidak ada sesi, bukti pendaftaran, penautan, atau perubahan akun. Syarat yang sama diperiksa lagi oleh database saat sesi dibuat, jadi akun yang dibuat atau ditautkan di tengah login tetap tertangkap. **Jawaban ke browser sama dengan akun tak dikenal** di pintu itu, termasuk status, tujuan, alasan, dan cookie, jadi tabrakannya tidak terbaca dari luar. Boleh tidaknya mendaftar ditentukan `mayRegister`, terpisah dari alasan yang ditampilkan. Alasan sebenarnya hanya di audit: kedua akun dicatat di Riwayat Aktivitas dengan alasan `identitas-bertabrakan`, tanpa email atau ID Google. Penyelesaiannya oleh Super Admin; aplikasi tidak menggabungkan atau memindahkan akun.
 - **Dua pintu.** Pintu disimpan di cookie sementara, bukan dipercaya dari URL callback. `users.realm` harus cocok dengan pintunya.
 - **Pendaftaran member.** Pengguna login Google dahulu, lalu mengisi form dengan email yang terkunci. Ini mencegah orang mendaftarkan email milik orang lain.
 - **Redirect setelah login** hanya ke path internal yang ada di daftar izin.
@@ -87,6 +88,17 @@ flowchart LR
 ```
 
 Resource di luar scope dijawab **404**, agar orang tidak bisa menebak data mana yang ada. Daftar lengkap ada di [AUTHORIZATION_MATRIX](AUTHORIZATION_MATRIX.md).
+
+### Peran hanya diubah lewat Identity
+
+Disetujui pemilik proyek 28 Desember 2026. Peran operasional hanya diubah lewat menu Pengguna, yang memakai penyimpanan Identity. Di sana peran, pencabutan delegasi data klien, dan catatan audit tersimpan bersama atau batal bersama. **SQL langsung untuk perubahan peran rutin tidak didukung.** Satu-satunya pengecualian adalah pembuatan Super Admin pertama, yang hanya menambah akun baru.
+
+**Risiko yang tersisa: database tidak mencegah jalan pintas ini.** Orang yang memegang izin tulis D1 bisa menghapus baris `user_roles` langsung. Akibatnya:
+
+- Akses data klien tertutup selama peran Konsultan hilang, tetapi delegasinya **tidak** tercabut. Bila barisnya dikembalikan, delegasi lama hidup lagi tanpa persetujuan baru.
+- Tidak ada catatan di Riwayat Aktivitas.
+
+Pengendalinya adalah prosedur, bukan database: izin tulis D1 hanya boleh dipegang pemilik akun Cloudflare dan workflow rilis, dan perbaikan darurat mengikuti [PRODUCTION_RUNBOOK bagian 12](../04-infrastructure/PRODUCTION_RUNBOOK.md#12-perbaikan-darurat-yang-menyentuh-peran). `role-removal.test.ts` hanya menjaga kode aplikasi. Tidak ada trigger tambahan, karena database tidak bisa membedakan peran yang dicabut dari peran yang ditulis ulang.
 
 ## 5. Ancaman dan kontrol
 

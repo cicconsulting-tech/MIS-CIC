@@ -88,3 +88,38 @@ Pastikan `DEPLOY_STAGING` sudah `false` dulu, lalu cari penyebabnya. Jangan meng
 ## 6. Yang baru terbukti sesudah deploy ini
 
 CPU di bawah 10 ms per permintaan, trigger klien di D1 Cloudflare, login Google sungguhan, pemakaian kuota harian, dan hasil ekspor di Excel. Kuota paket Free dihitung per akun, jadi staging dan production nanti berbagi kuota yang sama.
+
+## 7. Pembaruan `e73e1b1` → `df9f3df`
+
+Memasang P4-11 sampai P4-13, P6-01 sampai P6-03, dan perbaikan TD-28. Database development sudah berisi data fiktif, jadi syarat 6 di bagian 1 tidak berlaku.
+
+**Kesiapan, 28 Desember 2026: siap.** Codex memberi GO independen untuk [#168](https://github.com/coreisecconsulting/MIS-CIC/pull/168#issuecomment-8146358665) dan [#169](https://github.com/coreisecconsulting/MIS-CIC/pull/169#issuecomment-8146346963) pada `df9f3df`, dan pemilik proyek menyetujui pemasangan **development saja**. PR #170 tergabung saat sakelar masih `false`, jadi tidak memasang apa pun; pemicunya PR dokumen berikutnya. Kode aplikasinya tetap `df9f3df`.
+
+| Pemeriksaan pada `df9f3df` | Hasil |
+|---|---|
+| Regresi penuh di CI | 2.030 test API dan 931 web lulus; lint, tipe, dan batas modul lulus |
+| Upgrade `0010` → `0014` dengan Wrangler di D1 lokal, dengan akun contoh | Keempatnya berhasil; akun dan peran lama tetap; foreign key bersih; 51 trigger; pendaftaran tertutup |
+| Tujuan dan `deploy --dry-run` | Benar: `core-isec-dev`. Tanpa secret atau pengaturan baru |
+| Worker kandidat di atas database hasil upgrade | Smoke test 8 dari 8; hak akses enam peran sesuai matriks |
+| `/portal/daftar` | Pindah ke `/portal/masuk?lanjut=daftar`; `POST /public/members` 403 |
+| Worker `e73e1b1` di atas skema `0014`, untuk pemulihan | Smoke test 8 dari 8; login dan fitur lama berjalan untuk enam peran |
+
+**Belum terbukti:** upgrade di D1 Cloudflare, dan login Google pintu Member di development.
+
+**Urutan pada hari pemasangan:**
+
+1. 🟨 Syarat 5, 7, 8, dan 10 di bagian 1 diperiksa ulang; tidak ada Pull Request lain yang menunggu digabung.
+2. 🟦 **D1 → core-isec-dev → Time Travel**: catat titik waktunya. Workflow development tidak mencatatnya sendiri.
+3. Ikuti bagian 2, langkah 1 sampai 7. `DEPLOY_PRODUCTION` tetap `false`.
+4. 🟨 `/api/v1/health` menyebut commit baru, lalu smoke test sekarang dan 10 menit kemudian.
+5. 🟦 Console, hanya membaca: jumlah trigger 51, dan `SELECT is_open FROM member_registration` menjawab 0.
+6. 🟩 Jalankan [Batch UAT](../06-planning/BATCH_UAT_MEMBER_PROJECT.md) dan pemantauannya.
+
+**Bila gagal,** berhenti dan jangan mengulang sebelum keadaannya jelas:
+
+| Keadaan | Tindakan |
+|---|---|
+| Migration gagal | File yang gagal batal, dan file sebelumnya tetap terpasang. Aplikasi lama tetap berjalan. Perbaiki dengan migration baru |
+| Migration berhasil, pemasangan gagal | Aplikasi lama tetap berjalan di atas skema baru; ini sudah diuji di lokal. Tidak perlu memulihkan database. Baca penyebabnya sebelum mengulang |
+| Aplikasi baru bermasalah | 🟦 **core-isec-dashboard-dev → Deployments → Rollback** ke versi `e73e1b1`, atas persetujuan pemilik proyek. Database dibiarkan. Di versi itu peran Member ikut tampil di pilihan peran, tetapi database menolaknya untuk akun internal |
+| Data rusak | Time Travel, hanya dengan persetujuan tertulis khusus: [Memulihkan D1](DEPLOYMENT_STRATEGY.md#memulihkan-d1) |

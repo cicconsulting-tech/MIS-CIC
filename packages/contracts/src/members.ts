@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { listQuerySchema, pageSchema } from "./list";
 import { phoneE164Schema } from "./phone";
-import { cityCodeSchema, citySchema, provinceCodeSchema, provinceSchema } from "./regions";
+import { cityCodeSchema, provinceCodeSchema } from "./regions";
 import { visibleText } from "./text";
 
 /**
@@ -9,20 +10,14 @@ import { visibleText } from "./text";
  */
 export const memberConsentTexts: readonly { version: string; body: string }[] = [];
 
-/** Kota hanya dikirim untuk provinsi yang diminta. */
-export const publicRegistrationQuerySchema = z.strictObject({
-  province: provinceCodeSchema.optional(),
-});
-export type PublicRegistrationQuery = z.infer<typeof publicRegistrationQuerySchema>;
+export const memberNameSchema = visibleText(2, 120, "Isi nama lengkap Anda.");
 
 /** Isi formulir. Hanya ada bila pendaftaran terbuka dan bukti dari Google masih sah. */
 const registrationForm = z.strictObject({
   /** Terkunci: berasal dari Google dan tidak pernah diterima kembali dari formulir. */
   email: z.string(),
+  googleName: memberNameSchema.nullable(),
   consent: z.strictObject({ version: z.string(), body: z.string() }),
-  sectors: z.array(z.strictObject({ id: z.string(), label: z.string() })),
-  provinces: z.array(provinceSchema),
-  cities: z.array(citySchema),
 });
 export const publicRegistrationResponseSchema = z.object({
   data: z.discriminatedUnion("isOpen", [
@@ -37,17 +32,91 @@ export type PublicRegistration = z.infer<typeof publicRegistrationResponseSchema
  * ditolak. Email dan ID Google hanya dibaca dari bukti di server.
  */
 export const registerMemberSchema = z.strictObject({
-  name: visibleText(2, 120, "Isi nama Anda."),
-  phoneE164: phoneE164Schema,
-  cityCode: cityCodeSchema,
-  districtName: visibleText(2, 120, "Isi kecamatan."),
-  businessName: visibleText(2, 160, "Isi nama usaha."),
-  businessSectorOptionId: z.string().min(1, "Pilih jenis bisnis.").max(100),
-  /** Boleh tidak dikirim; tersimpan sebagai `null`. Bila diisi, tetap diperiksa. */
-  businessAddress: visibleText(2, 500, "Isi alamat usaha.").nullable().default(null),
+  name: memberNameSchema.optional(),
   consentVersion: z.string().min(1).max(50),
   consent: z.literal(true, "Setujui dulu pemrosesan data Anda."),
   turnstileToken: z.string().min(1, "Selesaikan pemeriksaan keamanan.").max(2048),
 });
 export type RegisterMember = z.infer<typeof registerMemberSchema>;
 export const registerMemberResponseSchema = z.object({ data: z.strictObject({ id: z.string() }) });
+
+const districtSchema = visibleText(2, 120, "Isi kecamatan.").nullable();
+export const updateMemberProfileSchema = z.strictObject({
+  name: memberNameSchema,
+  phoneE164: phoneE164Schema,
+  provinceCode: provinceCodeSchema,
+  cityCode: cityCodeSchema,
+  districtName: districtSchema,
+  version: z.number().int().positive(),
+});
+export type UpdateMemberProfile = z.infer<typeof updateMemberProfileSchema>;
+
+export const memberProfileResponseSchema = z.object({
+  data: z.strictObject({
+    id: z.string(),
+    name: z.string(),
+    email: z.string(),
+    phoneE164: z.string().nullable(),
+    provinceCode: provinceCodeSchema.nullable(),
+    cityCode: cityCodeSchema.nullable(),
+    districtName: z.string().nullable(),
+    version: z.number().int().positive(),
+    complete: z.boolean(),
+  }),
+});
+export type MemberProfileData = z.infer<typeof memberProfileResponseSchema>["data"];
+
+const memberFilterId = z.string().max(100).default("");
+/** Sama untuk semua peran. Saringan tanggal, `id`, `listKey`, dan urutan lain ditolak. */
+export const memberSearchSchema = listQuerySchema.extend({
+  province: provinceCodeSchema.or(z.literal("")).default(""),
+  sector: memberFilterId,
+  status: z.enum(["all", "active", "disabled"]).default("all"),
+  /** `createdAt:desc` hanya bagi yang melihat data lengkap. */
+  sort: z.enum(["name:asc", "createdAt:desc"]).default("name:asc"),
+});
+export type MemberSearch = z.infer<typeof memberSearchSchema>;
+
+const limitedMemberSchema = z.strictObject({
+  name: z.string(),
+  phoneE164: z.string().nullable(),
+  businessName: z.string().nullable(),
+  sector: z.string().nullable(),
+  city: z.string().nullable(),
+  province: z.string().nullable(),
+  status: z.enum(["active", "disabled"]),
+});
+export type LimitedMember = z.infer<typeof limitedMemberSchema>;
+const fullMemberSchema = limitedMemberSchema.extend({
+  id: z.string(),
+  version: z.number().int().positive(),
+  email: z.string(),
+  districtName: z.string().nullable(),
+  businessAddress: z.string().nullable(),
+  /** Tanggal WIB, YYYY-MM-DD. */
+  registeredOn: z.iso.date(),
+});
+export type FullMember = z.infer<typeof fullMemberSchema>;
+
+/** Dua bentuk yang ketat, supaya kolom berlebih ditolak layar, bukan ditampilkan. */
+export const memberPageSchema = z.discriminatedUnion("view", [
+  pageSchema(fullMemberSchema)
+    .extend({ view: z.literal("full") })
+    .strict(),
+  pageSchema(limitedMemberSchema)
+    .extend({ view: z.literal("limited") })
+    .strict(),
+]);
+export type MemberPage = z.infer<typeof memberPageSchema>;
+
+export const memberFilterOptionsResponseSchema = z.object({
+  data: z.strictObject({
+    sectors: z.array(z.strictObject({ id: z.string(), label: z.string() })),
+  }),
+});
+export type MemberFilterOptions = z.infer<typeof memberFilterOptionsResponseSchema>["data"];
+
+export const memberVersionSchema = z.strictObject({ version: z.number().int().positive() });
+export const memberVersionResponseSchema = z.object({
+  data: z.strictObject({ id: z.string(), version: z.number().int().positive() }),
+});

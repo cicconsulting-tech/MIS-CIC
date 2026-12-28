@@ -25,14 +25,17 @@ const CANNOT_STAY =
  * Pola yang sama untuk semua perubahan: baca keadaannya, periksa, lalu simpan pada versi itu. Bila
  * keadaannya berubah di antaranya, pemeriksaan ulang menyebut alasan yang tepat.
  */
-function createChange({ projects, now }: Pick<Dependencies, "projects" | "now">) {
+export function createChange(
+  { projects, now }: Pick<Dependencies, "projects" | "now">,
+  assertAllowed: (actor: Actor) => void = assertManagesProjects,
+) {
   return async (
     actor: Actor,
     id: string,
     version: number,
     save: (state: ProjectState, target: Target) => Promise<void>,
   ): Promise<Saved> => {
-    assertManagesProjects(actor);
+    assertAllowed(actor);
     const attempt = async (state: ProjectState | null) => {
       if (!state) throw new NotFoundError(PROJECT_NOT_FOUND);
       assertOpen(state.status);

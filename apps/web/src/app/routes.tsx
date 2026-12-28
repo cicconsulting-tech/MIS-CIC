@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import type { RouteObject } from "react-router";
+import { Navigate, type RouteObject } from "react-router";
 import { Button } from "@/components/atoms/Button";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { RequirePermission } from "@/session/RequirePermission";
@@ -12,6 +12,9 @@ const ClientsPage = lazy(() => import("../features/clients/ClientsPage"));
 const ConsultantsPage = lazy(() => import("../features/consultants/ConsultantsPage"));
 const RegistrationPage = lazy(() => import("../features/member-registration/RegistrationPage"));
 const PortalLayout = lazy(() => import("../features/portal/PortalLayout"));
+const MemberProfilePage = lazy(() => import("../features/portal/MemberProfilePage"));
+const MemberHome = lazy(() => import("../features/portal/MemberHome"));
+const MembersPage = lazy(() => import("../features/members/MembersPage"));
 const DevicesPage = lazy(() => import("../features/devices/DevicesPage"));
 const HomePage = lazy(() => import("../features/home/HomePage"));
 const LoginPage = lazy(() => import("../features/login/LoginPage"));
@@ -19,6 +22,7 @@ const CrmPage = lazy(() => import("../features/clients/CrmPage"));
 const CrmSettingsPage = lazy(() => import("../features/crm-settings/CrmSettingsPage"));
 const OptionsPage = lazy(() => import("../features/master-data/OptionsPage"));
 const OwnProfilePage = lazy(() => import("../features/consultants/own-profile/OwnProfilePage"));
+const MyProjectsPage = lazy(() => import("../features/projects/MyProjectsPage"));
 const ProjectsPage = lazy(() => import("../features/projects/ProjectsPage"));
 const SystemStatusPage = lazy(() => import("../features/system-status/SystemStatusPage"));
 const UsersPage = lazy(() => import("../features/users/UsersPage"));
@@ -35,7 +39,7 @@ const crashed = (
   <main className="p-6">
     <PageHeader
       title="Halaman ini gagal ditampilkan"
-      description="Muat ulang halaman. Bila masih terjadi, beri tahu tim pengembang."
+      description="Aplikasi mungkin baru diperbarui. Muat ulang halaman. Bila masih terjadi, beri tahu tim pengembang."
     />
     <Button onClick={() => window.location.reload()}>Muat ulang</Button>
   </main>
@@ -43,8 +47,8 @@ const crashed = (
 
 export const routes: RouteObject[] = [
   { path: "/app/masuk", element: <LoginPage />, errorElement: crashed },
-  { path: "/portal/daftar", element: <RegistrationPage />, errorElement: crashed },
-  { path: "/portal/masuk", element: <LoginPage door="member" />, errorElement: crashed },
+  { path: "/portal/daftar", element: <Navigate to="/portal/masuk?lanjut=daftar" replace /> },
+  { path: "/portal/masuk", element: <RegistrationPage />, errorElement: crashed },
   {
     path: "/portal",
     element: (
@@ -56,7 +60,8 @@ export const routes: RouteObject[] = [
     ),
     errorElement: crashed,
     children: [
-      { index: true, element: <PageHeader title="Portal Member" /> },
+      { index: true, element: <MemberHome /> },
+      { path: "profil", element: <MemberProfilePage /> },
       { path: "perangkat", element: <DevicesPage /> },
       { path: "*", element: notFound },
     ],
@@ -101,8 +106,16 @@ export const routes: RouteObject[] = [
         ],
       },
       {
+        element: <RequirePermission permission="members.read" scope="all" />,
+        children: [{ path: "member", element: <MembersPage /> }],
+      },
+      {
         element: <RequirePermission permission="projects.read" scope="all" />,
         children: [{ path: "proyek/:id?", element: <ProjectsPage /> }],
+      },
+      {
+        element: <RequirePermission permission="projects.read" scope="assigned" />,
+        children: [{ path: "proyek-saya/:id?", element: <MyProjectsPage /> }],
       },
       {
         element: <RequirePermission permission="audit-logs.read" />,

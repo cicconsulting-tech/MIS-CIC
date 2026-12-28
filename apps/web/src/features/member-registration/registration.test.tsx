@@ -6,8 +6,19 @@ import { denied, openApp } from "../../../test/render-app";
 afterEach(() => vi.unstubAllEnvs());
 
 describe("pendaftaran Member", () => {
+  it("menampilkan pesan memuat yang sesuai ketika kedua jawaban belum tiba", async () => {
+    const pending = Promise.withResolvers<Response>();
+    openApp("/portal/masuk?lanjut=daftar", {
+      "GET /auth/options": () => pending.promise,
+      "GET /api/v1/public/registration": () => pending.promise,
+    });
+    expect(await screen.findByText("Memuat pendaftaran\u2026")).toBeTruthy();
+    expect(screen.getByText("Memuat pilihan masuk\u2026")).toBeTruthy();
+  });
+
   it("menampilkan status tertutup tanpa formulir atau widget", async () => {
-    openApp("/portal/daftar", {
+    openApp("/portal/masuk?lanjut=daftar", {
+      "GET /auth/options": () => Response.json({ data: { google: true, localUsers: [] } }),
       "GET /api/v1/public/registration": () => Response.json({ data: { isOpen: false } }),
     });
     expect(await screen.findByText("Pendaftaran Member sedang ditutup.")).toBeTruthy();
@@ -16,10 +27,11 @@ describe("pendaftaran Member", () => {
   });
 
   it("mengarahkan pengunjung tanpa bukti ke pintu Google Member", async () => {
-    openApp("/portal/daftar", {
+    openApp("/portal/masuk?lanjut=daftar", {
+      "GET /auth/options": () => Response.json({ data: { google: true, localUsers: [] } }),
       "GET /api/v1/public/registration": () => Response.json({ data: { isOpen: true } }),
     });
-    const start = await screen.findByRole("link", { name: "Lanjut dengan Google" });
+    const start = await screen.findByRole("link", { name: "Masuk dengan Google" });
     expect(start.getAttribute("href")).toBe("/auth/google/start?door=member");
     expect(screen.queryByRole("button", { name: "Daftar Member" })).toBeNull();
   });
@@ -34,7 +46,8 @@ describe("pendaftaran Member", () => {
       remove: vi.fn(),
     });
     const user = userEvent.setup();
-    openApp("/portal/daftar", {
+    openApp("/portal/masuk?lanjut=daftar", {
+      "GET /auth/options": () => Response.json({ data: { google: true, localUsers: [] } }),
       "GET /api/v1/public/registration": () =>
         Response.json(
           {
@@ -42,10 +55,8 @@ describe("pendaftaran Member", () => {
               isOpen: true,
               form: {
                 email: "fixture@example.test",
+                googleName: null,
                 consent: { version: "v1", body: "Persetujuan sintetis." },
-                sectors: [{ id: "sector", label: "Sektor Contoh" }],
-                provinces: [{ code: "32", name: "Provinsi Contoh" }],
-                cities: [{ code: "3201", provinceCode: "32", name: "Kota Contoh" }],
               },
             },
           },
@@ -57,25 +68,12 @@ describe("pendaftaran Member", () => {
     const consent = screen.getByRole("checkbox");
     expect((consent as HTMLInputElement).checked).toBe(false);
     await user.type(screen.getByLabelText("Nama lengkap"), "Gita Contoh");
-    await user.type(screen.getByLabelText("Nomor WhatsApp"), "+6281200000001");
-    await user.selectOptions(screen.getByLabelText("Provinsi"), "32");
-    await screen.findByRole("option", { name: "Kota Contoh" });
-    await user.selectOptions(screen.getByLabelText("Kota atau kabupaten"), "3201");
-    await user.type(screen.getByLabelText("Kecamatan"), "Kecamatan Contoh");
-    await user.type(screen.getByLabelText("Nama usaha"), "Usaha Contoh");
-    await user.selectOptions(screen.getByLabelText("Jenis bisnis"), "sector");
     await user.click(consent);
     await user.click(screen.getByRole("button", { name: "Daftar Member" }));
     await screen.findByText("Pemeriksaan keamanan gagal.");
     const posted = vi.mocked(fetch).mock.calls.find(([url]) => url === "/api/v1/public/members");
     expect(JSON.parse(String(posted?.[1]?.body))).toEqual({
       name: "Gita Contoh",
-      phoneE164: "+6281200000001",
-      cityCode: "3201",
-      districtName: "Kecamatan Contoh",
-      businessName: "Usaha Contoh",
-      businessSectorOptionId: "sector",
-      businessAddress: null,
       consent: true,
       consentVersion: "v1",
       turnstileToken: "fixture-token",

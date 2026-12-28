@@ -276,17 +276,17 @@ index ix_service_areas_province (province_code).
 
 ### members
 
-Profil pendaftar umum dari landing page.
+Profil member. Dibuat minimal saat mendaftar dan dilengkapi bertahap, jadi kolom wilayah dan usaha boleh kosong sejak `0014`.
 
 | Kolom | Tipe | Null | Default | Kunci | Keterangan |
 |---|---|---|---|---|---|
 | id | TEXT | tidak | - | PK | UUIDv7 |
 | user_id | TEXT | tidak | - | FK users, U | Akun login, satu banding satu |
 | list_key | TEXT | tidak | acak | U | 32 heksadesimal acak untuk urutan kedua. Tidak memuat waktu, tidak bisa diubah, dan tidak pernah dikirim |
-| city_code | TEXT | tidak | - | FK cities | Kota atau kabupaten |
-| district_name | TEXT | tidak | - | - | Kecamatan, teks bebas |
-| business_name | TEXT | tidak | - | - | Nama bisnis saat mendaftar |
-| business_sector_option_id | TEXT | tidak | - | FK master_options | Jenis bisnis |
+| city_code | TEXT | ya | - | FK cities | Kota atau kabupaten |
+| district_name | TEXT | ya | - | - | Kecamatan, teks bebas |
+| business_name | TEXT | ya | - | - | Nama bisnis, diisi saat mengajukan layanan |
+| business_sector_option_id | TEXT | ya | - | FK master_options | Jenis bisnis |
 | business_address | TEXT | ya | - | - | Alamat usaha |
 | logo_file_id | TEXT | ya | - | FK files | Logo usaha |
 | created_at | INTEGER | tidak | - | - | Tanggal daftar |

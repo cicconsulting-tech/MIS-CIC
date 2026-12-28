@@ -1,0 +1,76 @@
+import type { FullMember } from "@cic/contracts";
+import { useState } from "react";
+import { PageHeader } from "@/components/molecules/PageHeader";
+import { useListParams } from "@/lib/list-params";
+import { useAuthorizationKey } from "@/session/private-data";
+import { useCan } from "@/session/session";
+import { useMembers } from "./api";
+import { defaultFilters, MemberFilters } from "./components/MemberFilters";
+import { MemberStatusDialog } from "./components/MemberStatusDialog";
+import { MemberTable } from "./components/MemberTable";
+
+/** Seluruh layar, termasuk konfirmasi yang terbuka, dibuang saat pengguna atau izinnya berganti. */
+export default function MembersPage() {
+  return <MembersScreen key={useAuthorizationKey()} />;
+}
+
+function MembersScreen() {
+  const can = useCan();
+  const seesAll = can("members.contact.read", "all");
+  const { params, update } = useListParams(defaultFilters);
+  // Kata pencarian bisa berisi nama atau nomor telepon, jadi hanya di memori layar ini.
+  const { q: _ignored, page, pageSize, status, province, sector } = params;
+  // Urutan waktu daftar di alamat yang dibagikan diabaikan bagi yang tidak berhak.
+  const sort = seesAll ? params.sort : defaultFilters.sort;
+  const filters = { status, province, sector, sort };
+  const [q, setQ] = useState("");
+  const [changing, setChanging] = useState<FullMember | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const members = useMembers({ ...filters, page, pageSize, q });
+  const isFiltered = q !== "" || status !== "all" || province !== "" || sector !== "";
+
+  return (
+    <>
+      <PageHeader title="Member" description="Pemilik usaha yang mendaftar lewat portal." />
+      <MemberFilters
+        filters={filters}
+        search={q}
+        seesAll={seesAll}
+        onSearch={(text) => {
+          setQ(text);
+          // Hasil baru selalu dimulai dari halaman pertama.
+          update({});
+        }}
+        onChange={update}
+      />
+      {problem && (
+        <p role="alert" className="mb-4 text-danger">
+          {problem}
+        </p>
+      )}
+      <MemberTable
+        query={members}
+        seesAll={seesAll}
+        emptyMessage={isFiltered ? "Tidak ada member yang cocok." : "Belum ada member."}
+        onChangeStatus={
+          seesAll && can("members.manage", "all")
+            ? (member) => {
+                setProblem(null);
+                setChanging(member);
+              }
+            : null
+        }
+        onPageChange={(next) => update({ page: next })}
+        onPageSizeChange={(size) => update({ pageSize: size })}
+      />
+      {changing && (
+        <MemberStatusDialog
+          key={changing.id}
+          member={changing}
+          onProblem={setProblem}
+          onClose={() => setChanging(null)}
+        />
+      )}
+    </>
+  );
+}

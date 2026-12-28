@@ -15,6 +15,12 @@ export default function PortalLayout() {
             <Link to="/portal" className="text-brand underline">
               Beranda
             </Link>
+            <Link
+              to="/portal/profil"
+              className="inline-flex min-h-11 items-center text-brand underline"
+            >
+              Profil
+            </Link>
             <Link to="/portal/perangkat" className="text-brand underline">
               Perangkat masuk
             </Link>
@@ -25,7 +31,7 @@ export default function PortalLayout() {
         </div>
       </header>
       <main className="mx-auto max-w-page px-4 py-6">
-        <Suspense fallback={<p role="status">Memuat halaman...</p>}>
+        <Suspense fallback={<p role="status">Memuat halaman&hellip;</p>}>
           <Outlet />
         </Suspense>
       </main>

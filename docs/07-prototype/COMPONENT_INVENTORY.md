@@ -298,3 +298,20 @@ Sebab sisa perbedaan: nama dan kontak contoh (isi), garis tombol V-05, tombol 44
 
 Tidak ada komponen baru; `Brand` dipakai ulang dengan varian. Rincian temuan aksesibilitas ada di UI_FOUNDATION_PLAN bagian 2B.5.
 
+
+## 11. AUTH-01: dua halaman masuk (28 Desember 2026, menunggu tinjauan)
+
+Mengikuti dua gambar acuan pemilik proyek, yang disimpan di luar repository. Alamat, alur Google, dan aturan loginnya tidak berubah.
+
+| Level | Family | Isi | Tanggung jawab |
+|---|---|---|---|
+| template | `AuthLayout` | `AuthLayout`, tipe `AuthPanel`; `NetworkPattern` internal | Kerangka 50:50. Di 860 px ke bawah hanya kolom isi yang tampil. Judul, tab, isi, dan panel diberikan halaman |
+| molecule | `LoginTabs` | `LoginTabs`, tipe `LoginTab` | Tampil seperti tab, tetapi berupa link dengan `aria-current`, sehingga Back, Forward, dan muat ulang bekerja. Alamat dan tab aktif lewat prop |
+| molecule | `GoogleSignInButton` | `GoogleSignInButton` | Link ke alamat login yang diberikan |
+| atom | `Brand` | varian baru `large` | Logo resmi 64 px dengan nama |
+
+- Alamat dan nama kedua tab ada di `lib/login-doors.ts`. Isi panel ada di `content.ts` fitur masing-masing.
+- `MemberEntryLayout` beserta gambar latarnya dihapus; diganti `AuthLayout`.
+- Tab tidak tampil di langkah persetujuan pendaftaran.
+- Tombol Masuk di landing page menuju `/portal/masuk`.
+- Tidak ditampilkan karena belum disahkan: kebijakan privasi, ketentuan, kontak Admin, SLA, dan klaim compliance.

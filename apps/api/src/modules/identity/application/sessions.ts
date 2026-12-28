@@ -3,18 +3,46 @@ import type { Actor, SessionActor } from "../../../kernel/actor";
 import { StaleVersionError } from "../../../kernel/app-error";
 import { isGoogleAuthoritative, normalizeEmail } from "../domain/email";
 import { isSessionAlive, needsTouch, SESSION_MAX_MS } from "../domain/session";
-import type { GoogleProfile, LoginAccount, LoginDenial, SessionRepository } from "./ports";
+import type {
+  GoogleIdentity,
+  GoogleProfile,
+  LoginAccount,
+  LoginDenial,
+  SessionRepository,
+} from "./ports";
 import { hashToken, randomToken } from "./tokens";
 
 type Dependencies = { userAgent?: string | null; sessions: SessionRepository; now: () => number };
 
-export type LoginResult = { ok: true; token: string } | { ok: false; reason: MemberDoorFailure };
+export type LoginResult =
+  | { ok: true; token: string }
+  | {
+      ok: false;
+      /** Hanya untuk ditampilkan. Beberapa penolakan sengaja memakai jawaban yang sama. */
+      reason: MemberDoorFailure;
+      /** Satu-satunya penentu pendaftaran: benar hanya bila tidak ada akun yang cocok. */
+      mayRegister: boolean;
+    };
+
+/** Alasan yang hanya untuk audit. Di browser, jawabannya sama dengan akun tak dikenal. */
+const HIDDEN: ReadonlySet<LoginDenial> = new Set(["email-tidak-dijamin", "identitas-bertabrakan"]);
+const isShown = (denied: LoginDenial): denied is MemberDoorFailure => !HIDDEN.has(denied);
+
+type Matches = Awaited<ReturnType<SessionRepository["findAccounts"]>>;
+
+/** ID Google didahulukan karena email akun Google bisa berganti. */
+const accountOf = ({ bySub, byEmail }: Matches): LoginAccount | null => bySub ?? byEmail;
+const isConflict = ({ bySub, byEmail }: Matches): boolean =>
+  bySub !== null && byEmail !== null && bySub.id !== byEmail.id;
 
 function denialReason(
-  account: LoginAccount | null,
+  matches: Matches,
   { sub, email, hostedDomain }: GoogleProfile,
   door: Realm,
 ): LoginDenial | null {
+  // Paling dulu, di pintu mana pun: tidak ada akun yang boleh dipilihkan.
+  if (isConflict(matches)) return "identitas-bertabrakan";
+  const account = accountOf(matches);
   if (!account) return door === "member" ? "pendaftaran-ditutup" : "belum-terdaftar";
   // Sebelum keadaan akunnya diperiksa: pemilik email yang tidak dijamin tidak boleh mengetahuinya.
   if (account.googleSub !== sub && !isGoogleAuthoritative(email, hostedDomain))
@@ -29,7 +57,7 @@ async function startSession(
   { sessions, now, userAgent = null }: Dependencies,
   userId: string,
   realm: Realm,
-  sub: string | null,
+  identity: GoogleIdentity | null,
 ) {
   const token = randomToken();
   const at = now();
@@ -42,34 +70,45 @@ async function startSession(
       now: at,
       expiresAt: at + SESSION_MAX_MS,
     },
-    sub,
+    identity,
   );
   return token;
 }
 
 export function createLoginWithGoogle(deps: Dependencies) {
   return async (profile: GoogleProfile, door: Realm = "internal"): Promise<LoginResult> => {
-    const read = () => deps.sessions.findAccount(profile.sub, normalizeEmail(profile.email));
-    const deny = async (
-      denied: LoginDenial,
-      account: LoginAccount | null,
-    ): Promise<LoginResult> => {
+    const identity = { sub: profile.sub, emailNormalized: normalizeEmail(profile.email) };
+    const read = () => deps.sessions.findAccounts(identity);
+    const deny = async (denied: LoginDenial, matches: Matches): Promise<LoginResult> => {
       if (denied !== "pendaftaran-ditutup") {
-        await deps.sessions.recordDenied(denied, account?.id ?? null, deps.now());
+        const involved = isConflict(matches)
+          ? [matches.bySub, matches.byEmail]
+          : [accountOf(matches)];
+        await deps.sessions.recordDenied(
+          denied,
+          involved.flatMap((account) => (account ? [account.id] : [])),
+          deps.now(),
+        );
       }
       // Gunakan jawaban akun tak dikenal dari pintu yang sama, tanpa mengubah audit.
       const unknown = door === "member" ? "pendaftaran-ditutup" : "belum-terdaftar";
-      return { ok: false, reason: denied === "email-tidak-dijamin" ? unknown : denied };
+      return {
+        ok: false,
+        reason: isShown(denied) ? denied : unknown,
+        mayRegister: door === "member" && accountOf(matches) === null,
+      };
     };
 
-    const account = await read();
-    const reason = denialReason(account, profile, door);
-    if (reason || !account) return deny(reason ?? "belum-terdaftar", account);
+    const matches = await read();
+    const reason = denialReason(matches, profile, door);
+    const account = accountOf(matches);
+    if (reason || !account) return deny(reason ?? "belum-terdaftar", matches);
     try {
-      return { ok: true, token: await startSession(deps, account.id, account.realm, profile.sub) };
+      return { ok: true, token: await startSession(deps, account.id, account.realm, identity) };
     } catch (error) {
       if (!(error instanceof StaleVersionError)) throw error;
-      // Didahului login lain, atau akunnya baru dinonaktifkan. Tautan yang sudah ada tetap berlaku.
+      // Didahului login lain, akunnya baru dinonaktifkan, atau identitasnya baru dipakai akun lain.
+      // Tautan yang sudah ada tetap berlaku.
       const latest = await read();
       return deny(denialReason(latest, profile, door) ?? "gangguan", latest);
     }

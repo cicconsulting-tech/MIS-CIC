@@ -13,6 +13,7 @@ const LOGIN_DENIED: Record<string, string> = {
   "akun-nonaktif": "Akun nonaktif",
   "akun-google-berbeda": "Akun Google berbeda",
   "email-tidak-dijamin": "Email terdaftar, tetapi kepemilikannya tidak dijamin Google",
+  "identitas-bertabrakan": "Akun Google dan emailnya cocok dengan dua akun berbeda",
 };
 
 const USER_STATUS: Record<string, string> = { active: "Aktif", disabled: "Nonaktif" };
@@ -103,6 +104,13 @@ const PROJECT_STATUS: Record<string, string> = {
   cancelled: "Dibatalkan",
 };
 const PROJECT_ROLES: Record<string, string> = { lead: "Ketua", consultant: "Konsultan", qa: "QA" };
+const DELEGATED_GROUPS: Record<string, string> = {
+  identity: "Identitas pemilik",
+  business: "Profil usaha",
+  staffing: "SDM",
+  operations: "Operasional",
+  performance: "Kinerja",
+};
 const PROJECT_FIELDS: Record<string, string> = {
   name: "Nama proyek",
   startsOn: "Tanggal mulai",
@@ -214,6 +222,13 @@ export function auditDetails(
       add("Dari", known(PROJECT_STATUS, metadata.from));
       add("Ke", known(PROJECT_STATUS, metadata.to));
       break;
+    case "client.data-opened":
+      add("Data", known(DELEGATED_GROUPS, metadata.group));
+      break;
+    case "project.delegation-changed":
+      add("Sebelumnya", fieldNames(DELEGATED_GROUPS, metadata.from) ?? "Tanpa akses");
+      add("Sekarang", fieldNames(DELEGATED_GROUPS, metadata.to) ?? "Tanpa akses");
+      break;
     case "project.member-added":
     case "project.member-removed":
       add("Peran", known(PROJECT_ROLES, metadata.role));
@@ -227,6 +242,20 @@ export function auditDetails(
       break;
     case "client.updated":
       add("Diubah", fieldNames(CLIENT_FIELDS, metadata.fields));
+      break;
+    case "member.profile-updated":
+      add(
+        "Diubah",
+        fieldNames(
+          {
+            name: "Nama lengkap",
+            phoneE164: "WhatsApp",
+            cityCode: "Domisili",
+            districtName: "Kecamatan",
+          },
+          metadata.fields,
+        ),
+      );
       break;
     case "consultant.updated": {
       add("Diubah", fieldNames(CONSULTANT_FIELDS, metadata.fields));

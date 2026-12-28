@@ -1,9 +1,8 @@
-import type {
-  City,
-  MemberDoorFailure,
-  Province,
-  PublicRegistration,
-  RegisterMember,
+import {
+  type MemberDoorFailure,
+  memberNameSchema,
+  type PublicRegistration,
+  type RegisterMember,
 } from "@cic/contracts";
 import {
   ConflictError,
@@ -11,6 +10,7 @@ import {
   ForbiddenError,
   RateLimitedError,
   UnauthenticatedError,
+  ValidationError,
 } from "../../../kernel/app-error";
 import { isGoogleAuthoritative } from "../domain/email";
 import { SESSION_MAX_MS } from "../domain/session";
@@ -31,13 +31,15 @@ export type Onboarding = {
   hash: string;
   sub: string | null;
   email: string | null;
+  googleName: string | null;
   expiresAt: number;
   usedAt: number | null;
 };
 type Submission = {
   proof: Onboarding & { sub: string; email: string };
   policy: RegistrationPolicy;
-  fields: RegisterMember;
+  name: string;
+  consentVersion: string;
   at: number;
   userAgent: string | null;
   userId: string;
@@ -57,17 +59,11 @@ export interface RegistrationStore {
   ): Promise<boolean>;
   proof(hash: string): Promise<Onboarding | null>;
   countAttempt(subHash: string, day: string): Promise<boolean>;
-  sectors(): Promise<{ id: string; label: string }[]>;
-  validateOptions(input: RegisterMember): Promise<void>;
   register(input: Submission): Promise<void>;
 }
 
 type Dependencies = {
   store: RegistrationStore;
-  regions: {
-    listProvinces(): Promise<Province[]>;
-    listCities(province: string): Promise<City[]>;
-  };
   consents: readonly Consent[];
   verify: ((token: string) => Promise<boolean>) | null;
   approved: boolean;
@@ -82,12 +78,19 @@ const replay = () =>
 const closed = () => new ForbiddenError("Pendaftaran Member sedang ditutup.");
 
 export function createMemberRegistration(deps: Dependencies) {
-  const { store, regions, now, verify } = deps;
+  const { store, now, verify } = deps;
   const policyOf = async () => {
     if (!deps.approved || !verify || deps.consents.length === 0) return null;
     const policy = await store.policy();
     const consent = deps.consents.find(({ version }) => version === policy.consentVersion);
     return policy.isOpen && consent ? { policy, consent } : null;
+  };
+  /** Mengapa orang ini tidak mendapat bukti pendaftaran, sebelum database ditanya. */
+  const blocked = (settings: unknown, profile: GoogleProfile): MemberDoorFailure | null => {
+    if (!settings) return "pendaftaran-ditutup";
+    return isGoogleAuthoritative(profile.email, profile.hostedDomain)
+      ? null
+      : "email-tidak-didukung";
   };
   const read = async (token: string | undefined) =>
     token && token.length === 43 ? store.proof(await hashToken(token)) : null;
@@ -97,17 +100,30 @@ export function createMemberRegistration(deps: Dependencies) {
       profile: GoogleProfile,
     ): Promise<{ token: string } | { reason: MemberDoorFailure }> {
       const settings = await policyOf();
-      if (!settings) return { reason: "pendaftaran-ditutup" };
-      if (!isGoogleAuthoritative(profile.email, profile.hostedDomain))
-        return { reason: "email-tidak-didukung" };
+      const reason = blocked(settings, profile);
+      if (reason || !settings) return { reason: reason ?? "pendaftaran-ditutup" };
       const token = randomToken();
-      const issued = await store.issue(profile, await hashToken(token), now(), settings.policy);
+      const { name: googleName, ...identity } = profile;
+      const name = memberNameSchema.safeParse(googleName).data;
+      const issued = await store.issue(
+        { ...identity, ...(name !== undefined && { name }) },
+        await hashToken(token),
+        now(),
+        settings.policy,
+      );
       return issued ? { token } : { reason: "pendaftaran-ditutup" };
+    },
+
+    /**
+     * Jawaban `begin` bagi yang tidak boleh mendaftar, tanpa menulis apa pun. Yang emailnya dijamin
+     * mendapat jawaban yang sama dengan bukti yang gagal diterbitkan.
+     */
+    async refuse(profile: GoogleProfile): Promise<{ reason: MemberDoorFailure }> {
+      return { reason: blocked(await policyOf(), profile) ?? "pendaftaran-ditutup" };
     },
 
     async form(
       token: string | undefined,
-      province?: string,
       expected?: string,
     ): Promise<{ data: PublicRegistration; context?: string }> {
       const settings = await policyOf();
@@ -118,16 +134,11 @@ export function createMemberRegistration(deps: Dependencies) {
       const context = await formContext(proof);
       if (expected !== undefined && expected !== context)
         throw new ConflictError("Formulir berasal dari sesi pendaftaran lain. Muat ulang halaman.");
-      const [sectors, provinces, cities] = await Promise.all([
-        store.sectors(),
-        regions.listProvinces(),
-        province ? regions.listCities(province) : [],
-      ]);
       return {
         context,
         data: {
           isOpen: true,
-          form: { email: proof.email, consent: settings.consent, sectors, provinces, cities },
+          form: { email: proof.email, googleName: proof.googleName, consent: settings.consent },
         },
       };
     },
@@ -156,14 +167,18 @@ export function createMemberRegistration(deps: Dependencies) {
         if (!accepted) throw new ForbiddenError("Pemeriksaan keamanan tidak berhasil. Coba lagi.");
         if (fields.consentVersion !== settings.consent.version)
           throw new ConflictError("Teks persetujuan sudah berubah. Baca dan setujui kembali.");
-        await store.validateOptions(fields);
+        if (identity.googleName && fields.name !== undefined)
+          throw new ValidationError({ name: "Nama sudah diambil dari akun Google." });
+        const name = identity.googleName ?? fields.name;
+        if (!name) throw new ValidationError({ name: "Isi nama lengkap Anda." });
         const session = randomToken();
         const memberId = deps.newId();
         const savedAt = now();
         await store.register({
           proof: identity,
           policy: settings.policy,
-          fields,
+          name,
+          consentVersion: fields.consentVersion,
           at: savedAt,
           userAgent: deps.userAgent,
           userId: deps.newId(),

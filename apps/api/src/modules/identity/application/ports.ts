@@ -16,10 +16,14 @@ export type GoogleProfile = {
   email: string;
   /** Domain Google Workspace, atau null untuk akun pribadi. */
   hostedDomain: string | null;
+  name?: string;
 };
 
 /** Yang dicatat di audit. Alasan yang hanya ada di sini tidak pernah dikirim ke browser. */
-export type LoginDenial = MemberDoorFailure | "email-tidak-dijamin";
+export type LoginDenial = MemberDoorFailure | "email-tidak-dijamin" | "identitas-bertabrakan";
+
+/** Yang sudah dibuktikan Google. Emailnya sudah dinormalkan. */
+export type GoogleIdentity = { sub: string; emailNormalized: string };
 
 export type LoginChallenge = { state: string; nonce: string; codeVerifier: string };
 
@@ -73,14 +77,19 @@ export interface SessionRepository {
     at: number,
     realm: Realm,
   ): Promise<void>;
-  findAccount(sub: string, emailNormalized: string): Promise<LoginAccount | null>;
+  /** Keduanya dibaca bersamaan dan tidak digabung: bila orangnya berbeda, itu tabrakan identitas. */
+  findAccounts(
+    identity: GoogleIdentity,
+  ): Promise<{ bySub: LoginAccount | null; byEmail: LoginAccount | null }>;
   /**
    * Membuat sesi, menautkan akun Google, dan mencatat login sebagai satu kesatuan. Melempar
-   * `StaleVersionError` tanpa menyimpan apa pun bila akunnya sudah tertaut ke akun Google lain atau
-   * dinonaktifkan sejak dibaca.
+   * `StaleVersionError` tanpa menyimpan apa pun bila, sejak dibaca, akunnya dinonaktifkan atau
+   * tertaut ke akun Google lain, atau ID Google maupun emailnya kini milik akun lain. Null hanya
+   * untuk login lokal.
    */
-  start(session: NewSession, googleSub: string | null): Promise<void>;
-  recordDenied(reason: LoginDenial, userId: string | null, at: number): Promise<void>;
+  start(session: NewSession, identity: GoogleIdentity | null): Promise<void>;
+  /** Satu catatan untuk setiap akun yang terlibat, atau satu tanpa akun bila tidak ada. */
+  recordDenied(reason: LoginDenial, userIds: string[], at: number): Promise<void>;
   /** Null bila sesi tidak ada, sudah dicabut, atau akunnya nonaktif. */
   find(idHash: string): Promise<StoredSession | null>;
   touch(idHash: string, at: number): Promise<void>;

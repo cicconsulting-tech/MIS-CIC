@@ -6,6 +6,7 @@ import { NotFoundError, StaleVersionError } from "../../../kernel/app-error";
 import { auditLog } from "../../../platform/database/audit-log";
 import { D1UnitOfWork } from "../../../platform/database/d1-unit-of-work";
 import type {
+  GoogleIdentity,
   LoginAccount,
   LoginDenial,
   NewSession,
@@ -36,38 +37,50 @@ export class D1SessionRepository implements SessionRepository {
     this.#orm = drizzle(db);
   }
 
-  async findAccount(sub: string, emailNormalized: string): Promise<LoginAccount | null> {
+  async findAccounts({ sub, emailNormalized }: GoogleIdentity) {
     const columns = {
       id: users.id,
       realm: users.realm,
       status: users.status,
       googleSub: users.googleSub,
     };
-    // ID Google didahulukan karena email akun Google bisa berganti.
     const [[bySub], [byEmail]] = await this.#orm.batch([
       this.#orm.select(columns).from(users).where(eq(users.googleSub, sub)),
       this.#orm.select(columns).from(users).where(eq(users.emailNormalized, emailNormalized)),
     ]);
-    return bySub ?? byEmail ?? null;
+    return { bySub: bySub ?? null, byEmail: byEmail ?? null };
   }
 
   async start(
     { idHash, userId, realm, now, expiresAt, userAgent }: NewSession,
-    googleSub: string | null,
+    identity: GoogleIdentity | null,
   ): Promise<void> {
     const work = new D1UnitOfWork(this.db);
     // Syaratnya diperiksa database, bukan hanya saat akunnya dibaca: dari dua login pertama yang
-    // bersamaan, hanya satu yang menautkan, dan sesi yang kalah ikut dibatalkan.
+    // bersamaan, hanya satu yang menautkan, dan sesi yang kalah ikut dibatalkan. Akun yang belum
+    // tertaut hanya bisa ditautkan lewat emailnya sendiri, dan identitas yang juga cocok dengan akun
+    // lain tidak pernah menghasilkan sesi.
+    const isOwn =
+      identity &&
+      and(
+        or(
+          eq(users.googleSub, identity.sub),
+          and(isNull(users.googleSub), eq(users.emailNormalized, identity.emailNormalized)),
+        ),
+        sql`NOT EXISTS (SELECT 1 FROM users other WHERE other.id <> ${userId}
+          AND (other.google_sub = ${identity.sub}
+            OR other.email_normalized = ${identity.emailNormalized}))`,
+      );
     work.addVersioned(
       this.#orm
         .update(users)
-        .set({ ...(googleSub ? { googleSub } : {}), lastLoginAt: now })
+        .set({ ...(identity ? { googleSub: identity.sub } : {}), lastLoginAt: now })
         .where(
           and(
             eq(users.id, userId),
             eq(users.status, "active"),
             eq(users.realm, realm),
-            googleSub ? or(isNull(users.googleSub), eq(users.googleSub, googleSub)) : undefined,
+            isOwn ?? undefined,
           ),
         ),
     );
@@ -89,15 +102,20 @@ export class D1SessionRepository implements SessionRepository {
       .commit();
   }
 
-  async recordDenied(reason: LoginDenial, userId: string | null, at: number): Promise<void> {
-    await auditLog(this.db, {
-      actor: null,
-      action: "session.denied",
-      entityType: "user",
-      entityId: userId,
-      metadata: { reason },
-      at,
-    }).run();
+  async recordDenied(reason: LoginDenial, userIds: string[], at: number): Promise<void> {
+    const involved: (string | null)[] = userIds.length > 0 ? userIds : [null];
+    await this.db.batch(
+      involved.map((entityId) =>
+        auditLog(this.db, {
+          actor: null,
+          action: "session.denied",
+          entityType: "user",
+          entityId,
+          metadata: { reason },
+          at,
+        }),
+      ),
+    );
   }
 
   /** Satu query untuk sesi, pengguna, peran, dan izinnya, karena dijalankan di setiap request. */

@@ -56,7 +56,7 @@ describe("landing page publik", () => {
       ["CORe ISECCONSULTING", "#top"],
       ["Profil", "#profil"],
       ["Kontak", "#kontak"],
-      ["Masuk", "/app/masuk"],
+      ["Masuk", "/portal/masuk"],
       ["Kenali layanan kami", "#profil"],
     ]);
     for (const [, href] of targets) {

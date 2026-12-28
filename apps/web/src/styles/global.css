@@ -229,3 +229,16 @@
 @utility pb-nav {
   padding-bottom: calc(--spacing(19) + env(safe-area-inset-bottom));
 }
+
+/*
+ * Pesan di app.html dan index.html, diganti React saat halaman tergambar. Ditunda supaya tidak
+ * berkedip pada pemuatan biasa. Tanpa JavaScript, karena justru itu yang mungkin gagal dimuat.
+ */
+@keyframes boot-fallback {
+  from {
+    visibility: hidden;
+  }
+}
+@utility boot-fallback {
+  animation: boot-fallback 1ms 6s backwards;
+}

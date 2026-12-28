@@ -162,7 +162,8 @@ Sumber: [secret Workers](https://developers.cloudflare.com/workers/configuration
 
 | # | Langkah | Lulus bila | Siapa |
 |---|---|---|---|
-| 8.1 | `pnpm smoke https://coreisecconsulting.my.id production`, lalu sekali lagi 10 menit kemudian | 8 lulus; smoke test juga memastikan semua alamat bertanda `noindex` | 🟨 |
+| 8.1 | Untuk produksi dengan akses penuh yang sudah disetujui, `pnpm smoke https://coreisecconsulting.my.id production`, lalu sekali lagi 10 menit kemudian | 8 lulus; smoke test juga memastikan semua alamat bertanda `noindex` | 🟨 |
+| 8.1b | Limited deployment memakai `pnpm smoke:web https://coreisecconsulting.my.id --contained-production <full-sha>` di workflow | Landing tampil dengan noindex dan cache yang benar, health berasal dari SHA production yang disetujui, jalur auth dan data yang diperiksa menjawab 403. Containment tetap aktif. Jalankan pemeriksaan login dari jalur owner yang sudah diotorisasi | 🟨 |
 | 8.2 | `/api/v1/health` | `production`, versi sama dengan 7 karakter pertama commit, database `ok` | 🟨 |
 | 8.3 | Console: `SELECT (SELECT COUNT(*) FROM provinces) AS provinsi, (SELECT COUNT(*) FROM cities) AS kota` | 38 dan 514 | 🟦 |
 | 8.4 | Console: `SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'` | 51 sejak migration `0014`; 23 di `0010`; 19 di `7d0b29c` | 🟦 |
@@ -198,6 +199,7 @@ Uji hak akses lengkap dilakukan di development, bukan dengan membuat data uji di
 | Pasang alamat | Database dan Worker mungkin sudah ada tanpa alamat | 🟦 Periksa syarat 4, 5, dan izin zona, lalu run baru |
 | Smoke test: `fetch failed` di semua | Aplikasi terpasang; alamat belum siap | Bagian 5. **Tidak perlu run baru** |
 | Smoke test: sebagian gagal, atau lingkungannya salah | Aplikasi terpasang dan **tetap tampil ke publik** | 🟨 Cari penyebabnya. Bila berbahaya, tutup aplikasinya (bagian 10) |
+| `smoke:web` gagal | Render, cache, atau pemeriksaan containment tidak memenuhi syarat | 🟨 Baca pemeriksaan yang gagal, lalu ulangi mode smoke yang sama sesudah satu menit. Pertahankan containment. Bila tetap gagal, ikuti bagian 10 |
 | API 500 sesudah secret diisi | Hanya satu secret yang terbaca | 🟦 Ulangi bagian 6 langkah 4 dengan keduanya |
 | `redirect_uri_mismatch` | Aplikasi jalan, login belum | 🟦 Samakan alamat di Google, huruf demi huruf |
 | Run terputus atau hasilnya tidak jelas | Belum diketahui | 🟦 Console, hanya membaca: `SELECT name FROM d1_migrations ORDER BY id`, lalu lihat **Deployments** di Worker. Putuskan sesudah keadaannya jelas |

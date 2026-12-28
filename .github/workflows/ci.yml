@@ -58,6 +58,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - run: pnpm test:versions
       - run: pnpm test
 
   # Aktif setelah variabel DEPLOY_STAGING diisi "true" di tingkat repository. Nama lamanya,
@@ -95,5 +96,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - run: pnpm smoke "$APP_URL" development
+        env:
+          APP_URL: ${{ vars.DEVELOPMENT_URL }}
+      # Halaman benar-benar tergambar di Chrome, bukan hanya HTML-nya yang terkirim.
+      - run: pnpm smoke:web "$APP_URL"
         env:
           APP_URL: ${{ vars.DEVELOPMENT_URL }}

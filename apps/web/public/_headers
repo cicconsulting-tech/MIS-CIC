@@ -9,8 +9,9 @@
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
 
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+# Cache-Control tidak ditulis di sini. Bawaan Cloudflare, `max-age=0, must-revalidate`, berlaku juga
+# untuk jawaban 404, sedangkan aturan seperti `/build/*` akan membuat 404 tersimpan setahun di browser.
+# Aturan `immutable` per berkas ditambahkan saat build oleh cacheRules() di vite.config.ts.
 
 # Alamat yang tidak boleh muncul di mesin pencari. Harus sama dengan `indexed` di
 # scripts/deploy-config.mjs; production ditutup sementara, selama rilis terbatas. robots.txt sengaja

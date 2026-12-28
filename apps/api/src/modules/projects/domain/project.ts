@@ -52,3 +52,13 @@ export const managesProjects = (actor: Actor): boolean =>
 export function assertManagesProjects(actor: Actor): void {
   if (!managesProjects(actor)) throw new ForbiddenError("Anda tidak punya izin mengelola proyek.");
 }
+
+/** Memberi akses data klien punya izinnya sendiri; mengelola proyek saja tidak cukup. */
+export const delegatesClients = (actor: Actor): boolean =>
+  actor.permissions.get("clients.delegate") === "all" &&
+  actor.permissions.get("projects.read") === "all";
+
+export function assertDelegates(actor: Actor): void {
+  if (!delegatesClients(actor))
+    throw new ForbiddenError("Anda tidak punya izin memberi akses data klien.");
+}

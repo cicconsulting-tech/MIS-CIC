@@ -103,6 +103,13 @@ const PROJECT_STATUS: Record<string, string> = {
   cancelled: "Dibatalkan",
 };
 const PROJECT_ROLES: Record<string, string> = { lead: "Ketua", consultant: "Konsultan", qa: "QA" };
+const DELEGATED_GROUPS: Record<string, string> = {
+  identity: "Identitas pemilik",
+  business: "Profil usaha",
+  staffing: "SDM",
+  operations: "Operasional",
+  performance: "Kinerja",
+};
 const PROJECT_FIELDS: Record<string, string> = {
   name: "Nama proyek",
   startsOn: "Tanggal mulai",
@@ -213,6 +220,13 @@ export function auditDetails(
     case "project.status-changed":
       add("Dari", known(PROJECT_STATUS, metadata.from));
       add("Ke", known(PROJECT_STATUS, metadata.to));
+      break;
+    case "client.data-opened":
+      add("Data", known(DELEGATED_GROUPS, metadata.group));
+      break;
+    case "project.delegation-changed":
+      add("Sebelumnya", fieldNames(DELEGATED_GROUPS, metadata.from) ?? "Tanpa akses");
+      add("Sekarang", fieldNames(DELEGATED_GROUPS, metadata.to) ?? "Tanpa akses");
       break;
     case "project.member-added":
     case "project.member-removed":

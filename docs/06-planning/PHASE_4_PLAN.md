@@ -281,7 +281,7 @@ semua klien tidak terarsip
 | `0009_client_integrity.sql` | trigger tambahan untuk klien, riwayat, dan daftar tahap | sesudah P4-03 |
 | `0010_client_followup_rules.sql` | alasan tanpa jadwal, waktu dihentikan, satu follow up aktif per klien, dan empat trigger | P4-09 |
 | `0011_members.sql` | realm peran, members, consent_records, bukti dan batas pendaftaran, sakelar, peran dan izin member; rinciannya di [SPRINT_MEMBER_PROJECT](SPRINT_MEMBER_PROJECT.md) | P4-11, dipakai P4-12 dan P4-13 |
-| `consultation_requests`, nomor bebas berikutnya | programs, consultation_requests, `clients.member_id`. `0012` dan `0013` dipakai Proyek | P4-14 |
+| `0015_consultation_requests.sql` | programs, consultation_requests, `clients.member_id`. `0012` dan `0013` dipakai Proyek; `0014` dipakai revisi P4-12 | P4-14 |
 
 Berbeda dari rancangan tabel: ditambah `clients.created_by`, dan tanpa `owner_email`. `drive_folder_id`, `custom_fields_json`, `logo_file_id`, dan shift pilihan ditunda sampai fasenya. Kelompok pilihan baru hanya menambah nilai `set_key`.
 
@@ -495,8 +495,8 @@ Berlaku untuk semua tugas: test berhasil, input salah, tanpa login, peran salah,
 ### P4-12 Pendaftaran member · L
 
 - **Tujuan:** calon klien mendaftar sendiri tanpa menunggu persetujuan.
-- **Backend:** `POST /public/members` sesudah login Google, dengan email terkunci; Turnstile; akun, profil, dan persetujuan dalam satu batch.
-- **Frontend:** `JoinMemberForm`: data diri, domisili, usaha, persetujuan yang tidak dicentang dari awal. Tanpa logo.
+- **Backend:** `POST /public/members` sesudah login Google, dengan email terkunci; Turnstile; akun, profil minimal, dan persetujuan dalam satu batch. `GET` dan `PATCH /portal/profile` untuk melengkapi profil.
+- **Frontend:** satu halaman untuk masuk dan mendaftar, dengan persetujuan yang tidak dicentang dari awal. WA dan domisili dilengkapi di portal; data usaha saat mengajukan layanan. Tanpa logo. Rinciannya di [SPRINT_MEMBER_PROJECT bagian 4A.2](SPRINT_MEMBER_PROJECT.md).
 - **Keamanan:** email yang sudah dipakai akun internal ditolak tanpa menyebut pemiliknya; versi teks persetujuan disimpan.
 - **Selesai bila:** mengirim dua kali membuat satu akun; tanpa persetujuan tidak ada data tersimpan. ada batas jumlah kirim. Sakelar pendaftaran bawaannya **tertutup**, dan tidak bisa dibuka sebelum ada teks persetujuan yang disahkan.
 - **Tergantung:** P4-11; teks persetujuan (Q-36) untuk **membuka** pendaftaran, bukan untuk membuatnya. **Butuh tinjauan konteks baru.** **Branch:** `feature/member-registration`.
@@ -511,8 +511,8 @@ Berlaku untuk semua tugas: test berhasil, input salah, tanpa login, peran salah,
 ### P4-14 Pengajuan konsultasi · L
 
 - **Tujuan:** pengajuan member langsung menjadi klien di CRM.
-- **Database:** migration dengan nomor bebas berikutnya.
-- **Backend:** `GET` dan `POST /portal/requests`. Pengajuan pertama membuat satu klien di tahap awal dari data member; berikutnya memakai klien yang sama.
+- **Database:** migration `0015`.
+- **Backend:** `GET` dan `POST /portal/requests`. Pengajuan pertama membuat satu klien di tahap awal dari data member; berikutnya memakai klien yang sama. Server memanggil `requireCompleteMemberProfile` sebelum menyimpan; data usaha diminta di sini.
 - **Frontend:** beranda dan pengajuan di portal dengan langkah saat ini, serta tanda pengajuan di rincian klien.
 - **Keamanan:** pemilik diambil dari sesi; data member lain dijawab 404; portal tidak menampilkan catatan, kelayakan, atau follow up.
 - **Selesai bila:** dua pengajuan bersamaan menghasilkan satu klien; portal dan papan menunjukkan tahap yang sama.

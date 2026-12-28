@@ -22,7 +22,14 @@ const userColumns = {
 export class D1UserRepository implements UserRepository {
   readonly #orm;
 
-  constructor(private readonly db: D1Database) {
+  /**
+   * `afterRoles` diisi `composition-root.ts` dan wajib ada: akibat perubahan peran di modul lain,
+   * dalam batch yang sama. Setiap jalur yang menghapus peran harus ikut memasukkannya.
+   */
+  constructor(
+    private readonly db: D1Database,
+    private readonly afterRoles: (userId: string, at: number) => D1PreparedStatement,
+  ) {
     this.#orm = drizzle(db);
   }
 
@@ -101,6 +108,8 @@ export class D1UserRepository implements UserRepository {
       )
       .add(this.#orm.delete(userRoles).where(eq(userRoles.userId, user.id)));
     this.#grantRoles(work, user, actor, at);
+    // Sesudah semua peran final ditulis, karena perannya selalu dihapus lalu ditulis ulang.
+    work.add(this.afterRoles(user.id, at));
     if (user.status === "disabled") {
       work.add(
         this.#orm

@@ -1,4 +1,4 @@
-import type { ProjectRole, ProjectStatus, ProjectType } from "@cic/contracts";
+import type { DelegableGroup, ProjectRole, ProjectStatus, ProjectType } from "@cic/contracts";
 import type { StatusTone } from "@/components/atoms/Badge";
 import { ApiError } from "@/lib/api-client";
 
@@ -13,12 +13,26 @@ export const statusLabels: Record<ProjectStatus, { label: string; tone: StatusTo
   completed: { label: "Selesai", tone: "info" },
   cancelled: { label: "Dibatalkan", tone: "danger" },
 };
+/** Pilihan saringan status. */
+export const statusChoices = [
+  { value: "all", label: "Semua status" },
+  ...Object.entries(statusLabels).map(([value, { label }]) => ({ value, label })),
+];
 export const roleLabels: Record<ProjectRole, string> = {
   lead: "Ketua",
   consultant: "Konsultan",
   qa: "QA",
 };
 export const originLabels = { central: "Pusat", regional: "Daerah" } as const;
+
+/** Kelompok data klien yang bisa didelegasikan. Keuangan tidak pernah ditawarkan. */
+export const groupLabels: Record<DelegableGroup, string> = {
+  identity: "Identitas dan kontak pemilik",
+  business: "Profil usaha",
+  staffing: "SDM",
+  operations: "Operasional",
+  performance: "Kinerja dan model bisnis",
+};
 
 /** Pesan di dialog. Galat satu isian ditulis apa adanya; versi usang dijelaskan langkahnya. */
 export function problemOf(error: unknown): string {

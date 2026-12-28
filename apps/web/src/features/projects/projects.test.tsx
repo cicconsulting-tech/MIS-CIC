@@ -239,4 +239,66 @@ describe("Proyek", () => {
     await userEvent.click(screen.getByRole("button", { name: "Jadikan Berjalan" }));
     await waitFor(() => expect(screen.queryByText("Anggota Contoh")).toBeNull());
   });
+
+  describe("akses data klien", () => {
+    const delegation = { groups: ["business"], reason: "Alasan lama", grantedOn: "2026-12-27" };
+    const team = [
+      { ...members[0], delegation: null },
+      { ...members[1], delegation },
+      { name: "QA Contoh", role: "qa", origin: "central", joinedOn: "2026-12-27", memberId: "m3" },
+    ];
+    const withAccess = (replies: Replies = {}) =>
+      open("/app/proyek/p1", {
+        "GET /api/v1/projects/p1": () =>
+          Response.json({ data: { scope: "all", ...item, members: team, manage } }),
+        ...replies,
+      });
+
+    it("menampilkan akses setiap orang; QA tidak punya tombolnya, dan keuangan tidak ditawarkan", async () => {
+      withAccess();
+      expect(await screen.findByText("Akses data klien: tidak ada")).toBeTruthy();
+      expect(screen.getByText("Akses data klien: Profil usaha")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Atur akses data QA Contoh" })).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Atur akses data Ketua Contoh" }));
+      const boxes = screen.getAllByRole("checkbox") as HTMLInputElement[];
+      expect(boxes.map((box) => [box.value, box.checked])).toEqual(
+        ["identity", "business", "staffing", "operations", "performance"].map((group) => [
+          group,
+          false,
+        ]),
+      );
+    });
+
+    it("mengubah akses mengirim seluruh kelompok, alasan, dan versinya", async () => {
+      withAccess({ "PUT /api/v1/projects/p1/members/m2/delegation": version });
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Atur akses data Anggota Contoh" }),
+      );
+      expect((screen.getByLabelText("Profil usaha") as HTMLInputElement).checked).toBe(true);
+      await userEvent.click(screen.getByLabelText("SDM"));
+      await userEvent.click(screen.getByRole("button", { name: "Simpan akses" }));
+      expect((await screen.findByRole("alert")).textContent).toContain("alasan");
+      await userEvent.type(screen.getByLabelText("Alasan"), "Menyiapkan IBC");
+      await userEvent.click(screen.getByRole("button", { name: "Simpan akses" }));
+      expect(await screen.findByText("Akses data klien disimpan.")).toBeTruthy();
+      expect(sent("/api/v1/projects/p1/members/m2/delegation")).toEqual([
+        {
+          actor: "u1",
+          body: { version: 3, groups: ["business", "staffing"], reason: "Menyiapkan IBC" },
+        },
+      ]);
+    });
+
+    it("tanpa pilihan berarti mencabut, dan tetap wajib beralasan", async () => {
+      withAccess({ "PUT /api/v1/projects/p1/members/m2/delegation": version });
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Atur akses data Anggota Contoh" }),
+      );
+      await userEvent.click(screen.getByLabelText("Profil usaha"));
+      await userEvent.type(screen.getByLabelText("Alasan"), "Tugas selesai");
+      await userEvent.click(screen.getByRole("button", { name: "Cabut akses" }));
+      expect(await screen.findByText("Akses data klien dicabut.")).toBeTruthy();
+      expect(sent("/api/v1/projects/p1/members/m2/delegation")[0]?.body.groups).toEqual([]);
+    });
+  });
 });

@@ -6,6 +6,16 @@ import { denied, openApp } from "../../../test/render-app";
 afterEach(() => vi.unstubAllEnvs());
 
 describe("pendaftaran Member", () => {
+  it("menampilkan pesan memuat yang sesuai ketika kedua jawaban belum tiba", async () => {
+    const pending = Promise.withResolvers<Response>();
+    openApp("/portal/masuk?lanjut=daftar", {
+      "GET /auth/options": () => pending.promise,
+      "GET /api/v1/public/registration": () => pending.promise,
+    });
+    expect(await screen.findByText("Memuat pendaftaran\u2026")).toBeTruthy();
+    expect(screen.getByText("Memuat pilihan masuk\u2026")).toBeTruthy();
+  });
+
   it("menampilkan status tertutup tanpa formulir atau widget", async () => {
     openApp("/portal/masuk?lanjut=daftar", {
       "GET /auth/options": () => Response.json({ data: { google: true, localUsers: [] } }),

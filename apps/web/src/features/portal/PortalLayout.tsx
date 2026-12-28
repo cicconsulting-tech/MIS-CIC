@@ -31,7 +31,7 @@ export default function PortalLayout() {
         </div>
       </header>
       <main className="mx-auto max-w-page px-4 py-6">
-        <Suspense fallback={<p role="status">Memuat halaman...</p>}>
+        <Suspense fallback={<p role="status">Memuat halaman&hellip;</p>}>
           <Outlet />
         </Suspense>
       </main>

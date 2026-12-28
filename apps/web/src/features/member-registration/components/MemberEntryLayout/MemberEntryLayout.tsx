@@ -1,22 +1,23 @@
-import { ArrowLeft, FileText, MessageCircle, Shield, Users } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, FileSearch, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { Brand } from "@/components/atoms/Brand";
+import "./member-network.css";
 
 const services = [
   {
     icon: Users,
-    title: "Pendampingan Profesional",
-    detail: "Konsultan berpengalaman siap mendampingi bisnis Anda.",
+    title: "Konsultasi Awal",
+    detail: "Diskusikan kondisi dan kebutuhan usaha bersama konsultan CIC.",
   },
   {
-    icon: Shield,
-    title: "Keamanan Informasi",
-    detail: "Lindungi data dan pahami kebutuhan kepatuhan bisnis Anda.",
+    icon: FileSearch,
+    title: "Initial Business Check",
+    detail: "Pemeriksaan awal kondisi usaha, dari SDM hingga operasional.",
   },
   {
-    icon: FileText,
-    title: "Manajemen dan Laporan",
-    detail: "Pantau perkembangan dan akses laporan dalam satu portal.",
+    icon: ClipboardCheck,
+    title: "Pre-Assessment",
+    detail: "Penilaian awal untuk menentukan prioritas pendampingan.",
   },
 ];
 
@@ -38,12 +39,6 @@ export function MemberEntryLayout({ children }: { children: ReactNode }) {
         </div>
         <footer className="mx-auto w-full max-w-md border-t border-line pt-3 text-center text-sm text-ink-soft">
           <div className="flex flex-wrap items-center justify-center gap-x-3">
-            <details className="group">
-              <summary className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-medium text-brand">
-                <MessageCircle size={17} aria-hidden="true" /> Butuh bantuan?
-              </summary>
-              <p className="mb-3">Hubungi Admin CIC jika Anda mengalami kendala masuk.</p>
-            </details>
             <a
               href="/app/masuk"
               className="inline-flex min-h-11 items-center font-medium text-brand underline"
@@ -64,15 +59,14 @@ export function MemberEntryLayout({ children }: { children: ReactNode }) {
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle,var(--color-chart-3)_1px,transparent_1.5px)] bg-size-[48px_48px] opacity-20"
+          className="member-network pointer-events-none absolute inset-0 -z-10"
         />
         <div className="mx-auto w-full max-w-3xl">
           <h2 className="font-display text-[clamp(2rem,3.25vw,3.4rem)] leading-tight font-bold">
             Solusi Keamanan &amp; Konsultasi Bisnis Terpercaya
           </h2>
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-on-brand/90">
-            Satu platform untuk menjaga keamanan data, mengelola kepatuhan, dan mendukung
-            pertumbuhan bisnis Anda.
+            Kenali kondisi usaha dan tentukan langkah berikutnya bersama konsultan bisnis CIC.
           </p>
           <ul className="mt-8 grid gap-3">
             {services.map(({ icon: Icon, title, detail }) => (

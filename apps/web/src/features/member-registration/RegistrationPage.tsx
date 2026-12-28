@@ -105,7 +105,7 @@ function JoinMemberForm({
       )}
       {submit.isError && <ErrorNotice error={submit.error} />}
       <Button type="submit" size="lg" disabled={!token || submit.isPending || submit.isSuccess}>
-        {submit.isPending ? "Mengirim..." : "Daftar Member"}
+        {submit.isPending ? "Mengirim\u2026" : "Daftar Member"}
       </Button>
     </form>
   );
@@ -165,7 +165,7 @@ export default function RegistrationPage() {
           {message}
         </p>
       )}
-      {continuing && status.isPending && <p role="status">Memuat pendaftaran?</p>}
+      {continuing && status.isPending && <p role="status">Memuat pendaftaran&hellip;</p>}
       {status.isError && <ErrorNotice error={status.error} onRetry={() => status.refetch()} />}
       {continuing && data && !form && (
         <p role="status">
@@ -188,7 +188,7 @@ export default function RegistrationPage() {
           )}
           {options.isPending && (
             <p role="status" className="text-center">
-              Memuat pilihan masuk?
+              Memuat pilihan masuk&hellip;
             </p>
           )}
           {options.data?.google && (

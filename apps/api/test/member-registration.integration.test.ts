@@ -302,8 +302,10 @@ describe("pendaftaran publik Member", () => {
   it("mengembalikan semua baris ketika audit pendaftaran gagal", async () => {
     await enable();
     const cookie = await proof();
-    await env.DB.exec(`CREATE TRIGGER fail_member_audit BEFORE INSERT ON audit_logs
-      WHEN NEW.action = 'member.registered' BEGIN SELECT RAISE(ABORT, 'fixture'); END;`);
+    await env.DB.prepare(
+      `CREATE TRIGGER fail_member_audit BEFORE INSERT ON audit_logs
+       WHEN NEW.action = 'member.registered' BEGIN SELECT RAISE(ABORT, 'fixture'); END`,
+    ).run();
     try {
       expect((await send(cookie)).status).toBe(500);
       expect(await counts()).toEqual(empty);

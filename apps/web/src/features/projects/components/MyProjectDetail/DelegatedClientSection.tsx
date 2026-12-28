@@ -7,10 +7,17 @@ import { ClientDataGroups } from "@/components/organisms/ClientDataGroups";
 import { isAccessError } from "@/session/private-data";
 import { useDelegatedClient } from "../../api";
 
+const NOTES = {
+  closed: "Hanya bagian yang dibagikan Tim Pusat kepada Anda. Pembukaannya dicatat.",
+  open: "Data ditutup otomatis lima menit sesudah dimuat.",
+  expired: "Data ditutup otomatis sesudah lima menit. Buka lagi bila masih dibutuhkan.",
+};
+
 /** Dibuka hanya bila diminta, karena setiap pembukaan dicatat. */
 export function DelegatedClientSection({ projectId }: { projectId: string }) {
   const titleId = useId();
-  const [open, setOpen] = useState(false);
+  const [state, setState] = useState<"closed" | "open" | "expired">("closed");
+  const open = state === "open";
   return (
     <section aria-labelledby={titleId} className="mt-6">
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -21,24 +28,21 @@ export function DelegatedClientSection({ projectId }: { projectId: string }) {
           variant="secondary"
           size="sm"
           aria-expanded={open}
-          onClick={() => setOpen((shown) => !shown)}
+          onClick={() => setState(open ? "closed" : "open")}
         >
           {open ? "Tutup data" : "Lihat data"}
         </Button>
       </div>
-      {open ? (
-        <ClientData projectId={projectId} />
-      ) : (
-        <p className="text-sm text-ink-soft">
-          Hanya bagian yang dibagikan Tim Pusat kepada Anda. Pembukaannya dicatat.
-        </p>
-      )}
+      <p role="status" className="mb-2.5 text-sm text-ink-soft">
+        {NOTES[state]}
+      </p>
+      {open && <ClientData projectId={projectId} onExpire={() => setState("expired")} />}
     </section>
   );
 }
 
-function ClientData({ projectId }: { projectId: string }) {
-  const client = useDelegatedClient(projectId);
+function ClientData({ projectId, onExpire }: { projectId: string; onExpire: () => void }) {
+  const client = useDelegatedClient(projectId, onExpire);
   if (client.isPending) return <LoadingSkeleton label="Memuat data klien…" rows={4} />;
   // Juga bila aksesnya dicabut selagi terbuka: data lamanya sudah dibuang dari cache.
   if (isAccessError(client.error))

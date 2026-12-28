@@ -16,6 +16,7 @@ import {
   type UpdateProject,
 } from "@cic/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useEffectEvent } from "react";
 import { apiGet, apiSend } from "@/lib/api-client";
 import {
   PRIVATE_DATA,
@@ -88,15 +89,22 @@ export function useMyProjects(search: Record<string, string>) {
   });
 }
 
+/** Data klien paling lama tampil selama ini, dihitung sejak diterima. */
+export const CLIENT_DATA_MS = 5 * 60_000;
+
 /**
  * Data klien yang didelegasikan. Setiap pembacaan diperiksa server dan dicatat, jadi dimuat hanya
  * sesudah diminta. `PRIVATE_DATA` dan `usePrivateRead` membuangnya dari cache saat bagian ini
  * ditutup, akunnya berganti, atau server menolak aksesnya.
+ *
+ * Sesudah `CLIENT_DATA_MS` datanya dibuang dan `onExpire` wajib menutup bagiannya. Batasnya tidak
+ * bergeser oleh kegiatan pengguna, juga tidak oleh pemeriksaan ulang saat tabnya dibuka lagi.
  */
-export function useDelegatedClient(projectId: string) {
+export function useDelegatedClient(projectId: string, onExpire: () => void) {
+  const queries = useQueryClient();
   const authorization = useAuthorizationKey();
   const read = usePrivateRead();
-  return useQuery({
+  const client = useQuery({
     ...PRIVATE_DATA,
     queryKey: [...PROJECTS, "client", authorization, projectId],
     queryFn: ({ queryKey, signal }) =>
@@ -109,6 +117,33 @@ export function useDelegatedClient(projectId: string) {
     select: (response) => response.data,
     enabled: authorization !== null,
   });
+
+  const expire = useEffectEvent(onExpire);
+  // Bukan `dataUpdatedAt`: nilainya maju setiap pemeriksaan ulang.
+  const hasData = client.data !== undefined;
+  useEffect(() => {
+    if (!hasData) return;
+    const queryKey = [...PROJECTS, "client", authorization, projectId];
+    const receivedAt = queries.getQueryState(queryKey)?.dataUpdatedAt ?? Date.now();
+    const close = () => {
+      // Dibuang lebih dulu, supaya kembalinya tab tidak memintanya lagi ke server.
+      queries.removeQueries({ queryKey, exact: true });
+      expire();
+    };
+    // Timer bisa tertahan selagi tabnya di belakang atau komputernya tidur.
+    const check = () => {
+      if (Date.now() >= receivedAt + CLIENT_DATA_MS) close();
+    };
+    const timer = setTimeout(close, Math.max(0, receivedAt + CLIENT_DATA_MS - Date.now()));
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("focus", check);
+    };
+  }, [hasData, authorization, projectId, queries]);
+  return client;
 }
 
 /** Klien Layak yang masih berjalan. */

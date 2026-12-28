@@ -356,6 +356,8 @@ Masa simpan alasan mengikuti kebijakan retensi data klien, yang belum ditetapkan
 - Audit `client.data-opened`: satu baris per kelompok per hari WIB, berisi pembuka, proyek, dan kelompok.
 - **Layar `/app/proyek-saya`** untuk cakupan `assigned`. Data klien dimuat hanya sesudah tombol Lihat data ditekan, supaya catatannya berarti. Ditutup, akun berganti, atau akses ditolak: datanya dibuang dari layar dan cache. Tanpa polling; layar yang terbuka memeriksa ulang saat tabnya dibuka lagi.
 
+- **Tutup otomatis lima menit, syarat rilis (disetujui pemilik proyek 28 Desember 2026).** Dihitung sejak data pertama kali diterima di pembukaan itu. Kegiatan pengguna dan pemeriksaan ulang tidak memperpanjangnya. Sesudahnya layar dan cache dibersihkan, juga saat tab kembali aktif bila timernya tertahan. Membuka lagi selalu memeriksa akses di server. Jadi data yang sudah tampil bertahan paling lama lima menit sesudah akses dicabut selama browser-nya berjalan, dan yang sudah disalin tidak bisa ditarik.
+
 **Belum diputuskan (bagian Q-57):** apakah penerima delegasi boleh melihat **nama usaha dan nama proyek**. Sampai itu keduanya tidak dikirim, jadi konsultan mengenali proyeknya dari kode.
 
 ## 5. Matriks izin

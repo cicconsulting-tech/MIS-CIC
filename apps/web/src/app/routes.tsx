@@ -10,6 +10,7 @@ import { AppLayout } from "./AppLayout";
 const AuditLogsPage = lazy(() => import("../features/audit-logs/AuditLogsPage"));
 const ClientsPage = lazy(() => import("../features/clients/ClientsPage"));
 const ConsultantsPage = lazy(() => import("../features/consultants/ConsultantsPage"));
+const RegistrationPage = lazy(() => import("../features/member-registration/RegistrationPage"));
 const PortalLayout = lazy(() => import("../features/portal/PortalLayout"));
 const DevicesPage = lazy(() => import("../features/devices/DevicesPage"));
 const HomePage = lazy(() => import("../features/home/HomePage"));
@@ -42,6 +43,7 @@ const crashed = (
 
 export const routes: RouteObject[] = [
   { path: "/app/masuk", element: <LoginPage />, errorElement: crashed },
+  { path: "/portal/daftar", element: <RegistrationPage />, errorElement: crashed },
   { path: "/portal/masuk", element: <LoginPage door="member" />, errorElement: crashed },
   {
     path: "/portal",

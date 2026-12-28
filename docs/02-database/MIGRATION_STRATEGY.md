@@ -23,9 +23,10 @@
 | `0008_client_notes_permissions.sql` | izin catatan klien, terpisah dari kontak pemilik | 4 |
 | `0009_client_integrity.sql` | sepuluh trigger tambahan untuk klien, riwayat tahap, dan daftar tahap (tinjauan P4-03) | 4 |
 | `0010_client_followup_rules.sql` | Aturan follow up: satu aktif per klien, alasan tanpa jadwal, dan penghentian | 4 |
-| `0011_members.sql` (rencana) | realm peran, members, consent_records, member_registration, member_onboarding, member_registration_attempts, peran dan izin member | 4 |
-| `0012_projects.sql` | projects, project_roles, project_members, client_delegations, client_delegation_groups, client_access_days, izin proyek. **Digabung sesudah `0011`** | 6, sebagian |
-| `0013_consultation_requests.sql` (rencana) | programs, consultation_requests, `clients.member_id` | 4 |
+| `0011_members.sql` | realm peran, members, consent_records, member_registration, member_onboarding, member_registration_attempts, peran dan izin member | 4 |
+| `0012_projects.sql` | projects, project_roles, project_members, client_delegations, client_delegation_groups, client_access_days, izin proyek | 6, sebagian |
+| `0013_delegation_endings.sql` (rencana) | trigger yang mencabut delegasi saat klien berhenti, akun nonaktif, atau profil konsultan diarsipkan | 6, sebagian |
+| `consultation_requests` (rencana, nomor bebas berikutnya) | programs, consultation_requests, `clients.member_id` | 4 |
 | Menyusul sesuai fitur | app_settings, files (beserta `consultants.photo_file_id`), import_jobs bila dibutuhkan | 3–5 |
 | `documents_and_outbox` | documents, document_versions, document_downloads, integration_jobs, integration_tokens, notifications | 5 |
 | Sisa Ruang Proyek | project_tasks, task_comments, task_files, drive_permissions, personal_todos | 6 |

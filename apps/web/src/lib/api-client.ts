@@ -21,6 +21,7 @@ type RequestOptions = {
   body?: unknown;
   headers?: Record<string, string>;
   signal?: AbortSignal;
+  receiveHeaders?: (headers: Headers) => void;
   /** Status selain 2xx yang tetap berisi data, misalnya 503 pada health check. */
   acceptStatus?: number[];
 };
@@ -45,6 +46,7 @@ async function request(path: string, options: RequestOptions): Promise<unknown> 
     throw new ApiError("Tidak bisa terhubung ke server. Periksa koneksi internet.", 0, "NETWORK");
   }
 
+  if (response.ok) options.receiveHeaders?.(response.headers);
   if (response.status === 204) return undefined;
   const payload: unknown = await response.json().catch(() => null);
   if (response.ok || acceptStatus.includes(response.status)) return payload;
@@ -78,7 +80,7 @@ export async function apiGet<T>(
 export async function apiGetUnbound<T>(
   path: string,
   schema: Schema<T>,
-  options: Pick<RequestOptions, "signal" | "acceptStatus"> = {},
+  options: Pick<RequestOptions, "signal" | "acceptStatus" | "receiveHeaders" | "headers"> = {},
 ): Promise<T> {
   return schema.parse(await request(`/api/v1${path}`, options));
 }

@@ -17,6 +17,11 @@ import { log } from "../../../platform/logging/logger";
 import type { GoogleLogin, GoogleProfile, LoginChallenge } from "../application/ports";
 import type { LoginResult } from "../application/sessions";
 import { hashToken, randomToken } from "../application/tokens";
+import {
+  clearMemberProof,
+  type RegistrationServices,
+  writeMemberProof,
+} from "./member-registration.routes";
 import { clearSessionToken, readSessionToken, writeSessionToken } from "./session-cookie";
 
 export type AuthServices = {
@@ -55,6 +60,7 @@ async function takeChallenge(c: Context): Promise<(LoginChallenge & { door: Real
 /** Semua route di file ini publik, karena dipakai sebelum login. */
 export function createAuthRoutes(
   services: (env: Env, request: Request) => AuthServices,
+  registration?: (env: Env, request: Request) => RegistrationServices,
 ): Hono<HttpEnv> {
   const authServices = (c: Context<HttpEnv>) => services(c.env, c.req.raw);
   const hidden = () => new NotFoundError("Alamat yang diminta tidak ditemukan.");
@@ -119,8 +125,20 @@ export function createAuthRoutes(
         return failed(c, "gangguan", door);
       }
       const result = await loginWithGoogle(profile, door);
-      if (!result.ok) return failed(c, result.reason, door);
+      if (!result.ok) {
+        if (door === "member" && result.reason === "pendaftaran-ditutup" && registration) {
+          const outcome = await registration(c.env, c.req.raw).begin(profile);
+          if ("reason" in outcome) {
+            clearMemberProof(c);
+            return failed(c, outcome.reason, door);
+          }
+          writeMemberProof(c, outcome.token);
+          return c.redirect("/portal/daftar");
+        }
+        return failed(c, result.reason, door);
+      }
       writeSessionToken(c, result.token);
+      clearMemberProof(c);
       return c.redirect(home(door));
     })
     .post(
@@ -137,12 +155,14 @@ export function createAuthRoutes(
           throw hidden();
         }
         writeSessionToken(c, await local.login(userId, door));
+        clearMemberProof(c);
         return c.body(null, 204);
       },
     )
     .post("/logout", async (c) => {
       const token = readSessionToken(c);
       if (token) await authServices(c).logout(token);
+      clearMemberProof(c);
       clearSessionToken(c);
       return c.body(null, 204);
     });

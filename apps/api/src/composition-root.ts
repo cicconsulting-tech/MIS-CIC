@@ -1,3 +1,4 @@
+import { memberConsentTexts } from "@cic/contracts";
 import { isLocalRequest, loadConfig } from "./config/config";
 import { uuidV7 } from "./kernel/uuid-v7";
 import { createListAuditLogs } from "./modules/audit/application/list-audit-logs";
@@ -85,6 +86,7 @@ import type { ConsultantServices } from "./modules/consultants/presentation/cons
 import type { ConsultantImportServices } from "./modules/consultants/presentation/import.routes";
 import type { OwnProfileServices } from "./modules/consultants/presentation/own-profile.routes";
 import { createDeviceServices } from "./modules/identity/application/devices";
+import { createMemberRegistration } from "./modules/identity/application/member-registration";
 import {
   createLoginAsLocalUser,
   createLoginWithGoogle,
@@ -94,9 +96,11 @@ import {
 } from "./modules/identity/application/sessions";
 import { createCreateUser, createUpdateUser } from "./modules/identity/application/users";
 import { deviceSummary } from "./modules/identity/domain/device";
+import { D1MemberRegistration } from "./modules/identity/infrastructure/d1-member-registration";
 import { D1SessionRepository } from "./modules/identity/infrastructure/d1-session-repository";
 import { D1UserRepository } from "./modules/identity/infrastructure/d1-user-repository";
 import { GoogleOAuthLogin } from "./modules/identity/infrastructure/google-login";
+import { createTurnstileVerifier } from "./modules/identity/infrastructure/turnstile";
 import type { AuthServices } from "./modules/identity/presentation/auth.routes";
 import type { IdentityServices } from "./modules/identity/presentation/identity.routes";
 import { readSessionToken } from "./modules/identity/presentation/session-cookie";
@@ -161,6 +165,25 @@ export function authServices(env: Env, request: Request): AuthServices {
       : null,
     logout: createLogout(deps),
   };
+}
+
+export function registrationServices(env: Env, request: Request) {
+  const settings: Env & { TURNSTILE_SECRET?: string; MEMBER_REGISTRATION_APPROVED?: string } = env;
+  const approved = settings.MEMBER_REGISTRATION_APPROVED === "true";
+  const verify =
+    approved && settings.TURNSTILE_SECRET
+      ? createTurnstileVerifier(settings.TURNSTILE_SECRET, new URL(request.url).hostname)
+      : null;
+  return createMemberRegistration({
+    store: new D1MemberRegistration(env.DB),
+    regions: new D1RegionRepository(env.DB),
+    consents: memberConsentTexts,
+    verify,
+    approved,
+    now,
+    newId: uuidV7,
+    userAgent: deviceSummary(request.headers.get("User-Agent")),
+  });
 }
 
 export function identityServices(env: Env): IdentityServices {

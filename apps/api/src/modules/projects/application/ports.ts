@@ -49,6 +49,8 @@ export interface ProjectWriter {
   isReadyForAssessment(clientId: string): Promise<boolean>;
   /** Calon yang tidak memenuhi syarat perannya. */
   findIneligible(candidates: readonly Candidate[]): Promise<Candidate[]>;
+  /** Benar bila akun, peran, dan profil konsultannya masih sah, walau sedang tidak bersedia. */
+  canStayAsConsultant(userId: string): Promise<boolean>;
   findState(id: string): Promise<ProjectState | null>;
   create(project: NewProject, actor: Actor): Promise<SavedProject>;
   update(

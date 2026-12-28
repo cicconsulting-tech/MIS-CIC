@@ -19,7 +19,7 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap se
 | 0, 2A, 3 | Selesai. Phase 3: impor dan ekspor untuk pekerjaan belum diizinkan |
 | 1, 2, 2B | Bagian yang dibutuhkan selesai; sisanya di [arsip](PROGRESS_ARCHIVE.md) |
 | 4 Member, Klien, dan CRM | P4-01 sampai P4-07 Integrated; P4-08A dan P4-09 Deployed, belum Verified; P4-10 ditunda; P4-15 Integrated, tanpa member baru; P4-11 sampai P4-14 belum dimulai |
-| 6 Ruang Proyek | Sebagian, di [Sprint Member dan Proyek](SPRINT_MEMBER_PROJECT.md): P6-01 dalam tinjauan, digabung sesudah P4-11 (`0011`). P6-02 dan P6-03 menyusul |
+| 6 Ruang Proyek | Sebagian, di [Sprint Member dan Proyek](SPRINT_MEMBER_PROJECT.md): P4-11, P4-12, dan P6-01 sudah digabung dan belum dipasang. P6-02 dimulai dari kontraknya |
 | 5, 7 sampai 11 | Belum dimulai |
 | R | Pemeriksaannya berlaku untuk EOR tanpa dikurangi; belum terpenuhi |
 

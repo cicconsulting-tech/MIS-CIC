@@ -8,7 +8,7 @@ import {
 } from "../../../kernel/app-error";
 import { assertDelegates } from "../domain/project";
 import { createChange } from "./change-project";
-import type { DelegationStore, ProjectWriter } from "./ports";
+import type { DelegationStore, ProjectWriter, Target } from "./ports";
 
 type Dependencies = {
   projects: ProjectWriter;
@@ -39,12 +39,12 @@ export function createSetDelegation({ projects, delegations, newId, now }: Depen
       // Urutannya tetap, supaya catatan sebelum dan sesudahnya mudah dibandingkan.
       const groups = delegableGroupSchema.options.filter((group) => wanted.includes(group));
       const { userId } = seat;
-      const before = await check(delegations, projectId, userId, groups);
+      const before = await check(delegations, target, userId, groups);
       try {
         await delegations.replace(target, { id: newId(), userId, before, groups, reason }, actor);
       } catch (error) {
         // Keadaannya berubah sesudah diperiksa: pemeriksaan ulang menyebut alasan yang tepat.
-        if (error instanceof StaleVersionError) await check(delegations, projectId, userId, groups);
+        if (error instanceof StaleVersionError) await check(delegations, target, userId, groups);
         throw error;
       }
     });
@@ -53,11 +53,13 @@ export function createSetDelegation({ projects, delegations, newId, now }: Depen
 /** Mengembalikan kelompok yang sekarang berlaku. */
 async function check(
   delegations: DelegationStore,
-  projectId: string,
+  { id, version }: Target,
   userId: string,
   groups: readonly DelegableGroup[],
 ): Promise<DelegableGroup[]> {
-  const context = await delegations.findContext(projectId, userId);
+  const context = await delegations.findContext(id, userId);
+  // Didahului perubahan lain, mungkin yang sama persis: 409, bukan "tidak ada yang berubah".
+  if (context.version !== version) throw new StaleVersionError();
   if (sameGroups(context.current, groups))
     throw new ValidationError({
       groups: groups.length > 0 ? "Aksesnya sudah seperti ini." : "Orang ini memang tanpa akses.",

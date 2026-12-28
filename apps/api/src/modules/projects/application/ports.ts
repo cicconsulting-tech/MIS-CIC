@@ -17,7 +17,7 @@ export interface ProjectReader {
   find(
     id: string,
     viewer: Viewer,
-    sees: { manages: boolean; delegates: boolean },
+    sees: { manages: boolean; delegates: boolean; at: number },
   ): Promise<ProjectDetail | null>;
   listReadyClients(q: string): Promise<{ id: string; code: string; businessName: string }[]>;
   listCandidates(role: ProjectRole, q: string): Promise<CandidateOption[]>;
@@ -99,6 +99,12 @@ export interface DelegationStore {
   findContext(
     projectId: string,
     userId: string,
-  ): Promise<{ current: DelegableGroup[]; clientIsClosed: boolean; recipientIsValid: boolean }>;
+  ): Promise<{
+    /** Versi proyek pada saat yang sama dengan isian lainnya. */
+    version: number;
+    current: DelegableGroup[];
+    clientIsClosed: boolean;
+    recipientIsValid: boolean;
+  }>;
   replace(target: Target, change: DelegationChange, actor: Actor): Promise<void>;
 }

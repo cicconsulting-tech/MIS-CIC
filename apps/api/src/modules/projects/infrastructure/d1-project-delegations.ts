@@ -21,14 +21,15 @@ export class D1ProjectDelegations implements DelegationStore {
         .bind(projectId, userId),
       this.db
         .prepare(
-          `SELECT (SELECT ${CLIENT_IS_CLOSED} FROM projects p JOIN clients c ON c.id = p.client_id
-               WHERE p.id = ?) AS closed,
-             EXISTS (SELECT 1 FROM users u WHERE u.id = ? AND ${VALID_CONSULTANT}) AS valid`,
+          `SELECT p.version, ${CLIENT_IS_CLOSED} AS closed,
+             EXISTS (SELECT 1 FROM users u WHERE u.id = ? AND ${VALID_CONSULTANT}) AS valid
+           FROM projects p JOIN clients c ON c.id = p.client_id WHERE p.id = ?`,
         )
-        .bind(projectId, userId),
+        .bind(userId, projectId),
     ]);
-    const found = state?.results[0] as { closed: number; valid: number };
+    const found = state?.results[0] as { version: number; closed: number; valid: number };
     return {
+      version: found.version,
       current: ((groups?.results ?? []) as { name: DelegableGroup }[]).map(({ name }) => name),
       clientIsClosed: found.closed === 1,
       recipientIsValid: found.valid === 1,

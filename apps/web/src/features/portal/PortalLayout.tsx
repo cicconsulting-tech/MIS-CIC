@@ -15,6 +15,12 @@ export default function PortalLayout() {
             <Link to="/portal" className="text-brand underline">
               Beranda
             </Link>
+            <Link
+              to="/portal/profil"
+              className="inline-flex min-h-11 items-center text-brand underline"
+            >
+              Profil
+            </Link>
             <Link to="/portal/perangkat" className="text-brand underline">
               Perangkat masuk
             </Link>

@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import type { RouteObject } from "react-router";
+import { Navigate, type RouteObject } from "react-router";
 import { Button } from "@/components/atoms/Button";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { RequirePermission } from "@/session/RequirePermission";
@@ -12,6 +12,8 @@ const ClientsPage = lazy(() => import("../features/clients/ClientsPage"));
 const ConsultantsPage = lazy(() => import("../features/consultants/ConsultantsPage"));
 const RegistrationPage = lazy(() => import("../features/member-registration/RegistrationPage"));
 const PortalLayout = lazy(() => import("../features/portal/PortalLayout"));
+const MemberProfilePage = lazy(() => import("../features/portal/MemberProfilePage"));
+const MemberHome = lazy(() => import("../features/portal/MemberHome"));
 const DevicesPage = lazy(() => import("../features/devices/DevicesPage"));
 const HomePage = lazy(() => import("../features/home/HomePage"));
 const LoginPage = lazy(() => import("../features/login/LoginPage"));
@@ -43,8 +45,8 @@ const crashed = (
 
 export const routes: RouteObject[] = [
   { path: "/app/masuk", element: <LoginPage />, errorElement: crashed },
-  { path: "/portal/daftar", element: <RegistrationPage />, errorElement: crashed },
-  { path: "/portal/masuk", element: <LoginPage door="member" />, errorElement: crashed },
+  { path: "/portal/daftar", element: <Navigate to="/portal/masuk?lanjut=daftar" replace /> },
+  { path: "/portal/masuk", element: <RegistrationPage />, errorElement: crashed },
   {
     path: "/portal",
     element: (
@@ -56,7 +58,8 @@ export const routes: RouteObject[] = [
     ),
     errorElement: crashed,
     children: [
-      { index: true, element: <PageHeader title="Portal Member" /> },
+      { index: true, element: <MemberHome /> },
+      { path: "profil", element: <MemberProfilePage /> },
       { path: "perangkat", element: <DevicesPage /> },
       { path: "*", element: notFound },
     ],

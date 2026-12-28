@@ -133,7 +133,7 @@ export function createAuthRoutes(
             return failed(c, outcome.reason, door);
           }
           writeMemberProof(c, outcome.token);
-          return c.redirect("/portal/daftar");
+          return c.redirect("/portal/masuk?lanjut=daftar");
         }
         return failed(c, result.reason, door);
       }

@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import {
   EXPECTED_ACTOR_HEADER,
+  memberProfileResponseSchema,
   meResponseSchema,
   publicRegistrationResponseSchema,
   REQUEST_MAX_BYTES,
@@ -9,10 +10,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
 import { authServices } from "../src/composition-root";
 import { uuidV7 } from "../src/kernel/uuid-v7";
+import { requireCompleteMemberProfile } from "../src/modules/identity/application/member-profile";
 import { createMemberRegistration } from "../src/modules/identity/application/member-registration";
 import type { GoogleProfile } from "../src/modules/identity/application/ports";
 import { D1MemberRegistration } from "../src/modules/identity/infrastructure/d1-member-registration";
-import { D1RegionRepository } from "../src/modules/master-data/infrastructure/d1-region-repository";
 import { addUser, clearIdentity } from "./fixtures";
 
 let approved: boolean;
@@ -30,7 +31,6 @@ const app = createApp({
   registrationServices: (bindings) =>
     createMemberRegistration({
       store: new D1MemberRegistration(bindings.DB),
-      regions: new D1RegionRepository(bindings.DB),
       consents: [{ version: "fixture-v1", body: "Teks persetujuan sintetis." }],
       approved,
       verify: () => challenge(),
@@ -44,11 +44,6 @@ const contexts = new Map<string, string>();
 const signup = "/api/v1/public/members";
 const input = {
   name: "Member Contoh",
-  phoneE164: "+6281200000001",
-  cityCode: "3201",
-  districtName: "Kecamatan Contoh",
-  businessName: "Usaha Contoh",
-  businessSectorOptionId: "sector-reg",
   consentVersion: "fixture-v1",
   consent: true,
   turnstileToken: "fixture",
@@ -80,7 +75,7 @@ async function oauth() {
 }
 async function proof() {
   const response = await oauth();
-  expect(response.headers.get("Location")).toBe("/portal/daftar");
+  expect(response.headers.get("Location")).toBe("/portal/masuk?lanjut=daftar");
   const cookie = fromCookie(response, "__Host-cic_member_onboarding=");
   expect(cookie).toBeTruthy();
   const page = await call(registration, { headers: { Cookie: cookie } });
@@ -162,7 +157,7 @@ describe("pendaftaran publik Member", () => {
       isOpen: true,
       form: {
         email: profile.email,
-        cities: expect.arrayContaining([expect.objectContaining({ code: "3201" })]),
+        googleName: null,
       },
     });
     for (const path of ["/api/v1/me", "/api/v1/regions/provinces", "/api/v1/admin/users"])
@@ -214,6 +209,111 @@ describe("pendaftaran publik Member", () => {
       email: null,
     });
     expect((await oauth()).headers.get("Location")).toBe("/portal");
+  });
+
+  it("menggunakan nama Google terverifikasi dan membuat profil minimum", async () => {
+    await enable();
+    profile.name = "  Nama Google Contoh  ";
+    const cookie = await proof();
+    expect((await send(cookie)).status).toBe(400);
+    const { name: _, ...minimal } = input;
+    const response = await send(cookie, minimal);
+    expect(response.status).toBe(201);
+    const {
+      data: { id },
+    } = await response.json<{ data: { id: string } }>();
+    const row = await env.DB.prepare(
+      "SELECT m.id,m.list_key,m.city_code,m.district_name,m.business_name,u.full_name,u.phone_e164 FROM members m JOIN users u ON u.id=m.user_id",
+    ).first();
+    expect(row).toEqual({
+      id,
+      list_key: expect.stringMatching(/^[a-f0-9]{32}$/),
+      city_code: null,
+      district_name: null,
+      business_name: null,
+      full_name: "Nama Google Contoh",
+      phone_e164: null,
+    });
+    expect(await env.DB.prepare("SELECT google_name FROM member_onboarding").first()).toEqual({
+      google_name: null,
+    });
+  });
+
+  it("mewajibkan nama fallback ketika nama Google tidak valid", async () => {
+    await enable();
+    profile.name = " ";
+    const cookie = await proof();
+    const { name: _, ...minimal } = input;
+    expect((await send(cookie, minimal)).status).toBe(400);
+    expect(await counts()).toEqual(empty);
+    expect((await send(cookie)).status).toBe(201);
+  });
+
+  it("mengubah profil sendiri tanpa mengganti ID, list_key, atau email", async () => {
+    await enable();
+    const response = await send(await proof());
+    const session = fromCookie(response, "__Host-cic_session=");
+    const me = meResponseSchema.parse(
+      await (await call("/api/v1/me", { headers: { Cookie: session } })).json(),
+    );
+    const path = "/api/v1/portal/profile";
+    const headers = {
+      Cookie: session,
+      [EXPECTED_ACTOR_HEADER]: me.data.id,
+      "Content-Type": "application/json",
+    };
+    const before = await env.DB.prepare("SELECT id,list_key FROM members").first();
+    const original = await call(path, { headers });
+    expect(original.headers.get("Cache-Control")).toBe("no-store");
+    const initial = memberProfileResponseSchema.parse(await original.json()).data;
+    expect(initial).toMatchObject({ complete: false, phoneE164: null, cityCode: null, version: 1 });
+    expect(() => requireCompleteMemberProfile(initial)).toThrow(/Lengkapi profil dasar/);
+    const update = (data: object, actor = me.data.id) =>
+      call(path, {
+        method: "PATCH",
+        headers: { ...headers, [EXPECTED_ACTOR_HEADER]: actor },
+        body: JSON.stringify(data),
+      });
+    const patch = {
+      name: "Nama Lengkap",
+      phoneE164: "+6281200000001",
+      provinceCode: "32",
+      cityCode: "3201",
+      districtName: null,
+      version: 1,
+    };
+    expect((await update(patch, "akun-lain")).status).toBe(409);
+    expect((await update({ ...patch, email: "lain@example.test" })).status).toBe(400);
+    expect((await update({ ...patch, provinceCode: "31" })).status).toBe(400);
+    const saved = await update(patch);
+    expect(saved.status).toBe(200);
+    const updated = memberProfileResponseSchema.parse(await saved.json()).data;
+    expect(updated).toMatchObject({
+      complete: true,
+      email: profile.email,
+      districtName: null,
+      version: 2,
+    });
+    expect(() => requireCompleteMemberProfile(updated)).not.toThrow();
+    expect((await update(patch)).status).toBe(409);
+    expect(await env.DB.prepare("SELECT id,list_key FROM members").first()).toEqual(before);
+  });
+
+  it("mengembalikan semua baris ketika audit pendaftaran gagal", async () => {
+    await enable();
+    const cookie = await proof();
+    await env.DB.exec(`CREATE TRIGGER fail_member_audit BEFORE INSERT ON audit_logs
+      WHEN NEW.action = 'member.registered' BEGIN SELECT RAISE(ABORT, 'fixture'); END;`);
+    try {
+      expect((await send(cookie)).status).toBe(500);
+      expect(await counts()).toEqual(empty);
+      expect(await env.DB.prepare("SELECT used_at FROM member_onboarding").first()).toEqual({
+        used_at: null,
+      });
+    } finally {
+      await env.DB.exec("DROP TRIGGER fail_member_audit");
+    }
+    expect((await send(cookie)).status).toBe(201);
   });
 
   it("menghitung isian tidak sah dan tidak memulai ulang kuota saat bukti diganti", async () => {

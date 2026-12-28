@@ -69,7 +69,12 @@ export class GoogleOAuthLogin implements GoogleLogin {
       });
       const claims = claimsSchema.parse(payload);
       if (claims.nonce !== challenge.nonce) throw new Error("Nonce tidak cocok");
-      return { sub: claims.sub, email: claims.email, hostedDomain: claims.hd || null };
+      return {
+        sub: claims.sub,
+        email: claims.email,
+        hostedDomain: claims.hd || null,
+        ...(typeof payload.name === "string" && { name: payload.name }),
+      };
     } catch (error) {
       throw new ExternalServiceError("Login Google gagal diperiksa.", { cause: error });
     }

@@ -123,13 +123,18 @@ const GROUPS: {
   },
 };
 
+export const clientGroupColumns = (groups: readonly FieldGroup[]): string =>
+  groups.map((group) => GROUPS[group].columns).join(", ");
+export const readClientGroups = (row: Row, groups: readonly FieldGroup[]): ClientDetail["groups"] =>
+  Object.fromEntries(groups.map((group) => [group, GROUPS[group].read(row)]));
+
 export class D1ClientReader implements ClientReader {
   constructor(private readonly db: D1Database) {}
 
   async findDetail(id: string, groups: readonly FieldGroup[]): Promise<ClientDetail | null> {
     const row = await this.db
       .prepare(
-        `SELECT c.id, c.version, ${groups.map((group) => GROUPS[group].columns).join(", ")}
+        `SELECT c.id, c.version, ${clientGroupColumns(groups)}
          FROM clients c JOIN crm_stages s ON s.id = c.crm_stage_id
          WHERE c.id = ? LIMIT 1`,
       )
@@ -139,7 +144,7 @@ export class D1ClientReader implements ClientReader {
     return {
       id: String(row.id),
       version: Number(row.version),
-      groups: Object.fromEntries(groups.map((group) => [group, GROUPS[group].read(row)])),
+      groups: readClientGroups(row, groups),
     };
   }
 

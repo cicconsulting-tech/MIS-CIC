@@ -1,10 +1,12 @@
 import {
   type AddProjectMember,
+  assignedProjectPageSchema,
   type ChangeProjectLead,
   type ChangeProjectStatus,
   type CreateProject,
   centralProjectPageSchema,
   createProjectResponseSchema,
+  delegatedClientResponseSchema,
   type ProjectRole,
   projectDetailResponseSchema,
   projectFormOptionsResponseSchema,
@@ -14,6 +16,7 @@ import {
   type UpdateProject,
 } from "@cic/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useEffectEvent } from "react";
 import { apiGet, apiSend } from "@/lib/api-client";
 import {
   PRIVATE_DATA,
@@ -25,6 +28,7 @@ import {
 const PROJECTS = ["projects"];
 const LIST = [...PROJECTS, "list"];
 const DETAIL = [...PROJECTS, "detail"];
+const MINE = [...PROJECTS, "mine"];
 
 /** Layar Tim Pusat. Jawaban dengan cakupan lain ditolak skemanya. */
 export function useProjects(search: Record<string, string>) {
@@ -63,6 +67,83 @@ export function useProject(id: string) {
     select: (response) => response.data,
     enabled: authorization !== null,
   });
+}
+
+/** Proyek yang diikuti. Jawaban yang membawa data Tim Pusat ditolak skemanya. */
+export function useMyProjects(search: Record<string, string>) {
+  const authorization = useAuthorizationKey();
+  const read = usePrivateRead();
+  return useQuery({
+    ...PRIVATE_DATA,
+    queryKey: [...MINE, authorization, search],
+    queryFn: ({ queryKey, signal }) =>
+      read(queryKey, (headers) =>
+        apiGet(`/projects?${new URLSearchParams(search)}`, assignedProjectPageSchema, {
+          headers,
+          signal,
+        }),
+      ),
+    placeholderData: (previous, last) =>
+      last?.queryKey[MINE.length] === authorization ? previous : undefined,
+    enabled: authorization !== null,
+  });
+}
+
+/** Data klien paling lama tampil selama ini, dihitung sejak diterima. */
+export const CLIENT_DATA_MS = 5 * 60_000;
+
+/**
+ * Data klien yang didelegasikan. Setiap pembacaan diperiksa server dan dicatat, jadi dimuat hanya
+ * sesudah diminta. `PRIVATE_DATA` dan `usePrivateRead` membuangnya dari cache saat bagian ini
+ * ditutup, akunnya berganti, atau server menolak aksesnya.
+ *
+ * Sesudah `CLIENT_DATA_MS` datanya dibuang dan `onExpire` wajib menutup bagiannya. Batasnya tidak
+ * bergeser oleh kegiatan pengguna, juga tidak oleh pemeriksaan ulang saat tabnya dibuka lagi.
+ */
+export function useDelegatedClient(projectId: string, onExpire: () => void) {
+  const queries = useQueryClient();
+  const authorization = useAuthorizationKey();
+  const read = usePrivateRead();
+  const client = useQuery({
+    ...PRIVATE_DATA,
+    queryKey: [...PROJECTS, "client", authorization, projectId],
+    queryFn: ({ queryKey, signal }) =>
+      read(queryKey, (headers) =>
+        apiGet(`/projects/${encodeURIComponent(projectId)}/client`, delegatedClientResponseSchema, {
+          headers,
+          signal,
+        }),
+      ),
+    select: (response) => response.data,
+    enabled: authorization !== null,
+  });
+
+  const expire = useEffectEvent(onExpire);
+  // Bukan `dataUpdatedAt`: nilainya maju setiap pemeriksaan ulang.
+  const hasData = client.data !== undefined;
+  useEffect(() => {
+    if (!hasData) return;
+    const queryKey = [...PROJECTS, "client", authorization, projectId];
+    const receivedAt = queries.getQueryState(queryKey)?.dataUpdatedAt ?? Date.now();
+    const close = () => {
+      // Dibuang lebih dulu, supaya kembalinya tab tidak memintanya lagi ke server.
+      queries.removeQueries({ queryKey, exact: true });
+      expire();
+    };
+    // Timer bisa tertahan selagi tabnya di belakang atau komputernya tidur.
+    const check = () => {
+      if (Date.now() >= receivedAt + CLIENT_DATA_MS) close();
+    };
+    const timer = setTimeout(close, Math.max(0, receivedAt + CLIENT_DATA_MS - Date.now()));
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("focus", check);
+    };
+  }, [hasData, authorization, projectId, queries]);
+  return client;
 }
 
 /** Klien Layak yang masih berjalan. */

@@ -171,7 +171,7 @@ Sesudah Google membuktikan identitasnya, pintu member memutuskan:
 | Keadaan | Hasil |
 |---|---|
 | Akun member yang sah | Sesi baru, dengan aturan penautan yang sudah ada |
-| ID Google cocok dengan satu akun, emailnya dengan akun lain | Ditolak di kedua pintu dengan pesan umum, tanpa sesi atau bukti pendaftaran (AUTH-02) |
+| ID Google cocok dengan satu akun, emailnya dengan akun lain | Ditolak di kedua pintu dengan jawaban yang sama seperti akun tak dikenal, tanpa sesi atau bukti pendaftaran. Alasannya hanya di audit (AUTH-02) |
 | Akun internal | Ditolak dengan arahan ke pintu internal, hanya bila ID Google-nya cocok atau Google menjamin emailnya. Selain itu dianggap belum terdaftar. Pintu internal berlaku sebaliknya |
 | Belum terdaftar, pendaftaran tertutup | Diberi tahu pendaftaran tertutup. Tidak ada yang ditulis |
 | Belum terdaftar, email tidak dijamin Google | Ditolak dengan penjelasan. Tidak ada yang ditulis |
@@ -432,7 +432,7 @@ Selama P6-05 ditahan, hanya pemegang `projects.manage` yang mengelola. **Diusulk
 | M15 | `0011` lalu `0012` berjalan dari nol dan di atas `0010` berisi data; peran internal yang ada tidak berubah | Test |
 | M16 | Beberapa member bernama sama dengan waktu daftar berbeda, termasuk yang ID-nya sengaja berurutan: urutan Marketing persis mengikuti `list_key`, dan melewati batas halaman tanpa baris hilang atau ganda. `list_key` bukan turunan ID atau waktu, dan tidak bisa diubah | Test |
 | M17 | Istilah pencarian, nama, WA, dan email sintetis tidak muncul di catatan server untuk `/members/search` yang berhasil dan yang gagal: 400, 401, 403, 409, 413, dan 500. Pesan galatnya juga tidak mengulang isiannya | Test |
-| M18 | ID Google akun A dengan email akun B ditolak di kedua pintu, di realm yang sama maupun berbeda, juga bila akun B dibuat atau ditautkan di tengah login. Tidak ada sesi, bukti pendaftaran, atau perubahan akun; auditnya tanpa email, ID Google, dan token | Test |
+| M18 | ID Google akun A dengan email akun B ditolak di kedua pintu, di realm yang sama maupun berbeda, juga bila akun B dibuat atau ditautkan di tengah login. Browser tidak bisa membedakannya dari akun tak dikenal, baik emailnya dijamin Google maupun tidak, dan baik pendaftaran terbuka maupun tertutup. Tidak ada sesi, bukti pendaftaran, atau perubahan akun; auditnya tanpa email, ID Google, dan token | Test |
 | P1 | 50 proyek yang dibuat bersamaan punya kode berurutan tanpa celah; kirim ulang tidak membuat proyek kedua | Test |
 | P2 | Selalu tepat satu ketua aktif; konsultan tidak bersedia tidak bisa dipilih, dan yang sudah bekerja tetap tampil (BR-06) | V5 |
 | P3 | Konsultan hanya melihat proyeknya dan kelompok data yang dicentang; lainnya 404 atau tidak ada di jawaban | V6 |

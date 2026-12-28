@@ -6,7 +6,7 @@
 
 | Modul | Tanggung jawab | Tabel yang dimiliki | Tingkat |
 |---|---|---|---|
-| identity | Login, sesi, pengguna, peran, persetujuan data | users, roles, role_permissions, user_roles, sessions, consent_records | Penuh |
+| identity | Login, sesi, pengguna, peran, persetujuan data | users, members, roles, role_permissions, user_roles, sessions, consent_records | Penuh |
 | audit | Mencatat dan menampilkan riwayat | audit_logs | Ringan |
 | master-data | Wilayah, pilihan, setelan, kolom tambahan, filter tersimpan, nomor urut | provinces, cities, master_options, app_settings, custom_field_definitions, saved_filters, number_sequences | Ringan |
 | notifications | Lonceng, pengumuman, to-do | notifications, announcements, announcement_provinces, personal_todos | Ringan |
@@ -14,7 +14,7 @@
 | consultants | Profil dan ketersediaan umum konsultan | consultants, consultant_options, consultant_service_areas | Penuh |
 | programs | Program, versi alur, checklist | programs, program_versions, workflow_stages, workflow_transitions, qa_checklist_items | Penuh |
 | client-access | Delegasi klien | client_delegations, client_delegation_groups | Penuh |
-| clients | Member, klien, CRM, follow up, pengajuan | members, clients, crm_stages, client_stage_history, client_followups, intake_sources, consultation_requests | Penuh |
+| clients | Klien, CRM, follow up, pengajuan | clients, crm_stages, client_stage_history, client_followups, intake_sources, consultation_requests | Penuh |
 | projects | Ruang Proyek, anggota, tugas | projects, project_members, project_tasks, task_comments, task_files, task_templates | Penuh |
 | assignments | Penugasan, submit, QA, hasil untuk klien | assignments, assignment_members, assignment_stage_history, assessment_submissions, submission_files, qa_reviews, qa_review_items, client_results | Penuh |
 | scheduling | Shift, ketersediaan, rapat, notulensi | consultation_shifts, consultant_availability, meetings, meeting_participants, booking_slots, meeting_minutes, meeting_minute_items, meeting_minute_files | Penuh |

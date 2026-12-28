@@ -14,6 +14,7 @@ const RegistrationPage = lazy(() => import("../features/member-registration/Regi
 const PortalLayout = lazy(() => import("../features/portal/PortalLayout"));
 const MemberProfilePage = lazy(() => import("../features/portal/MemberProfilePage"));
 const MemberHome = lazy(() => import("../features/portal/MemberHome"));
+const MembersPage = lazy(() => import("../features/members/MembersPage"));
 const DevicesPage = lazy(() => import("../features/devices/DevicesPage"));
 const HomePage = lazy(() => import("../features/home/HomePage"));
 const LoginPage = lazy(() => import("../features/login/LoginPage"));
@@ -103,6 +104,10 @@ export const routes: RouteObject[] = [
           { path: "klien/:id?", element: <ClientsPage /> },
           { path: "crm/:id?", element: <CrmPage /> },
         ],
+      },
+      {
+        element: <RequirePermission permission="members.read" scope="all" />,
+        children: [{ path: "member", element: <MembersPage /> }],
       },
       {
         element: <RequirePermission permission="projects.read" scope="all" />,

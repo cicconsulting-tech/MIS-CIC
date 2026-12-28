@@ -71,6 +71,8 @@ P6-04 dan P6-05 menyusul sesudah keputusannya ada, dan tidak menahan akhir sprin
 
 **Penyimpangan, 27 Desember 2026:** PR #155 (`0012`) digabung pukul 13.34 WIB, satu menit **sebelum** PR #156 (`0011`), dan keduanya sebelum verdict tinjauan silang. Tidak ada dampak pada data: belum ada lingkungan yang dipasangi keduanya, dan pemasangan mengikuti nomor berkas. Diperiksa pada `47011f6` dengan data sintetis: pemasangan baru `0001` sampai `0012` dan upgrade `0010` → `0011` → `0012` menghasilkan skema yang sama, tanpa perubahan data, peran, atau izin lama, dan tanpa pelanggaran foreign key. Kedua migration tidak diubah.
 
+**Pengecualian review, 28 Desember 2026:** pemilik proyek menyetujui PR #164 digabung pada `657849d` tanpa verdict independen Codex pada SHA itu. Dasarnya delta GO Codex di `be6fa9b`, [verifikasi kesetaraan](https://github.com/coreisecconsulting/MIS-CIC/pull/164#issuecomment-8139257369) oleh penulisnya, dan check wajib yang lulus. Hanya untuk PR dan SHA itu; aturan tinjauan silang di [GIT_WORKFLOW](../05-development/GIT_WORKFLOW.md) tidak berubah.
+
 **Nomor migration:** `0011` Codex, `0012` Claude, `0013` untuk P6-02 (Claude), `0014_minimal_member_profile.sql` untuk revisi P4-12 (Codex, PR #167), dan `0015` dicadangkan untuk pengajuan konsultasi (P4-14). `0013` dan `0014` tidak saling bergantung, jadi tidak saling menunggu. Cadangan yang tidak dipakai dilepas integrator. Koreksi sesudah digabung memakai nomor berikutnya yang dibagikan integrator. Migration yang sudah digabung tidak pernah diubah, jadi `0011` memuat semua yang dibutuhkan P4-11 sampai P4-13.
 
 ## 3. Skema database

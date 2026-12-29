@@ -9,6 +9,7 @@ import type { ClientWriter, NewClient, SavedClient } from "../application/ports"
 import type { ClientReferences, ReferenceDetails } from "../domain/selection";
 import { stageId } from "../domain/stages";
 import {
+  CLIENT_SEQUENCE,
   COLUMN_OF,
   DETAIL_FIELDS,
   REFERENCES_STILL_VALID,
@@ -16,7 +17,6 @@ import {
   wantedOptions,
 } from "./client-columns";
 
-const SEQUENCE = "client";
 const SAME_PHONE_LIMIT = 5;
 
 export class D1ClientWriter implements ClientWriter {
@@ -80,7 +80,7 @@ export class D1ClientWriter implements ClientWriter {
   ): Promise<SavedClient> {
     const at = client.createdAt;
     const work = new D1UnitOfWork(this.db)
-      .add(incrementSequence(this.db, SEQUENCE))
+      .add(incrementSequence(this.db, CLIENT_SEQUENCE))
       // Kode dibaca dari nomor yang baru dinaikkan di batch yang sama. Tanpa baris yang masuk
       // (rujukan tidak lagi sah), penjaganya membatalkan seluruh batch.
       .addVersioned(
@@ -98,7 +98,7 @@ export class D1ClientWriter implements ClientWriter {
             client.createdBy,
             at,
             at,
-            SEQUENCE,
+            CLIENT_SEQUENCE,
             ...referenceArgs(client),
           ),
       )

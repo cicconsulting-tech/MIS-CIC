@@ -6,6 +6,7 @@ import { D1UnitOfWork } from "../../../platform/database/d1-unit-of-work";
 import type { ClientStageState, ClientStageStore, StageHistory } from "../application/ports";
 import type { StageEntry } from "../domain/client";
 import { type StageKey, stageId } from "../domain/stages";
+import { actorLabel } from "./client-columns";
 
 const HISTORY_LIMIT = 100;
 
@@ -65,7 +66,7 @@ export class D1ClientStages implements ClientStageStore {
         .prepare(
           `SELECT h.id, f.key AS from_key, f.label AS from_label, t.key AS to_key,
              t.label AS to_label, h.changed_at, ${withReason ? "h.reason," : ""}
-             (SELECT full_name FROM users WHERE id = h.changed_by) AS changed_by
+             ${actorLabel("h.changed_by")} AS changed_by
            FROM client_stage_history h
            JOIN crm_stages t ON t.id = h.to_stage_id
            LEFT JOIN crm_stages f ON f.id = h.from_stage_id

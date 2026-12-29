@@ -2,6 +2,16 @@ import { ACTIVE_CENTRAL_USER } from "../../identity/public";
 import type { ClientDetails } from "../domain/client";
 import { OPTION_FIELDS, OPTION_SETS, type ReferenceDetails } from "../domain/selection";
 
+/** Nomor urut kode klien, sama untuk klien dari Tim Pusat maupun dari member. */
+export const CLIENT_SEQUENCE = "client";
+
+/**
+ * Nama pelaku untuk ditampilkan bersama data klien. Nama member adalah nama pemiliknya, dan tidak
+ * semua yang melihat riwayat boleh melihat identitas pemilik.
+ */
+export const actorLabel = (column: string) =>
+  `(SELECT CASE realm WHEN 'member' THEN 'Member' ELSE full_name END FROM users WHERE id = ${column})`;
+
 /**
  * Satu-satunya kolom yang diisi orang. Kode, tahap, pembuat, waktu, dan alasan tidak lanjut tidak
  * ada di sini, jadi tidak bisa ikut ditulis lewat menambah atau mengubah.

@@ -128,7 +128,10 @@ describe("setiap pembacaan dan penulisan terikat pada pengguna yang membuka laya
       userId: "u",
       name: "Member",
       realm: "member",
-      permissions: new Map([["portal.profile", "own"]]),
+      permissions: new Map([
+        ["portal.profile", "own"],
+        ["portal.requests", "own"],
+      ]),
     }),
   });
 

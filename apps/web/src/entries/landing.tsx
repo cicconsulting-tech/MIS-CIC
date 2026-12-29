@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { LandingPage } from "@/features/landing/LandingPage";
-import type { LandingPreview } from "@/features/landing/landing.types";
+import type { LandingDirectorySource, LandingPreview } from "@/features/landing/landing.types";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Elemen #root tidak ada");
@@ -15,10 +15,17 @@ const preview: Promise<LandingPreview | undefined> =
     ? import("@/features/landing/fixtures/preview").then((module) => module.landingPreview)
     : Promise.resolve(undefined);
 
-void preview.then((data) => {
+const directory: Promise<LandingDirectorySource | undefined> =
+  import.meta.env.DEV && import.meta.env.MODE === "directory-mock"
+    ? import("@/features/landing/fixtures/directory-mock").then(
+        (module) => module.mockDirectorySource,
+      )
+    : Promise.resolve(undefined);
+
+void Promise.all([preview, directory]).then(([data, directorySource]) => {
   createRoot(root).render(
     <StrictMode>
-      <LandingPage preview={data} />
+      <LandingPage preview={data} directorySource={directorySource} />
     </StrictMode>,
   );
 });

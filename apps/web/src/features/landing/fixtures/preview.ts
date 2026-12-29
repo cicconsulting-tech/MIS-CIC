@@ -8,7 +8,7 @@ import {
   Store,
   Warehouse,
 } from "lucide-react";
-import indonesiaMap from "../assets/indonesia-provinces.svg?url";
+import { consultantMap } from "../consultant-map";
 import { publicContact } from "../contact";
 import type { LandingPreview } from "../landing.types";
 
@@ -273,11 +273,7 @@ export const landingPreview: LandingPreview = {
       { name: "Konsultan Contoh AN", place: "Metro, Lampung", expertise: ["Operasional"] },
     ],
     note: "Nama dan profil konsultan di atas adalah contoh.",
-    map: {
-      url: indonesiaMap,
-      credit: "Peta: geoBoundaries, © kontributor OpenStreetMap, batas provinsi 2017.",
-      creditHref: "https://www.openstreetmap.org/copyright",
-    },
+    map: consultantMap,
   },
   callToAction: {
     title: "Siap Menata Bisnis Anda Sesuai Syariah?",

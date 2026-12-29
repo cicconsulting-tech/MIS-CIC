@@ -12,5 +12,6 @@ export {
   updateAccountContact,
 } from "./infrastructure/account-statements";
 export { ACTIVE_CENTRAL_USER } from "./infrastructure/central-user";
+export { CONSENTING_MEMBER } from "./infrastructure/consenting-member";
 /** Hanya untuk mengikat operasi bertahap ke satu sesi. Jangan disimpan, dicatat, atau dikirim. */
 export { readSessionToken } from "./presentation/session-cookie";

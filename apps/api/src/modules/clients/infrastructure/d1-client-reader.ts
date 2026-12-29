@@ -2,6 +2,7 @@ import type { ClientDetail, ClientFormOptions, OptionSet } from "@cic/contracts"
 import { ACTIVE_CENTRAL_USER } from "../../identity/public";
 import type { ClientReader } from "../application/ports";
 import type { FieldGroup } from "../domain/fields";
+import { actorLabel } from "./client-columns";
 
 const FORM_OPTION_LIMIT = 500;
 const PIC_LIMIT = 200;
@@ -109,7 +110,7 @@ const GROUPS: {
   },
   origin: {
     columns: `c.code, s.key AS stage_key, s.label AS stage_label, s.client_status,
-      (SELECT full_name FROM users WHERE id = c.created_by) AS created_by_name,
+      ${actorLabel("c.created_by")} AS created_by_name,
       c.created_at, c.updated_at, c.archived_at`,
     read: (row) => ({
       code: String(row.code),

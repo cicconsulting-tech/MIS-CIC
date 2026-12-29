@@ -58,7 +58,7 @@ Parameter seragam: `page`, `pageSize` (10, 25, 50), `q`, `sort=name:asc`, dan fi
 | Saya | `GET /me`, `GET /me/sessions`, `DELETE /me/sessions/{id}`, `DELETE /me/sessions` (keluar dari semua perangkat), `GET, POST, PATCH /me/todos`, `GET /me/earnings`, `GET, PATCH /me/consultant-profile`, `PUT /me/consultant-profile/availability` (bagian 11) |
 | Publik | `GET /public/landing`, `GET /public/consultants`, `POST /public/members`, `GET, POST /public/forms/{token}` |
 | Konsultan | `POST /consultants`, `POST /consultants/link`, `GET /consultants/linkable-users?q=`, `GET /consultants/form-options`, `GET /consultants`, `GET /consultants/filter-options`, `GET /consultants/{id}` (bagian 11); `PATCH /consultants/{id}`, `POST /consultants/{id}/archive`, `POST /consultants/{id}/restore`, `POST /consultants/export`, `POST /consultants/import` |
-| Member | `POST /members/search`, `GET /members/filter-options`, `POST /members/{id}/disable`, `POST /members/{id}/enable`, `GET, PATCH /portal/profile` |
+| Member | `POST /members/search`, `GET /members/filter-options`, `POST /members/{id}/disable`, `POST /members/{id}/enable`, `GET, PATCH /portal/profile`, `GET, POST /portal/requests` (bagian 17) |
 | Klien | `POST /clients`, `POST /clients/search`, `GET, PATCH /clients/{id}`, `POST /clients/{id}/archive`, `POST /clients/{id}/restore`, `POST /clients/{id}/stage`, `GET, POST /clients/{id}/followups`, `POST /clients/{id}/followups/{followUpId}/complete`, `GET, POST /clients/{id}/delegations`, `DELETE /delegations/{id}` |
 | Proyek | `GET, POST /projects`, `GET /projects/form-options`, `GET /projects/member-options`, `GET, PATCH /projects/{id}`, `POST /projects/{id}/status`, `POST /projects/{id}/members`, `POST /projects/{id}/members/{memberId}/remove`, `POST /projects/{id}/lead`, `PUT /projects/{id}/members/{memberId}/delegation`, `GET /projects/{id}/client` (bagian 16). Rencana: tugas |
 | Penugasan | `GET, POST /assignments`, `GET /assignments/{id}`, `POST /assignments/{id}/transitions`, `POST /assignments/{id}/submissions`, `POST /submissions/{id}/lead-approval`, `POST /submissions/{id}/review` |
@@ -231,3 +231,13 @@ Kontrak lengkapnya di [SPRINT_MEMBER_PROJECT bagian 4B](../06-planning/SPRINT_ME
 
 - `PUT /projects/{id}/members/{memberId}/delegation` (P6-02) membutuhkan `clients.delegate`: `{ version, groups, reason }`. Isinya menggantikan seluruh akses orang itu; kosong berarti mencabut. Penerima QA, akun yang tidak sah, dan klien berhenti 422; isian yang tidak mengubah apa pun 400. `members[].delegation` di rincian hanya untuk pemegang izin itu.
 - `GET /projects/{id}/client` (P6-03) membutuhkan `projects.read` dan delegasi milik orang itu: `{ groups }`, hanya kelompok yang didelegasikan. Selain itu 404. Pembukaannya dicatat sekali per hari per kelompok, di batch yang sama dengan pembacaannya.
+
+## 17. Pengajuan konsultasi (2B)
+
+Izin `portal.requests` cakupan `own`; pemiliknya selalu dari sesi. Bentuknya di `packages/contracts/src/consultation-requests.ts`.
+
+- `GET /portal/requests`: layanan, `formVersion`, langkah (`step`), dan paling banyak 50 pengajuan miliknya, tanpa jawabannya. `formVersion` null berarti pengajuan tertutup, dan selalu begitu di production.
+- `POST /portal/requests`: 201 `created`, atau 200 `existing` untuk `requestId` yang sama.
+- 400 `VALIDATION_FAILED`: `fields` memakai kunci pertanyaan, atau `programKey`. Bentuk isian yang salah memakai `answers.<kunci>`.
+- 409 `CONFLICT`: versi formulir berganti. 422 `BUSINESS_RULE`: pengajuan tertutup, profil dasar belum lengkap, atau tanpa persetujuan data yang berlaku.
+- Pengajuan pertama membuat satu klien di Lead masuk dengan nama usaha, pemilik, WA, dan kota saja. Audit `consultation-request.created` hanya memuat layanannya.

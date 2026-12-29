@@ -3,6 +3,7 @@ import type {
   Page,
   ProjectDetail,
   ProjectListQuery,
+  ProjectMemberOptionsQuery,
   ProjectPage,
 } from "@cic/contracts";
 import type { Actor } from "../../../kernel/actor";
@@ -20,7 +21,7 @@ export interface ProjectReader {
     sees: { manages: boolean; delegates: boolean; at: number },
   ): Promise<ProjectDetail | null>;
   listReadyClients(q: string): Promise<{ id: string; code: string; businessName: string }[]>;
-  listCandidates(role: ProjectRole, q: string): Promise<CandidateOption[]>;
+  listCandidates(query: ProjectMemberOptionsQuery): Promise<CandidateOption[]>;
 }
 export type CandidateOption = { userId: string; name: string; origin: "central" | "regional" };
 export type { Page };

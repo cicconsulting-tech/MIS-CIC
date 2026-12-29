@@ -51,6 +51,15 @@ const open = (
       Response.json({
         data: { clients: [{ id: "c1", code: "CIC-C-0001", businessName: "Usaha Contoh" }] },
       }),
+    "GET /api/v1/consultants/filter-options": () =>
+      Response.json({
+        data: [
+          { id: "e1", set: "expertise", label: "Keuangan Syariah" },
+          { id: "s1", set: "class_origin", label: "Kelas Contoh" },
+        ],
+      }),
+    "GET /api/v1/regions/provinces": () =>
+      Response.json({ data: [{ code: "32", name: "Jawa Barat" }] }),
     "GET /api/v1/projects/member-options": () =>
       Response.json({ data: [{ userId: "k1", name: "Konsultan Satu", origin: "regional" }] }),
     ...replies,
@@ -194,6 +203,61 @@ describe("Proyek", () => {
       version: 3,
       userId: "k1",
       previousLead: "leave",
+    });
+  });
+
+  describe("saringan pemilih konsultan", () => {
+    const asked = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.map(([url]) => new URL(String(url), "http://contoh.test"))
+        .filter(({ pathname }) => pathname === "/api/v1/projects/member-options")
+        .map(({ searchParams }) => Object.fromEntries(searchParams));
+
+    it("expertise dan wilayah tugas dikirim bersama, dan pilihan orangnya tetap", async () => {
+      open("/app/proyek", {
+        "GET /api/v1/projects/member-options": () => {
+          return Response.json({
+            data: asked().at(-1)?.province
+              ? []
+              : [{ userId: "k1", name: "Konsultan Satu", origin: "regional" }],
+          });
+        },
+      });
+      await userEvent.click(await screen.findByRole("button", { name: "Proyek" }));
+      await screen.findByRole("option", { name: "Konsultan Satu (Daerah)" });
+      expect(asked().at(-1)).toEqual({ role: "lead", q: "" });
+      const expertise = screen.getByLabelText("Expertise");
+      await within(expertise).findByRole("option", { name: "Keuangan Syariah" });
+      expect(within(expertise).queryByRole("option", { name: "Kelas Contoh" })).toBeNull();
+      await userEvent.selectOptions(screen.getByLabelText("Ketua"), "k1");
+      await userEvent.selectOptions(expertise, "e1");
+      await screen.findByRole("option", { name: "Jawa Barat" });
+      await userEvent.selectOptions(screen.getByLabelText("Wilayah tugas"), "32");
+      await waitFor(() =>
+        expect(asked().at(-1)).toEqual({ role: "lead", q: "", expertise: "e1", province: "32" }),
+      );
+      expect((screen.getByLabelText("Ketua") as HTMLSelectElement).value).toBe("k1");
+    });
+
+    it("peran QA tidak punya saringan, dan tidak mengirim yang sempat dipilih", async () => {
+      open("/app/proyek/p1");
+      await userEvent.click(await screen.findByRole("button", { name: "Tambah anggota" }));
+      await screen.findByRole("option", { name: "Keuangan Syariah" });
+      await userEvent.selectOptions(screen.getByLabelText("Expertise"), "e1");
+      await userEvent.selectOptions(screen.getByLabelText("Peran"), "qa");
+      expect(screen.queryByLabelText("Expertise")).toBeNull();
+      expect(screen.queryByLabelText("Wilayah tugas")).toBeNull();
+      await waitFor(() => expect(asked().at(-1)).toEqual({ role: "qa", q: "" }));
+    });
+
+    it("daftar expertise gagal dimuat: ada penjelasan, dan orangnya tetap bisa dipilih", async () => {
+      open("/app/proyek", {
+        "GET /api/v1/consultants/filter-options": () => denied(500, "INTERNAL", "Gagal memuat."),
+      });
+      await userEvent.click(await screen.findByRole("button", { name: "Proyek" }));
+      expect(await screen.findByRole("alert")).toBeTruthy();
+      expect(await screen.findByRole("option", { name: "Konsultan Satu (Daerah)" })).toBeTruthy();
     });
   });
 

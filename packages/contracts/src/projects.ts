@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { activeDelegationSchema } from "./delegations";
 import { listQuerySchema, pageSchema } from "./list";
+import { provinceCodeSchema } from "./regions";
 import { visibleText } from "./text";
 
 /** Pendampingan (`engagement`) ditolak server dengan 422 sampai P6-04. */
@@ -203,10 +204,20 @@ export const projectFormOptionsResponseSchema = z.object({
     ),
   }),
 });
-export const projectMemberOptionsQuerySchema = z.strictObject({
-  role: projectRoleSchema,
-  q: optionSearch,
-});
+export const projectMemberOptionsQuerySchema = z
+  .strictObject({
+    role: projectRoleSchema,
+    q: optionSearch,
+    /** ID pilihan expertise. */
+    expertise: z.string().max(100).default(""),
+    /** Provinsi di wilayah tugas konsultan, bukan domisilinya. */
+    province: provinceCodeSchema.or(z.literal("")).default(""),
+  })
+  .refine(({ role, expertise, province }) => role !== "qa" || (!expertise && !province), {
+    message: "Expertise dan wilayah tugas hanya untuk memilih konsultan.",
+    path: ["role"],
+  });
+export type ProjectMemberOptionsQuery = z.infer<typeof projectMemberOptionsQuerySchema>;
 /** Tanpa WA, email, maupun catatan. */
 export const projectMemberOptionsResponseSchema = z.object({
   data: z.array(

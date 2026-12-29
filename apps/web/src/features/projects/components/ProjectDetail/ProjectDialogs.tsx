@@ -16,9 +16,8 @@ import {
   TextAreaField,
   TextField,
 } from "@/components/molecules/FormField";
-import { useProjectCandidates } from "../../api";
 import { groupLabels, statusLabels } from "../../labels";
-import { OptionPicker } from "../OptionPicker";
+import { ConsultantPicker } from "../ConsultantPicker";
 import { ActionDialog } from "./ActionDialog";
 
 /** Versinya dari saat dibuka, supaya perubahan orang lain tidak tertimpa tanpa terlihat. */
@@ -119,9 +118,7 @@ const memberRoles = [
 
 export function AddMemberDialog({ project, version, onClose }: Props) {
   const [role, setRole] = useState<"consultant" | "qa">("consultant");
-  const [search, setSearch] = useState("");
   const [person, setPerson] = useState<Choice | null>(null);
-  const candidates = useProjectCandidates(role, search);
   return (
     <ActionDialog
       projectId={project.id}
@@ -144,13 +141,11 @@ export function AddMemberDialog({ project, version, onClose }: Props) {
           setPerson(null);
         }}
       />
-      <OptionPicker
+      <ConsultantPicker
+        projectRole={role}
         label="Orang"
         searchLabel="Cari nama"
         hint="Menjadi anggota tidak membuka data klien."
-        options={candidates}
-        search={search}
-        onSearch={setSearch}
         value={person}
         onChange={setPerson}
       />
@@ -159,10 +154,8 @@ export function AddMemberDialog({ project, version, onClose }: Props) {
 }
 
 export function ChangeLeadDialog({ project, version, onClose }: Props) {
-  const [search, setSearch] = useState("");
   const [person, setPerson] = useState<Choice | null>(null);
   const [previousLead, setPreviousLead] = useState<"consultant" | "leave">("consultant");
-  const candidates = useProjectCandidates("lead", search);
   return (
     <ActionDialog
       projectId={project.id}
@@ -176,12 +169,10 @@ export function ChangeLeadDialog({ project, version, onClose }: Props) {
           : "Pilih ketua yang baru."
       }
     >
-      <OptionPicker
+      <ConsultantPicker
+        projectRole="lead"
         label="Ketua baru"
         searchLabel="Cari konsultan yang bersedia"
-        options={candidates}
-        search={search}
-        onSearch={setSearch}
         value={person}
         onChange={setPerson}
       />

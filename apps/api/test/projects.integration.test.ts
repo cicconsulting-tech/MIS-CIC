@@ -282,6 +282,61 @@ describe("pilihan formulir", () => {
     ]);
     expect(await people("qa")).toEqual([{ userId: "qa", name: "Nama qa", origin: "central" }]);
   });
+
+  it("menyaring konsultan menurut expertise dan wilayah tugas, bukan domisili", async () => {
+    await env.DB.batch([
+      ...["keuangan", "sdm"].map((id) =>
+        sql(
+          `INSERT INTO master_options (id, set_key, code, label, created_at, updated_at)
+           VALUES (?, 'expertise', ?, ?, 0, 0)`,
+          id,
+          id,
+          id,
+        ),
+      ),
+      ...[
+        ["k2", "keuangan"],
+        ["k3", "keuangan"],
+        ["k3", "sdm"],
+        ["sibuk", "keuangan"],
+      ].map(([user, option]) =>
+        sql("INSERT INTO consultant_options VALUES (?, ?)", `profil-${user}`, option),
+      ),
+      // Domisili semuanya di provinsi 32.
+      ...[
+        ["k2", "31"],
+        ["k3", "33"],
+        ["sibuk", "31"],
+      ].map(([user, province]) =>
+        sql("INSERT INTO consultant_service_areas VALUES (?, ?)", `profil-${user}`, province),
+      ),
+    ]);
+    const ask = (query: string, role: Role = "operations") =>
+      request(role, "GET", `/projects/member-options?${query}`);
+    const found = async (query: string) =>
+      ((await (await ask(query)).json()) as { data: { userId: string }[] }).data
+        .map(({ userId }) => userId)
+        .sort();
+    for (const role of ["lead", "consultant"]) {
+      // Yang tidak bersedia tetap tidak muncul walau cocok.
+      expect(await found(`role=${role}&expertise=keuangan`)).toEqual(["k2", "k3"]);
+      expect(await found(`role=${role}&province=31`)).toEqual(["k2"]);
+      expect(await found(`role=${role}&province=32`)).toEqual([]);
+      expect(await found(`role=${role}&expertise=sdm&province=31`)).toEqual([]);
+      expect(await found(`role=${role}&expertise=sdm&province=33&q=k3`)).toEqual(["k3"]);
+      expect(await found(`role=${role}&expertise=tidak-ada`)).toEqual([]);
+    }
+    const [person] = ((await (await ask("role=lead&province=31")).json()) as { data: object[] })
+      .data;
+    expect(Object.keys(person ?? {}).sort()).toEqual(["name", "origin", "userId"]);
+    for (const query of [
+      "role=qa&expertise=sdm",
+      "role=qa&province=31",
+      "role=lead&province=Jabar",
+    ])
+      expect((await ask(query)).status).toBe(400);
+    expect((await ask("role=lead&expertise=sdm", "marketing")).status).toBe(403);
+  });
 });
 
 describe("mengubah proyek", () => {

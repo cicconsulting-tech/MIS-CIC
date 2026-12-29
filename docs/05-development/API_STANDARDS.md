@@ -224,6 +224,7 @@ Kontrak lengkapnya di [SPRINT_MEMBER_PROJECT bagian 4B](../06-planning/SPRINT_ME
 
 - `GET /projects` dan `GET /projects/{id}` membutuhkan `projects.read`. Jawabannya membawa `scope`. Cakupan `assigned` hanya memuat proyek yang diikuti, tanpa klien, nama proyek, dan alasan status; di luar itu 404. `clientId` darinya 403, dan `q` hanya mencari kode.
 - Semua penulisan dan pilihan formulir membutuhkan `projects.manage`, membawa `version` proyek, dan menjawab `{ version }` yang baru. Versi usang 409, proyek tertutup 422.
+- `GET /projects/member-options` menerima `role`, `q`, `expertise` (ID pilihan), dan `province` (wilayah tugas, bukan domisili). Dua yang terakhir digabung dengan "dan", dan 400 untuk `role=qa`.
 - `POST /projects` membawa `requestId`: 201 `created`, atau 200 `existing`. Jenis `engagement` 422 sampai P6-04.
 - Klien dan calon yang tidak memenuhi syarat ditolak 400 di isiannya, dan diperiksa lagi di dalam batch penyimpanan.
 - Ketua hanya bisa diganti: `/remove` untuk ketua dijawab 422.

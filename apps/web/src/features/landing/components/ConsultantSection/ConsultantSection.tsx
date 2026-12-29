@@ -58,7 +58,7 @@ export function ConsultantSection({ directory }: { directory: ConsultantDirector
         <SectionHeading
           id="konsultan-title"
           eyebrow="KONSULTAN KAMI"
-          title="Konsultan di seluruh Indonesia"
+          title="Jaringan Konsultan di Seluruh Indonesia"
         />
         <div className="mt-8 grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <div className={`${cardClass} flex min-w-0 flex-col p-2.5`}>
@@ -73,6 +73,7 @@ export function ConsultantSection({ directory }: { directory: ConsultantDirector
           </div>
           <div className={`${cardClass} flex flex-col p-4 sm:p-5`}>
             <h3 className="font-display text-lg font-bold text-ink">Daerah Terbanyak</h3>
+            <p className="mt-1 text-small text-ink-soft">Dihitung dari profil di direktori ini.</p>
             <div className="mt-2 mb-4">
               {topRegions.map(([name, count]) => (
                 <button

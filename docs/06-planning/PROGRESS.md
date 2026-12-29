@@ -2,7 +2,7 @@
 
 Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap sesi kerja. Histori, keputusan lama, dan buktinya ada di [PROGRESS_ARCHIVE](PROGRESS_ARCHIVE.md); dibaca hanya bila dibutuhkan. Arti status ada di [GIT_WORKFLOW bagian 8](../05-development/GIT_WORKFLOW.md#8-status-pekerjaan).
 
-**Diperbarui:** 28 Desember 2026
+**Diperbarui:** 29 Desember 2026
 
 ## Fokus
 
@@ -13,6 +13,8 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap se
 **[Sprint EOR-01](SPRINT_EOR_01.md):** **Deployed, belum Verified**: P4-08A, TD-08 beserta penutupan impor/ekspor, TD-18, dan P4-09 dengan migration `0010`. Bagian otomatis Batch UAT M1 lulus; sisanya masuk Batch UAT gabungan.
 
 **Production Readiness Sprint:** perbaikan halaman kosong sesudah pergantian versi (PR-03) serta latihan backup, migration `0011`–`0014`, dan rollback (PR-04) menunggu tinjauan independen. P4-14 belum dimulai.
+
+**[Sprint LP-01](SPRINT_LP_01.md):** peningkatan tampilan landing page, hanya web, tanpa API atau migration. Bagian Claude dan Codex disatukan di `feature/landing-lp-01`; menunggu regresi penuh Codex, lalu satu Pull Request. Angka, klaim, mitra, kontak, dan profil konsultan (Q-04) tetap hanya di mode demo.
 
 ## Fase
 

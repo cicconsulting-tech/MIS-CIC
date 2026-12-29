@@ -185,6 +185,8 @@ Halaman memakai komponen bersama yang sudah ada. **Tidak ada komponen bersama ba
 
 ## 9. Phase 2B.4B — landing page publik (23 Desember 2026, tampilan disetujui pemilik proyek)
 
+> Sebagian diganti oleh [bagian 12, Sprint LP-01](#12-sprint-lp-01-landing-page-29-desember-2026-menunggu-tinjauan): susunan, komponen, dan tampilannya. Aturan dua mode, logo, peta, dan butir persetujuan di sini tetap berlaku.
+
 Acuan visual terbaru: landing page yang diekstrak pemilik proyek dari prototipe HTML (disimpan privat di luar repository, tidak di-commit). Ekstraksi itu sama dengan `landing()` prototipe dalam keadaan semua bagian tampil dan pendaftaran terbuka.
 
 ### Dua mode
@@ -315,3 +317,23 @@ Mengikuti dua gambar acuan pemilik proyek, yang disimpan di luar repository. Ala
 - Tab tidak tampil di langkah persetujuan pendaftaran.
 - Tombol Masuk di landing page menuju `/portal/masuk`.
 - Tidak ditampilkan karena belum disahkan: kebijakan privasi, ketentuan, kontak Admin, SLA, dan klaim compliance.
+
+## 12. Sprint LP-01: landing page (29 Desember 2026, menunggu tinjauan)
+
+Aturan isi dan pembagian file: [SPRINT_LP_01](../06-planning/SPRINT_LP_01.md). `LandingPage` menerima satu bentuk isi, `LandingContent`, dari `content.ts` atau `fixtures/preview.ts`; bagian tanpa data tidak digambar.
+
+| Komponen (`features/landing/components/`) | Isi | Halaman biasa |
+|---|---|---|
+| `LandingHeader` | Bilah mengambang; menu lewat tombol di 960 px ke bawah, tertutup dengan Escape | Profil, Alur, Layanan, Kontak, Masuk |
+| `HeroSection` (`StatCard`) | Judul dengan penutup bergradien, logo resmi, tiga kartu angka | Tanpa kartu angka |
+| `TrustedPartners` | Pita mitra | Tidak tampil |
+| `AboutSection` (`JourneyTimeline`) | Tentang, keunggulan, alur bernomor dari `journey.steps` | Tanpa keunggulan dan rincian tahap |
+| `ServicesSection` (`ServiceCard`) | Kartu layanan dengan ikon dan aksen | Butir dari teks lama; tanpa label dan tombol |
+| `ImpactSection` | Kartu angka, kutipan, catatan | Tidak tampil |
+| `ConsultantSection` (`ConsultantMap`, `ConsultantCard`) | Peta yang bisa dipilih, ranking, filter keahlian dan provinsi, paling banyak delapan kartu | Tidak tampil (Q-04) |
+| `ContactSection` (`ContactDetails`) | Panel ajakan dan kontak | Keterangan "belum dibuka", tanpa kontak |
+| `LandingFooter` | Merek, tautan bagian, pintu masuk | Tampil |
+
+- **Dipakai bersama di landing:** `SectionHeading`, `IconTile`, `Chip`, dan `styles.ts` (jarak bagian, latar biru tua, kartu, tombol ajakan).
+- **Komponen aplikasi:** hanya `Brand` yang bertambah, yaitu `tone="light"` untuk latar gelap; bawaannya tidak berubah. `Button`, `Select`, dan `Avatar` dipakai apa adanya. Tidak ada token atau dependency baru.
+- **Berbeda dari gambar acuan:** tombol oranye lebih tua agar teks putihnya terbaca; tanpa ikon media sosial dan formulir langganan karena akun dan fiturnya belum ada; klaim "Terakreditasi" dan "500+" tidak dibuat.

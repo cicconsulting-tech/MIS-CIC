@@ -93,7 +93,7 @@ describe("landing page publik", () => {
     expect(screen.getByRole("contentinfo").textContent).toMatch(/© \d{4} CORe ISEC Consulting$/);
     // Angka dampak, profil konsultan, dan kontak menunggu Phase 9 serta persetujuan pemilik proyek.
     expect(screen.queryByText(/WhatsApp|@|\+62/)).toBeNull();
-    expect(screen.queryByRole("heading", { name: /Dampak|Konsultan di seluruh/i })).toBeNull();
+    expect(screen.queryByRole("heading", { name: /Dampak|Jaringan Konsultan/i })).toBeNull();
     // Klaim dan mitra pada gambar acuan belum disetujui.
     expect(screen.queryByText(/terakreditasi|dipercaya|100%|paling diminati|contoh/i)).toBeNull();
     expect(screen.queryByRole("list", { name: "Angka ringkas" })).toBeNull();

@@ -41,7 +41,7 @@ function provincesFor(shape: Shape) {
 }
 
 function fill(count: number, max: number) {
-  if (!count) return "var(--color-brand-soft)";
+  if (!count) return "color-mix(in srgb, var(--color-chart-6) 45%, var(--color-surface))";
   return `color-mix(in srgb, var(--color-brand) ${Math.round(55 + (count / max) * 45)}%, var(--color-brand-bright))`;
 }
 

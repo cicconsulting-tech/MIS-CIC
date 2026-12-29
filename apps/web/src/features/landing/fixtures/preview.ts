@@ -116,6 +116,7 @@ export const landingPreview: LandingPreview = {
       },
     ],
   },
+  // `consultants` dan `provinces` sama dengan isi direktori di bawah; dijaga preview.test.tsx.
   statistics: { businesses: 6, projects: 3, consultants: 40, provinces: 13 },
   impact: {
     note: "Angka contoh untuk demo, bukan data CORe ISEC.",
@@ -125,30 +126,6 @@ export const landingPreview: LandingPreview = {
     },
   },
   consultants: {
-    // Kunci: kode provinsi dua digit.
-    provinceCounts: {
-      "52": 2, // Nusa Tenggara Barat
-      "34": 4, // DI Yogyakarta
-      "33": 3, // Jawa Tengah
-      "36": 4, // Banten
-      "35": 4, // Jawa Timur
-      "73": 1, // Sulawesi Selatan
-      "31": 1, // DKI Jakarta
-      "32": 4, // Jawa Barat
-      "14": 4, // Riau
-      "12": 2, // Sumatera Utara
-      "13": 5, // Sumatera Barat
-      "18": 5, // Lampung
-      "64": 1, // Kalimantan Timur
-    },
-    topRegions: [
-      { name: "Sumatera Barat", count: 5 },
-      { name: "Lampung", count: 5 },
-      { name: "Jawa Timur", count: 4 },
-      { name: "DI Yogyakarta", count: 4 },
-      { name: "Riau", count: 4 },
-      { name: "Jawa Barat", count: 4 },
-    ],
     expertise: [
       "Keuangan Syariah",
       "SDM",
@@ -282,6 +259,22 @@ export const landingPreview: LandingPreview = {
         place: "Samarinda, Kalimantan Timur",
         expertise: ["Strategi Bisnis"],
       },
+      {
+        name: "Konsultan Contoh AG",
+        place: "Semarang, Jawa Tengah",
+        expertise: ["Keuangan Syariah"],
+      },
+      { name: "Konsultan Contoh AH", place: "Surakarta, Jawa Tengah", expertise: ["Pemasaran"] },
+      { name: "Konsultan Contoh AI", place: "Serang, Banten", expertise: ["SDM"] },
+      { name: "Konsultan Contoh AJ", place: "Tangerang, Banten", expertise: ["Legal & Akad"] },
+      { name: "Konsultan Contoh AK", place: "Malang, Jawa Timur", expertise: ["Operasional"] },
+      { name: "Konsultan Contoh AL", place: "Pekanbaru, Riau", expertise: ["Strategi Bisnis"] },
+      {
+        name: "Konsultan Contoh AM",
+        place: "Padang, Sumatera Barat",
+        expertise: ["Keuangan Syariah"],
+      },
+      { name: "Konsultan Contoh AN", place: "Metro, Lampung", expertise: ["Operasional"] },
     ],
     note: "Nama dan profil konsultan di atas adalah contoh.",
     map: {

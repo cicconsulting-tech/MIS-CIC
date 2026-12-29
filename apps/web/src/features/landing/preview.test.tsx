@@ -6,7 +6,7 @@ import { LandingPage } from "./LandingPage";
 /** Dampak dan Konsultan dimuat terpisah; tunggu sampai keduanya tampil. */
 async function preview() {
   render(<LandingPage preview={landingPreview} />);
-  await screen.findByRole("heading", { name: "Konsultan di seluruh Indonesia" });
+  await screen.findByRole("heading", { name: "Jaringan Konsultan di Seluruh Indonesia" });
 }
 
 describe("landing page mode pratinjau (data contoh)", () => {
@@ -60,6 +60,14 @@ describe("landing page mode pratinjau (data contoh)", () => {
       .slice(0, 8)
       .map((person) => person.name);
     expect(cards()).toEqual(expected);
+  });
+
+  it("angka ringkas sama dengan isi direktori yang dihitung peta dan ranking", () => {
+    const people = landingPreview.consultants?.people ?? [];
+    const provinces = new Set(people.map(({ place }) => place.split(", ").at(-1)));
+    expect(new Set(people.map(({ name }) => name)).size).toBe(people.length);
+    expect(landingPreview.statistics.consultants).toBe(people.length);
+    expect(landingPreview.statistics.provinces).toBe(provinces.size);
   });
 
   it("memakai peta berlisensi dan menampilkan atribusinya", async () => {

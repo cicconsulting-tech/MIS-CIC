@@ -14,8 +14,6 @@ it("menyinkronkan keyboard pada peta, filter, ranking, grid, dan reset", async (
     <ConsultantSection
       directory={{
         map: { url: "/peta.svg", credit: "Peta uji", creditHref: "https://example.test/" },
-        provinceCounts: {},
-        topRegions: [],
         expertise: ["SDM", "Pemasaran"],
         people: [
           { name: "Contoh A", place: "Surabaya, Jawa Timur", expertise: ["SDM"] },

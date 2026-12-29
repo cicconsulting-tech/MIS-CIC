@@ -50,6 +50,7 @@ export type LandingQuote = { text: string; source: string };
 
 export type ConsultantProfile = {
   name: string;
+  /** "Kota, Provinsi", atau nama provinsi saja. */
   place: string;
   expertise: readonly string[];
 };
@@ -57,10 +58,11 @@ export type ConsultantProfile = {
 /** Berkas peta provinsi berlisensi beserta atribusi yang wajib tampil di dekat peta. */
 export type LandingMap = { url: string; credit: string; creditHref: string };
 
+/**
+ * Direktori profil yang disetujui tampil. Peta dan ranking dihitung dari `people`, jadi bisa lebih kecil
+ * daripada `LandingStatistics.consultants` bila tidak semua konsultan bersedia tampil.
+ */
 export type ConsultantDirectory = {
-  /** Jumlah konsultan per kode provinsi dua digit (`provinces.code`, kode wilayah Kemendagri). */
-  provinceCounts: Readonly<Record<string, number>>;
-  topRegions: readonly { name: string; count: number }[];
   expertise: readonly string[];
   people: readonly ConsultantProfile[];
   note: string;

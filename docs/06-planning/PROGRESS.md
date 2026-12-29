@@ -12,13 +12,15 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap se
 
 **[Sprint EOR-01](SPRINT_EOR_01.md):** **Deployed, belum Verified**: P4-08A, TD-08 beserta penutupan impor/ekspor, TD-18, dan P4-09 dengan migration `0010`. Bagian otomatis Batch UAT M1 lulus; sisanya masuk Batch UAT gabungan.
 
-**Production Readiness Sprint:** perbaikan halaman kosong sesudah pergantian versi (PR-03) serta latihan backup, migration `0011`–`0014`, dan rollback (PR-04) menunggu tinjauan independen. P4-14 belum dimulai.
+**Production Readiness Sprint:** perbaikan halaman kosong sesudah pergantian versi (PR-03) serta latihan backup, migration `0011`–`0014`, dan rollback (PR-04) sudah ditinjau dan Integrated (PR #174 dan #175). P4-14 belum dimulai.
 
 **[Sprint LP-01](SPRINT_LP_01.md):** peningkatan landing page **selesai dan Integrated** di `3c81b3e` (PR #179, head `5ff88fe`): QA independen GO, UAT PASS, CI 3.233 test lulus sebelum digabung, dan CI sesudahnya lulus. **Belum Deployed, Verified, atau Released.** Yang belum diuji dicatat NOT TESTED di dokumen sprint. Angka, klaim, mitra, dan profil konsultan (Q-04) tetap hanya di mode demo.
 
 **Kandidat rilis berikutnya** harus ditetapkan ulang dari `development` terbaru, karena isinya sudah berubah sejak `69d62b4`. Selesainya Sprint LP-01 tidak mengubah status rilis production atau kesiapan operasional.
 
-**Dependency:** PR #177 (pembaruan minor dan patch) menunggu tinjauan dependency. PR #178 (TypeScript 7, versi mayor) tetap ditunda.
+**Test pergantian versi:** test pembanding cache lama yang kadang gagal sudah distabilkan di PR #181 (`2f8d4d4`). Yang berubah hanya test dan alat browsernya, bukan aplikasi.
+
+**Dependency:** Hono 5.0.5 Integrated di `afb75d8` (PR #182), tinjauan independen GO. PR #177 (pembaruan minor dan patch) **HOLD**. PR #178 (TypeScript 7, versi mayor) tetap ditunda.
 
 ## Fase
 

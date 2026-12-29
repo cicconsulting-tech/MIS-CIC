@@ -15,7 +15,7 @@ export function ServiceCard({ title, points, icon, accent, badge, action }: Land
   const look = accents[accent];
   return (
     <li
-      className={`relative flex flex-col overflow-hidden p-6 pt-8 transition-[translate,box-shadow] duration-200 hover:shadow-float motion-safe:hover:-translate-y-1 ${cardClass}`}
+      className={`relative flex flex-col overflow-hidden min-[661px]:max-wide:last:odd:col-span-2 p-6 pt-8 transition-[translate,box-shadow] duration-200 hover:shadow-float motion-safe:hover:-translate-y-1 ${cardClass}`}
     >
       <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-2 ${look.bar}`} />
       <span

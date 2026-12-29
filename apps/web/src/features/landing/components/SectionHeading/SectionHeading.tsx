@@ -10,7 +10,7 @@ const tones = {
   dark: { eyebrow: "text-chart-5", title: "text-on-brand", lead: "text-on-brand/80" },
 } as const;
 
-/** Kepala bagian landing: label kecil, judul `h2`, dan pengantar. `id` dipakai `aria-labelledby`. */
+/** Kepala bagian landing: label kecil (ditulis kapital di isinya, supaya "CORe" tetap benar), judul `h2`, dan pengantar. `id` dipakai `aria-labelledby`. */
 export function SectionHeading({
   id,
   eyebrow,
@@ -22,7 +22,7 @@ export function SectionHeading({
   return (
     <div className="mx-auto max-w-190 text-center">
       <p
-        className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-small font-semibold tracking-[0.04em] uppercase ${look.eyebrow}`}
+        className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-small font-semibold tracking-[0.04em] ${look.eyebrow}`}
       >
         <Sparkle aria-hidden="true" className="size-3.5 fill-current" />
         {eyebrow}

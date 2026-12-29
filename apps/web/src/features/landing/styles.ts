@@ -1,7 +1,7 @@
 /** Gaya yang dipakai lebih dari satu bagian landing. Hanya token yang ada; tidak ada token baru. */
 
 /** Jarak atas bawah setiap bagian, dan jarak gulir supaya judul tidak tertutup bilah atas. */
-export const sectionClass = "relative scroll-mt-20 py-[clamp(56px,7vw,96px)]";
+export const sectionClass = "relative scroll-mt-20 py-[clamp(52px,6vw,80px)]";
 
 /** Latar biru tua untuk Dampak dan Kontak. Teks di atasnya memakai `on-brand`. */
 export const nightClass =

@@ -38,7 +38,7 @@ export function HeroSection({
       className="relative pt-30 pb-[clamp(48px,6vw,88px)] desktop:pt-36"
     >
       <Backdrop />
-      <div className="container-landing relative grid items-center gap-12 min-[821px]:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
+      <div className="container-landing relative grid items-center gap-12 min-[821px]:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         <div>
           <p className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-medium text-ink shadow-hover">
             <Sparkle aria-hidden="true" className="size-4 fill-brand text-brand" />
@@ -46,10 +46,10 @@ export function HeroSection({
           </p>
           <h1
             id="hero-title"
-            className="mt-6 font-display text-[clamp(2.125rem,4.5vw,3.375rem)] leading-[1.13] font-extrabold tracking-[-0.02em] text-balance text-ink"
+            className="mt-6 font-display text-[clamp(2rem,3.3vw,2.75rem)] leading-[1.2] font-extrabold tracking-[-0.03em] text-balance text-ink"
           >
             {title}{" "}
-            <span className="bg-[linear-gradient(90deg,var(--color-brand),var(--color-accent-ink))] bg-clip-text text-transparent min-[821px]:block">
+            <span className="bg-[linear-gradient(90deg,var(--color-brand),color-mix(in_srgb,var(--color-accent)_55%,var(--color-accent-ink)))] bg-clip-text text-transparent min-[821px]:block min-[821px]:w-fit">
               {highlight}
             </span>
           </h1>

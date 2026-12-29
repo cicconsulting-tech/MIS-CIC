@@ -17,10 +17,10 @@ export function TrustedPartners({
         >
           {title}
         </h2>
-        <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-12 gap-y-5">
+        <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-5 max-desktop:text-sm desktop:gap-x-12">
           {items.map(({ name, icon: Icon }) => (
             <li key={name} className="flex items-center gap-3 font-semibold text-ink-soft">
-              <Icon aria-hidden="true" className="size-8" strokeWidth={1.5} />
+              <Icon aria-hidden="true" className="size-7 desktop:size-8" strokeWidth={1.5} />
               {name}
             </li>
           ))}

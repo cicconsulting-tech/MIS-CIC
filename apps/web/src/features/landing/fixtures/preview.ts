@@ -54,7 +54,7 @@ export const landingPreview: LandingPreview = {
     ],
   },
   about: {
-    eyebrow: "Tentang CORe ISEC",
+    eyebrow: "TENTANG CORe ISEC",
     title: "Mengapa Memilih CORe ISEC Consulting?",
     lead: "Lembaga konsultan bisnis syariah yang membantu UMKM hingga perusahaan menata keuangan, SDM, akad kemitraan, dan strategi usaha.",
     highlights: [
@@ -74,7 +74,7 @@ export const landingPreview: LandingPreview = {
     ],
   },
   services: {
-    eyebrow: "Solusi bisnis syariah",
+    eyebrow: "SOLUSI BISNIS SYARIAH",
     title: "Layanan Unggulan Kami",
     items: [
       {

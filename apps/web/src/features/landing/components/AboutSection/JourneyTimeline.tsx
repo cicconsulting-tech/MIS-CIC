@@ -25,8 +25,8 @@ export function JourneyTimeline({ steps }: { steps: readonly LandingStep[] }) {
                 aria-hidden="true"
                 className="absolute bg-line max-desktop:top-12 max-desktop:bottom-0 max-desktop:left-[23px] max-desktop:w-0.5 desktop:top-[23px] desktop:left-[calc(50%+24px)] desktop:h-0.5 desktop:w-[calc(100%-48px)]"
               >
-                <span className="absolute inset-0 bg-current max-desktop:bottom-1/2 desktop:right-1/2" />
-                <span className="absolute top-1/2 left-1/2 grid size-5 -translate-1/2 place-items-center rounded-full border-2 border-current bg-surface">
+                <span className="absolute inset-0 bg-current desktop:right-1/2" />
+                <span className="absolute top-1/2 left-1/2 grid size-5 -translate-1/2 place-items-center max-desktop:hidden rounded-full border-2 border-current bg-surface">
                   <span className="size-2.5 rounded-full bg-current" />
                 </span>
               </span>

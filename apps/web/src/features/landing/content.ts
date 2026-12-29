@@ -28,7 +28,7 @@ export const landingContent: LandingContent = {
     primary: { label: "Kenali layanan kami", href: "#layanan" },
   },
   about: {
-    eyebrow: "Profil",
+    eyebrow: "PROFIL",
     title: "Tentang CORe ISEC",
     lead: "Lembaga konsultan bisnis syariah yang membantu UMKM hingga perusahaan menata keuangan, SDM, akad kemitraan, dan strategi usaha.",
   },
@@ -43,7 +43,7 @@ export const landingContent: LandingContent = {
     note: "Pendaftaran member dan pengajuan konsultasi lewat website belum dibuka.",
   },
   services: {
-    eyebrow: "Layanan",
+    eyebrow: "LAYANAN",
     title: "Layanan kami",
     items: [
       {

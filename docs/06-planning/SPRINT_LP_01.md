@@ -9,7 +9,8 @@ Landing page yang ada ditingkatkan bertahap mengikuti gambar acuan pemilik proye
 - Halaman biasa memakai `content.ts`; mode demo (`vite --mode demo`) memakai `fixtures/preview.ts`. Keduanya berbentuk `LandingContent`, dan bagian tanpa data tidak digambar.
 - Angka Hero dan Dampak berasal dari satu tempat, `statistics.ts`. `null` berarti belum disetujui dan tidak tampil.
 - Peta, ranking, dan daftar konsultan dihitung dari `consultants.people`. Di demo jumlahnya sama dengan angka Hero dan Dampak (40 konsultan, 13 provinsi), dijaga `preview.test.tsx`. Di data sungguhan direktori hanya memuat konsultan yang setuju tampil, jadi bisa lebih kecil daripada angka ringkas; ranking menyebut "dihitung dari profil di direktori ini".
-- Angka, klaim, mitra, testimoni, kontak, dan profil konsultan (Q-04) hanya ada di mode demo. Data contoh tidak ikut build produksi.
+- Kontak di halaman biasa: email dan alamat, diberikan 29 Desember 2026. WhatsApp menunggu kepastian kode negaranya; jam layanan belum ada. Kontak di mode demo tetap contoh.
+- Angka, klaim, mitra, testimoni, dan profil konsultan (Q-04) hanya ada di mode demo. Data contoh tidak ikut build produksi.
 - Pendaftaran member dan pengajuan konsultasi tetap ditulis belum dibuka.
 
 ## Pembagian file

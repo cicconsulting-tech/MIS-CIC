@@ -91,8 +91,14 @@ describe("landing page publik", () => {
       screen.getByText("Pendaftaran member dan pengajuan konsultasi lewat website belum dibuka."),
     ).toBeTruthy();
     expect(screen.getByRole("contentinfo").textContent).toMatch(/© \d{4} CORe ISEC Consulting$/);
-    // Angka dampak, profil konsultan, dan kontak menunggu Phase 9 serta persetujuan pemilik proyek.
-    expect(screen.queryByText(/WhatsApp|@|\+62/)).toBeNull();
+    // Kontak resmi: email dan alamat saja. WhatsApp menunggu kepastian nomornya.
+    expect(screen.getAllByRole("term").map((term) => term.textContent)).toEqual([
+      "Email",
+      "Alamat",
+    ]);
+    expect(screen.getByText("coreisec.consulting@gmail.com")).toBeTruthy();
+    expect(screen.queryByText(/WhatsApp|\+6\d/)).toBeNull();
+    // Angka dampak dan profil konsultan menunggu Phase 9 serta persetujuan pemilik proyek.
     expect(screen.queryByRole("heading", { name: /Dampak|Jaringan Konsultan/i })).toBeNull();
     // Klaim dan mitra pada gambar acuan belum disetujui.
     expect(screen.queryByText(/terakreditasi|dipercaya|100%|paling diminati|contoh/i)).toBeNull();

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { listQuerySchema, pageSchema } from "./list";
 import { phoneE164Schema } from "./phone";
 import { cityCodeSchema, provinceCodeSchema } from "./regions";
-import { visibleText } from "./text";
+import { HIDDEN, HIDDEN_IN_PARAGRAPH, HIDDEN_MESSAGE, visibleText } from "./text";
 
 /**
  * Teks persetujuan pendaftaran menurut versinya. Teks lama tidak diubah, karena persetujuan yang
@@ -41,12 +41,23 @@ export type RegisterMember = z.infer<typeof registerMemberSchema>;
 export const registerMemberResponseSchema = z.object({ data: z.strictObject({ id: z.string() }) });
 
 const districtSchema = visibleText(2, 120, "Isi kecamatan.").nullable();
+const optionalBusinessText = (max: number, hidden: RegExp) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Maksimal ${max} huruf.`)
+    .refine((value) => !hidden.test(value), HIDDEN_MESSAGE)
+    .transform((value) => value || null)
+    .nullish();
+
 export const updateMemberProfileSchema = z.strictObject({
   name: memberNameSchema,
   phoneE164: phoneE164Schema,
   provinceCode: provinceCodeSchema,
   cityCode: cityCodeSchema,
   districtName: districtSchema,
+  businessName: optionalBusinessText(160, HIDDEN),
+  businessAddress: optionalBusinessText(500, HIDDEN_IN_PARAGRAPH),
   version: z.number().int().positive(),
 });
 export type UpdateMemberProfile = z.infer<typeof updateMemberProfileSchema>;
@@ -60,6 +71,8 @@ export const memberProfileResponseSchema = z.object({
     provinceCode: provinceCodeSchema.nullable(),
     cityCode: cityCodeSchema.nullable(),
     districtName: z.string().nullable(),
+    businessName: z.string().nullable(),
+    businessAddress: z.string().nullable(),
     version: z.number().int().positive(),
     complete: z.boolean(),
   }),

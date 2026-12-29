@@ -37,12 +37,18 @@ function ProfileForm({ profile }: { profile: MemberProfileData }) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     const field = (name: string) => String(fields.get(name) ?? "").trim();
+    const businessName = field("businessName") || null;
+    const businessAddress = field("businessAddress") || null;
     const result = updateMemberProfileSchema.safeParse({
       name: field("name"),
       phoneE164: field("phoneE164"),
       provinceCode: province,
       cityCode: city,
       districtName: field("districtName") || null,
+      businessName:
+        businessName === (profile.businessName?.trim() || null) ? undefined : businessName,
+      businessAddress:
+        businessAddress === (profile.businessAddress?.trim() || null) ? undefined : businessAddress,
       version: profile.version,
     });
     if (!result.success) {
@@ -135,6 +141,25 @@ function ProfileForm({ profile }: { profile: MemberProfileData }) {
           className={control}
           maxLength={120}
           defaultValue={profile.districtName ?? ""}
+        />
+      </label>
+      <label className="grid gap-1">
+        Nama usaha (opsional)
+        <input
+          name="businessName"
+          className={control}
+          maxLength={160}
+          defaultValue={profile.businessName ?? ""}
+        />
+      </label>
+      <label className="grid gap-1">
+        Alamat usaha (opsional)
+        <textarea
+          name="businessAddress"
+          className={control}
+          maxLength={500}
+          rows={3}
+          defaultValue={profile.businessAddress ?? ""}
         />
       </label>
       {invalid && (

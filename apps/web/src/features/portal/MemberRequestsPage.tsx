@@ -1,9 +1,4 @@
-﻿import {
-  currentConsultationForm,
-  type OwnRequests,
-  type PortalStep,
-  type RequestStatus,
-} from "@cic/contracts";
+﻿import type { OwnRequests, PortalStep, RequestStatus } from "@cic/contracts";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/atoms/Button";
@@ -12,7 +7,7 @@ import { PageHeader } from "@/components/molecules/PageHeader";
 import { useAuthorizationKey } from "@/session/private-data";
 import { ConsultationForm } from "./ConsultationForm";
 import { useMemberProfile } from "./member-profile-api";
-import { useMemberRequests } from "./member-requests-api";
+import { availableConsultationForm, useMemberRequests } from "./member-requests-api";
 
 const stages: Record<PortalStep, string> = {
   request: "Pengajuan",
@@ -51,9 +46,8 @@ function MemberRequests() {
   const profile = useMemberProfile();
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState(false);
-  const form = currentConsultationForm();
   const data = requests.data;
-  const available = data && data.programs.length > 0 && form && data.formVersion === form.version;
+  const form = availableConsultationForm(data);
 
   return (
     <div className="mt-4 grid max-w-2xl gap-6">
@@ -72,10 +66,10 @@ function MemberRequests() {
           </Link>
         </p>
       )}
-      {data && profile.data?.complete && !available && (
+      {data && profile.data?.complete && !form && (
         <p>Formulir pengajuan belum tersedia. Coba lagi nanti.</p>
       )}
-      {available && profile.data?.complete && !open && (
+      {form && profile.data?.complete && !open && (
         <div>
           <Button
             onClick={() => {
@@ -87,7 +81,7 @@ function MemberRequests() {
           </Button>
         </div>
       )}
-      {available && profile.data?.complete && open && (
+      {form && data && profile.data?.complete && open && (
         <ConsultationForm
           key={form.version}
           form={form}

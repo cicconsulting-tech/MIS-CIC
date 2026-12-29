@@ -425,7 +425,7 @@ test("pemasangan development: sakelar, pemeriksaan tujuan, migration, lalu aplik
     ...SETUP,
     "      - run: node scripts/check-target.mjs development",
     "      - run: pnpm install --frozen-lockfile",
-    "      - run: pnpm build",
+    "      - run: pnpm build --mode development-preview",
     `${WRANGLER} d1 migrations apply DB --env development --remote`,
     "        env:",
     ...CREDENTIALS,

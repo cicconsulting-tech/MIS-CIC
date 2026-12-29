@@ -37,9 +37,9 @@ const data: DirectoryResponseDraft = {
 
 export const mockDirectorySource: LandingDirectorySource = {
   notice:
-    "Pratinjau integrasi direktori. Seluruh profil konsultan di halaman ini adalah data contoh.",
+    "Data Demo — Peta, peringkat, dan profil konsultan pada pratinjau ini memakai data fiktif.",
   load: async (signal) => ({
     ...(await loadPublicDirectory(signal, async () => Response.json(data))),
-    note: "Seluruh profil yang ditampilkan adalah data contoh.",
+    note: "Data Demo — Profil dan persebaran di atas adalah contoh.",
   }),
 };

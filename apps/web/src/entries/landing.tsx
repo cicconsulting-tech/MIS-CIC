@@ -15,8 +15,11 @@ const preview: Promise<LandingPreview | undefined> =
     ? import("@/features/landing/fixtures/preview").then((module) => module.landingPreview)
     : Promise.resolve(undefined);
 
+// Preview lokal memakai dev server. Artefak development hanya menampilkan demo di domain development.
 const directory: Promise<LandingDirectorySource | undefined> =
-  import.meta.env.DEV && import.meta.env.MODE === "directory-mock"
+  (import.meta.env.DEV && import.meta.env.MODE === "directory-mock") ||
+  (import.meta.env.MODE === "development-preview" &&
+    location.hostname === "dev.coreisecconsulting.my.id")
     ? import("@/features/landing/fixtures/directory-mock").then(
         (module) => module.mockDirectorySource,
       )

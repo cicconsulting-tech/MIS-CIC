@@ -3,8 +3,6 @@ import { SocialIcon } from "./SocialIcon";
 
 const platforms: Record<SocialPlatform, { name: string; url: string }> = {
   instagram: { name: "Instagram", url: "https://www.instagram.com/" },
-  facebook: { name: "Facebook", url: "https://www.facebook.com/" },
-  x: { name: "X", url: "https://x.com/" },
   youtube: { name: "YouTube", url: "https://www.youtube.com/@" },
 };
 
@@ -34,19 +32,18 @@ export function SocialLinks({
   const style = looks[look];
   return (
     <ul aria-label="Media sosial" className={style.list}>
-      {accounts.map(({ platform, handle, showAt }) => {
+      {accounts.map(({ platform, handle }) => {
         const { name, url } = platforms[platform];
-        const label = showAt ? `@${handle}` : handle;
         return (
           <li key={platform}>
             <a
               href={`${url}${handle}`}
               rel="noreferrer"
-              aria-label={`${name}: ${label}`}
+              aria-label={`${name}: @${handle}`}
               className={`inline-flex min-h-11 items-center ${style.link}`}
             >
               <SocialIcon platform={platform} className={style.icon} />
-              {look === "list" && label}
+              {look === "list" && `@${handle}`}
             </a>
           </li>
         );

@@ -63,13 +63,21 @@ describe("landing page publik", () => {
       ["Kontak", "#kontak"],
       ["Masuk", "/portal/masuk"],
       ["Kenali layanan kami", "#layanan"],
+      ["+62 852-8483-7710", "https://wa.me/6285284837710"],
       ["coreisec.consulting@gmail.com", "mailto:coreisec.consulting@gmail.com"],
+      ["coreisecconsulting.my.id", "https://coreisecconsulting.my.id/"],
+      ["@coreisec.consulting", "https://www.instagram.com/coreisec.consulting"],
+      ["@COReISECTV", "https://www.youtube.com/@COReISECTV"],
+      ["", "https://www.instagram.com/coreisec.consulting"],
+      ["", "https://www.youtube.com/@COReISECTV"],
       ["Profil", "#profil"],
       ["Alur", "#alur"],
       ["Layanan", "#layanan"],
       ["Kontak", "#kontak"],
       ["Masuk portal", "/portal/masuk"],
+      ["+62 852-8483-7710", "https://wa.me/6285284837710"],
       ["coreisec.consulting@gmail.com", "mailto:coreisec.consulting@gmail.com"],
+      ["coreisecconsulting.my.id", "https://coreisecconsulting.my.id/"],
     ]);
     for (const [, href] of targets) {
       if (href?.startsWith("#")) expect(body.querySelector(href)).not.toBeNull();
@@ -93,18 +101,19 @@ describe("landing page publik", () => {
       screen.getByText("Pendaftaran member dan pengajuan konsultasi lewat website belum dibuka."),
     ).toBeTruthy();
     expect(screen.getByRole("contentinfo").textContent).toMatch(/© \d{4} CORe ISEC Consulting$/);
-    // Hanya kontak yang sudah dikonfirmasi: email, alamat website, dan alamat kantor.
+    // Hanya kontak yang dikonfirmasi pemilik CORe ISEC, tanpa status yang tidak bisa dibuktikan.
     const contact = screen.getByRole("list", { name: "Kontak resmi" });
     expect(
       within(contact)
         .getAllByRole("listitem")
         .map((item) => [...item.querySelectorAll("p")].map((line) => line.textContent)),
     ).toEqual([
-      ["coreisec.consulting@gmail.com", "coreisecconsulting.my.id"],
+      ["WhatsApp", "+62 852-8483-7710"],
+      ["Email", "coreisec.consulting@gmail.com"],
+      ["Website", "coreisecconsulting.my.id"],
       ["Menara Rajawali, Level 7-1", "Kawasan Mega Kuningan, Jakarta Selatan 12950"],
     ]);
-    expect(screen.queryByText(/WhatsApp|\+6\d|Jam layanan/i)).toBeNull();
-    expect(screen.queryByRole("list", { name: "Media sosial" })).toBeNull();
+    expect(screen.queryByText(/^Aktif$|Jam layanan|Facebook/i)).toBeNull();
     // Angka dampak dan profil konsultan menunggu Phase 9 serta persetujuan pemilik proyek.
     expect(screen.queryByRole("heading", { name: /Dampak|Jaringan Konsultan/i })).toBeNull();
     // Klaim dan mitra pada gambar acuan belum disetujui.

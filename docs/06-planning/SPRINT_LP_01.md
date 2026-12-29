@@ -9,7 +9,7 @@ Landing page yang ada ditingkatkan bertahap mengikuti gambar acuan pemilik proye
 - Halaman biasa memakai `content.ts`; mode demo (`vite --mode demo`) memakai `fixtures/preview.ts`. Keduanya berbentuk `LandingContent`, dan bagian tanpa data tidak digambar.
 - Angka Hero dan Dampak berasal dari satu tempat, `statistics.ts`. `null` berarti belum disetujui dan tidak tampil.
 - Peta, ranking, dan daftar konsultan dihitung dari `consultants.people`. Di demo jumlahnya sama dengan angka Hero dan Dampak (40 konsultan, 13 provinsi), dijaga `preview.test.tsx`. Di data sungguhan direktori hanya memuat konsultan yang setuju tampil, jadi bisa lebih kecil daripada angka ringkas; ranking menyebut "dihitung dari profil di direktori ini".
-- Kontak bagian Kontak dan footer berasal dari satu data, `LandingContact`. Yang sudah dikonfirmasi ada di `contact.ts`: email, website, dan alamat kantor (29 Desember 2026). Nomor WhatsApp dan akun media sosial dari gambar acuan menunggu konfirmasi, jadi hanya ada di `fixtures/preview.ts`; sesudah pasti, dipindah ke `contact.ts`. Jam layanan dan baris Konsultan dihapus.
+- Kontak di bagian Kontak dan footer berasal dari satu data, `contact.ts`, untuk halaman biasa dan mode demo. Dikonfirmasi pemilik CORe ISEC 29 Desember 2026: WhatsApp, email, website, alamat kantor, Instagram, dan YouTube. Facebook, X, jam layanan, dan baris Konsultan tidak dipakai. Tanpa label "Aktif", karena tidak ada yang membuktikan statusnya.
 - Angka, klaim, mitra, testimoni, dan profil konsultan (Q-04) hanya ada di mode demo. Data contoh tidak ikut build produksi.
 - Pendaftaran member dan pengajuan konsultasi tetap ditulis belum dibuka.
 

@@ -22,7 +22,7 @@ import type { LandingPreview } from "../landing.types";
  */
 export const landingPreview: LandingPreview = {
   notice:
-    "Pratinjau demo. Angka, klaim, mitra, testimoni, peta, dan konsultan di halaman ini adalah contoh, bukan data CORe ISEC. Nomor WhatsApp dan media sosial menunggu konfirmasi.",
+    "Pratinjau demo. Angka, klaim, mitra, testimoni, peta, dan konsultan di halaman ini adalah contoh, bukan data CORe ISEC. Kontaknya resmi.",
   sections: [
     { id: "profil", label: "Profil" },
     { id: "dampak", label: "Dampak" },
@@ -287,21 +287,7 @@ export const landingPreview: LandingPreview = {
       { label: "Jadwalkan konsultasi", href: "/portal/masuk" },
     ],
   },
-  // Dari gambar acuan 29 Desember 2026, belum dikonfirmasi. Sesudah pasti, pindah ke contact.ts.
-  contact: {
-    ...publicContact,
-    whatsapp: {
-      number: "+62 852-8483-7710",
-      href: "https://wa.me/6285284837710",
-      badge: "Aktif",
-    },
-    socials: [
-      { platform: "instagram", handle: "coreisec.consulting", showAt: true },
-      { platform: "facebook", handle: "coreislamiceconomic" },
-      { platform: "x", handle: "core_economic", showAt: true },
-      { platform: "youtube", handle: "COReISECTV", showAt: true },
-    ],
-  },
+  contact: publicContact,
   footer: {
     about: "Konsultan bisnis syariah untuk UMKM hingga perusahaan.",
     portal: [

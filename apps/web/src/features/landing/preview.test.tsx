@@ -50,17 +50,16 @@ describe("landing page mode pratinjau (data contoh)", () => {
         .filter((href) => /^(https|mailto):/.test(href))
         .sort();
     expect(hrefs(section)).toEqual([
+      "https://coreisecconsulting.my.id/",
       "https://wa.me/6285284837710",
-      "https://www.facebook.com/coreislamiceconomic",
       "https://www.instagram.com/coreisec.consulting",
       "https://www.youtube.com/@COReISECTV",
-      "https://x.com/core_economic",
       "mailto:coreisec.consulting@gmail.com",
     ]);
     expect(hrefs(footer)).toEqual(hrefs(section));
     expect(section.queryByText(/Jam layanan|undangan Tim Pusat/)).toBeNull();
     expect(section.getByRole("link", { name: "Instagram: @coreisec.consulting" })).toBeTruthy();
-    expect(section.getByRole("link", { name: "Facebook: coreislamiceconomic" })).toBeTruthy();
+    expect(section.getByRole("link", { name: "YouTube: @COReISECTV" })).toBeTruthy();
   });
 
   it("memfilter kartu konsultan menurut expertise, paling banyak delapan", async () => {

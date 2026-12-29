@@ -39,7 +39,13 @@ export function FooterContact({ contact }: { contact: LandingContact }) {
             </a>
           </Line>
         )}
-        {website && <Line icon={Globe}>{website}</Line>}
+        {website && (
+          <Line icon={Globe}>
+            <a href={website.href} className={linkClass}>
+              {website.label}
+            </a>
+          </Line>
+        )}
       </ul>
     </div>
   );

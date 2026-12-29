@@ -1,35 +1,34 @@
-import { type LucideIcon, Mail, MapPin, Phone, Sparkle } from "lucide-react";
-import type { ReactNode } from "react";
+import { Globe, type LucideIcon, Mail, MapPin, Phone, Sparkle } from "lucide-react";
 import type { LandingContact } from "../../landing.types";
 import { IconTile } from "../IconTile";
 import { SocialLinks } from "../SocialLinks";
-
-const linkClass = "hover:text-brand hover:underline";
 
 function Row({
   icon,
   title,
   detail,
-  badge,
+  href,
 }: {
   icon: LucideIcon;
-  title: ReactNode;
-  detail?: ReactNode;
-  badge?: string | undefined;
+  title: string;
+  detail: string;
+  href?: string;
 }) {
   return (
     <li className="flex items-center gap-3">
       <IconTile icon={icon} size="sm" />
-      <div className="min-w-0 flex-1 leading-snug">
-        <p className="text-sm font-semibold wrap-anywhere">{title}</p>
-        {detail && <p className="mt-0.5 text-small wrap-anywhere text-ink-soft">{detail}</p>}
+      <div className="min-w-0 leading-snug">
+        <p className="text-sm font-semibold">{title}</p>
+        <p className="mt-0.5 text-small wrap-anywhere text-ink-soft">
+          {href ? (
+            <a href={href} rel="noreferrer" className="hover:text-brand hover:underline">
+              {detail}
+            </a>
+          ) : (
+            detail
+          )}
+        </p>
       </div>
-      {badge && (
-        <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-success/10 px-2.5 py-1 text-xs font-medium text-success">
-          <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-          {badge}
-        </span>
-      )}
     </li>
   );
 }
@@ -41,28 +40,10 @@ export function ContactDetails({ contact }: { contact: LandingContact }) {
     <div className="rounded-panel bg-surface p-5 text-ink shadow-panel max-[480px]:p-4">
       <ul aria-label="Kontak resmi" className="space-y-4">
         {whatsapp && (
-          <Row
-            icon={Phone}
-            title="WhatsApp"
-            detail={
-              <a href={whatsapp.href} rel="noreferrer" className={linkClass}>
-                {whatsapp.number}
-              </a>
-            }
-            badge={whatsapp.badge}
-          />
+          <Row icon={Phone} title="WhatsApp" detail={whatsapp.number} href={whatsapp.href} />
         )}
-        {email && (
-          <Row
-            icon={Mail}
-            title={
-              <a href={`mailto:${email}`} className={linkClass}>
-                {email}
-              </a>
-            }
-            detail={website}
-          />
-        )}
+        {email && <Row icon={Mail} title="Email" detail={email} href={`mailto:${email}`} />}
+        {website && <Row icon={Globe} title="Website" detail={website.label} href={website.href} />}
         {address && <Row icon={MapPin} title={address.place} detail={address.area} />}
       </ul>
       {socials && (

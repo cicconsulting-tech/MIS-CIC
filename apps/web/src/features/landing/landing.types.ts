@@ -72,15 +72,15 @@ export type ConsultantDirectory = {
 
 /** Kontak resmi, satu sumber untuk bagian Kontak dan footer. Yang tidak diisi tidak tampil. */
 export type LandingContact = {
-  whatsapp?: { number: string; href: string; badge?: string | undefined } | undefined;
+  whatsapp?: { number: string; href: string } | undefined;
   email?: string | undefined;
-  website?: string | undefined;
+  website?: LandingLink | undefined;
   address?: { place: string; area: string } | undefined;
   socials?: readonly SocialAccount[] | undefined;
 };
-export type SocialPlatform = "instagram" | "facebook" | "x" | "youtube";
-/** `handle` tanpa "@"; `showAt` menulis "@" di depannya. */
-export type SocialAccount = { platform: SocialPlatform; handle: string; showAt?: boolean };
+export type SocialPlatform = "instagram" | "youtube";
+/** `handle` tanpa "@". */
+export type SocialAccount = { platform: SocialPlatform; handle: string };
 
 export type LandingContent = {
   sections: readonly LandingSection[];

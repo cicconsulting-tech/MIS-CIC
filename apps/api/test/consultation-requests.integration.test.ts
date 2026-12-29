@@ -1,5 +1,10 @@
 import { env } from "cloudflare:workers";
-import { requestProgramKeySchema, requestSectionSchema, requestStatusSchema } from "@cic/contracts";
+import {
+  clientOptionLists,
+  requestProgramKeySchema,
+  requestSectionSchema,
+  requestStatusSchema,
+} from "@cic/contracts";
 import { getTableColumns, getTableName } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -140,6 +145,16 @@ describe("pengajuan", () => {
       expect(plan).not.toMatch(/TEMP B-TREE/);
     }
   });
+});
+
+it("pilihan di formulir sama dengan daftar data klien", async () => {
+  for (const [set, options] of Object.entries(clientOptionLists)) {
+    const { results } = await sql(
+      "SELECT code AS value, label FROM master_options WHERE set_key = ? ORDER BY sort_order",
+      set,
+    ).all();
+    expect(results, set).toEqual(options);
+  }
 });
 
 it("ID kosong ditolak database, di layanan maupun pengajuan", async () => {

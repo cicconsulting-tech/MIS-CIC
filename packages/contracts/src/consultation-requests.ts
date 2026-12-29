@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { phoneE164Schema } from "./phone";
+import { cityCodeSchema } from "./regions";
 import { HIDDEN_IN_PARAGRAPH, HIDDEN_MESSAGE, looksBlank } from "./text";
 
 /** Sembilan bagian formulir, menurut urutannya. Kuncinya sama dengan `section_key` di database. */
@@ -29,7 +31,13 @@ export type RequestStatus = z.infer<typeof requestStatusSchema>;
 
 export type RequestOption = { value: string; label: string };
 type AnswerKind =
-  | { kind: "text" | "paragraph" | "number" | "date" }
+  /** Panjang teks hanya disebut bila isinya disalin ke data yang membatasinya. */
+  | { kind: "text"; length?: { min: number; max: number } }
+  | { kind: "paragraph" | "email" | "phone" | "date" }
+  /** Kode kabupaten atau kota. Keberadaannya diperiksa server. */
+  | { kind: "city" }
+  /** Bilangan bulat; `money` dalam rupiah. */
+  | { kind: "count" | "money" }
   | { kind: "single" | "multiple"; options: readonly RequestOption[] }
   /** Pernyataan yang harus dicentang. */
   | { kind: "agreement" };
@@ -37,15 +45,18 @@ type AnswerKind =
 /**
  * Satu pertanyaan. Pertanyaan yang pilihannya belum disepakati memakai `text`, bukan pilihan karangan.
  */
+type Condition = { question: string; isAnyOf: readonly string[] };
 export type RequestQuestion = AnswerKind & {
+  /** Nomor di daftar stakeholder. Satu nomor boleh terdiri dari beberapa isian. */
+  number: number;
   /** Unik di seluruh formulir dan tidak berubah antarversi selama artinya sama. */
   key: string;
   section: RequestSection;
   label: string;
   help?: string;
   isRequired: boolean;
-  /** Tampil hanya bila pertanyaan sebelumnya dijawab dengan salah satu nilai ini. */
-  showWhen?: { question: string; isAnyOf: readonly string[] };
+  /** Tampil bila salah satu syarat terpenuhi. Hanya menunjuk pertanyaan sebelumnya. */
+  showWhen?: readonly Condition[];
   /** Isian awal dari profil member. Hanya untuk tampilan; jawabannya tetap dikirim. */
   prefill?:
     | "name"
@@ -57,13 +68,6 @@ export type RequestQuestion = AnswerKind & {
     | "businessAddress";
 };
 export type ConsultationForm = { version: string; questions: readonly RequestQuestion[] };
-
-/**
- * Formulir menurut versinya; yang terakhir dipakai untuk pengajuan baru. Versi yang sudah dipakai
- * tidak diubah, karena pengajuan yang tersimpan hanya menyebut versinya. Kosong sampai isi 37
- * pertanyaan dari stakeholder diterima (Q-70), jadi pengajuan belum bisa dikirim.
- */
-export const consultationForms: readonly ConsultationForm[] = [];
 
 const answerText = z
   .string()
@@ -109,13 +113,13 @@ export function visibleQuestions(
   answers: RequestAnswers,
 ): RequestQuestion[] {
   const shown = new Set<string>();
+  const isMet = ({ question, isAnyOf }: Condition) => {
+    const answer = shown.has(question) ? answers[question] : undefined;
+    const given = Array.isArray(answer) ? answer : [answer];
+    return given.some((value) => typeof value === "string" && isAnyOf.includes(value));
+  };
   return form.questions.filter(({ key, showWhen }) => {
-    if (showWhen) {
-      const answer = shown.has(showWhen.question) ? answers[showWhen.question] : undefined;
-      const given = Array.isArray(answer) ? answer : [answer];
-      if (!given.some((value) => typeof value === "string" && showWhen.isAnyOf.includes(value)))
-        return false;
-    }
+    if (showWhen && !showWhen.some(isMet)) return false;
     shown.add(key);
     return true;
   });
@@ -123,11 +127,29 @@ export function visibleQuestions(
 
 function problemOf(question: RequestQuestion, answer: RequestAnswer): string | null {
   switch (question.kind) {
-    case "text":
+    case "text": {
+      if (typeof answer !== "string") return "Isi dengan teks.";
+      const { min, max } = question.length ?? { min: 0, max: Number.POSITIVE_INFINITY };
+      const size = answer.trim().length;
+      return size >= min && size <= max ? null : `Isi ${min} sampai ${max} huruf.`;
+    }
     case "paragraph":
       return typeof answer === "string" ? null : "Isi dengan teks.";
-    case "number":
-      return typeof answer === "number" ? null : "Isi dengan angka.";
+    case "email":
+      return z.email().max(254).safeParse(answer).success ? null : "Tulis alamat email yang benar.";
+    case "phone": {
+      const phone = phoneE164Schema.safeParse(answer);
+      return phone.success ? null : (phone.error.issues[0]?.message ?? "Periksa nomor WA-nya.");
+    }
+    case "city":
+      return cityCodeSchema.safeParse(answer).success ? null : "Pilih kota atau kabupaten.";
+    case "count":
+    case "money": {
+      const most = question.kind === "count" ? 100_000 : 1_000_000_000_000_000;
+      return z.number().int().min(0).max(most).safeParse(answer).success
+        ? null
+        : "Isi dengan bilangan bulat, mulai dari 0.";
+    }
     case "date":
       return z.iso.date().safeParse(answer).success ? null : "Pilih tanggal yang benar.";
     case "agreement":

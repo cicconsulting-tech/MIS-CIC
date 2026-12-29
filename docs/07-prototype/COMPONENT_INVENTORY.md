@@ -251,7 +251,7 @@ Logo bersifat hiasan (`alt=""`): nama dibacakan dari link merek. Footer prototip
 |---|---|
 | Teks halaman (judul, lead "konsultan alumni AKBS", tentang, alur, layanan) | Dari prototipe; belum disetujui sebagai teks resmi |
 | Teks kontak dan keterangan alur di halaman biasa (diganti untuk rilis terbatas) | Rancangannya disetujui 26 Desember 2026; menunggu persetujuan akhir isi |
-| Kontak resmi (WhatsApp, email, alamat, jam layanan) | Email dan alamat diberikan 29 Desember 2026 dan tampil di halaman biasa; WhatsApp dan jam layanan belum. Mode pratinjau memakai nilai contoh |
+| Kontak resmi (WhatsApp, email, alamat, jam layanan) | Email, website, dan alamat tampil di halaman biasa sejak 29 Desember 2026. WhatsApp dan media sosial menunggu konfirmasi, hanya di mode pratinjau. Jam layanan tidak dipakai |
 | Angka hero dan Dampak, profil konsultan | Phase 9 dan Q-04 |
 | Tombol Gabung member dan teks "Buat akun member…" | Menunggu fitur pendaftaran; hanya di mode pratinjau |
 | **Peta Indonesia** | geoBoundaries IDN ADM1 (OpenStreetMap, ODbL 1.0), 34 provinsi batas 2017, dengan atribusi di bawah legenda. Hanya di mode pratinjau. Rincian: [INDONESIA_MAP](indonesia-map/INDONESIA_MAP.md) |
@@ -331,9 +331,9 @@ Aturan isi dan pembagian file: [SPRINT_LP_01](../06-planning/SPRINT_LP_01.md). `
 | `ServicesSection` (`ServiceCard`) | Kartu layanan dengan ikon dan aksen | Butir dari teks lama; tanpa label dan tombol |
 | `ImpactSection` | Kartu angka, kutipan, catatan | Tidak tampil |
 | `ConsultantSection` (`ConsultantMap`, `ConsultantCard`) | Peta yang bisa dipilih, ranking, filter keahlian dan provinsi, paling banyak delapan kartu | Tidak tampil (Q-04) |
-| `ContactSection` (`ContactDetails`) | Panel ajakan dan kontak | Keterangan "belum dibuka", email, dan alamat |
-| `LandingFooter` | Merek, tautan bagian, pintu masuk | Tampil |
+| `ContactSection` (`ContactDetails`) | Panel ajakan; kartu kontak dan media sosial | Keterangan "belum dibuka", email, website, dan alamat |
+| `LandingFooter` (`FooterContact`) | Merek, tautan bagian, pintu masuk, kontak dari data yang sama | Tampil, tanpa WhatsApp dan media sosial |
 
-- **Dipakai bersama di landing:** `SectionHeading`, `IconTile`, `Chip`, dan `styles.ts` (jarak bagian, latar biru tua, kartu, tombol ajakan).
+- **Dipakai bersama di landing:** `SectionHeading`, `IconTile`, `SocialLinks`, `Chip`, dan `styles.ts` (jarak bagian, latar biru tua, kartu, tombol ajakan).
 - **Komponen aplikasi:** hanya `Brand` yang bertambah, yaitu `tone="light"` untuk latar gelap; bawaannya tidak berubah. `Button`, `Select`, dan `Avatar` dipakai apa adanya. Tidak ada token atau dependency baru.
-- **Berbeda dari gambar acuan:** tombol oranye lebih tua agar teks putihnya terbaca; tanpa ikon media sosial dan formulir langganan karena akun dan fiturnya belum ada; klaim "Terakreditasi" dan "500+" tidak dibuat.
+- **Berbeda dari gambar acuan:** tombol oranye lebih tua agar teks putihnya terbaca; tanpa ikon LinkedIn (nama akunnya tidak ada di acuan) dan formulir langganan (fiturnya belum ada); klaim "Terakreditasi" dan "500+" tidak dibuat.

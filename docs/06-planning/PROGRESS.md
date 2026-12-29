@@ -14,7 +14,7 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap se
 
 **Production Readiness Sprint:** perbaikan halaman kosong sesudah pergantian versi (PR-03) serta latihan backup, migration `0011`–`0014`, dan rollback (PR-04) menunggu tinjauan independen. P4-14 belum dimulai.
 
-**[Sprint LP-01](SPRINT_LP_01.md):** peningkatan tampilan landing page, hanya web, tanpa API atau migration. Bagian Claude dan Codex disatukan di `feature/landing-lp-01`; menunggu regresi penuh Codex, lalu satu Pull Request. Email dan alamat resmi tampil di halaman biasa; WhatsApp menunggu kepastian nomor. Angka, klaim, mitra, dan profil konsultan (Q-04) tetap hanya di mode demo.
+**[Sprint LP-01](SPRINT_LP_01.md):** peningkatan tampilan landing page, hanya web, tanpa API atau migration. Bagian Claude dan Codex disatukan di `feature/landing-lp-01`; menunggu regresi penuh Codex, lalu satu Pull Request. Email, website, dan alamat resmi tampil di halaman biasa; WhatsApp dan media sosial menunggu konfirmasi. Angka, klaim, mitra, dan profil konsultan (Q-04) tetap hanya di mode demo.
 
 ## Fase
 

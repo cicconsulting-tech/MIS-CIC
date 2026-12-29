@@ -37,10 +37,30 @@ describe("landing page mode pratinjau (data contoh)", () => {
     expect(screen.getByText("Angka contoh untuk demo, bukan data CORe ISEC.")).toBeTruthy();
     expect(screen.getByText("Nama dan profil konsultan di atas adalah contoh.")).toBeTruthy();
     expect(document.querySelector("form, input, textarea")).toBeNull();
-    for (const term of ["WhatsApp", "Email", "Alamat", "Jam layanan"]) {
-      const value = screen.getByText(term).nextElementSibling?.textContent ?? "";
-      expect(value).toMatch(/\(contoh\)$/);
-    }
+  });
+
+  it("kontak dan media sosial di bagian Kontak dan footer berasal dari data yang sama", async () => {
+    await preview();
+    const section = within(document.getElementById("kontak") as HTMLElement);
+    const footer = within(screen.getByRole("contentinfo"));
+    const hrefs = (area: typeof section) =>
+      area
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href") ?? "")
+        .filter((href) => /^(https|mailto):/.test(href))
+        .sort();
+    expect(hrefs(section)).toEqual([
+      "https://wa.me/6285284837710",
+      "https://www.facebook.com/coreislamiceconomic",
+      "https://www.instagram.com/coreisec.consulting",
+      "https://www.youtube.com/@COReISECTV",
+      "https://x.com/core_economic",
+      "mailto:coreisec.consulting@gmail.com",
+    ]);
+    expect(hrefs(footer)).toEqual(hrefs(section));
+    expect(section.queryByText(/Jam layanan|undangan Tim Pusat/)).toBeNull();
+    expect(section.getByRole("link", { name: "Instagram: @coreisec.consulting" })).toBeTruthy();
+    expect(section.getByRole("link", { name: "Facebook: coreislamiceconomic" })).toBeTruthy();
   });
 
   it("memfilter kartu konsultan menurut expertise, paling banyak delapan", async () => {

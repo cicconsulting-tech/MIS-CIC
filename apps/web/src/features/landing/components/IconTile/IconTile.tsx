@@ -8,6 +8,7 @@ const tones = {
 } as const;
 
 const sizes = {
+  sm: { box: "size-9 rounded-lg", icon: "size-4.5" },
   md: { box: "size-10 rounded-control", icon: "size-5" },
   lg: { box: "size-14 rounded-card shadow-hover", icon: "size-7" },
 } as const;

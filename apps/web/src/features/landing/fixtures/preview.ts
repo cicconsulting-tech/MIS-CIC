@@ -1,19 +1,15 @@
 import {
   Building2,
   ClipboardCheck,
-  Clock,
   FileCheck,
   Handshake,
   Landmark,
-  Mail,
-  MapPin,
-  MessageCircle,
   Sprout,
   Store,
-  Users,
   Warehouse,
 } from "lucide-react";
 import indonesiaMap from "../assets/indonesia-provinces.svg?url";
+import { publicContact } from "../contact";
 import type { LandingPreview } from "../landing.types";
 
 /**
@@ -26,7 +22,7 @@ import type { LandingPreview } from "../landing.types";
  */
 export const landingPreview: LandingPreview = {
   notice:
-    "Pratinjau demo. Angka, klaim, mitra, testimoni, peta, konsultan, dan kontak di halaman ini adalah contoh, bukan data CORe ISEC.",
+    "Pratinjau demo. Angka, klaim, mitra, testimoni, peta, dan konsultan di halaman ini adalah contoh, bukan data CORe ISEC. Nomor WhatsApp dan media sosial menunggu konfirmasi.",
   sections: [
     { id: "profil", label: "Profil" },
     { id: "dampak", label: "Dampak" },
@@ -283,19 +279,27 @@ export const landingPreview: LandingPreview = {
       creditHref: "https://www.openstreetmap.org/copyright",
     },
   },
-  contact: {
+  callToAction: {
     title: "Siap Menata Bisnis Anda Sesuai Syariah?",
     lead: "Buat akun member, ajukan konsultasi, dan pantau progresnya dari mana saja bersama konsultan alumni AKBS.",
     actions: [
       { label: "Gabung member sekarang", href: "/portal/masuk" },
-      { label: "Lihat layanan", href: "#layanan" },
+      { label: "Jadwalkan konsultasi", href: "/portal/masuk" },
     ],
-    details: [
-      { term: "WhatsApp", value: "+62 8xx-xxxx-xxxx (contoh)", icon: MessageCircle },
-      { term: "Email", value: "halo@contoh.example (contoh)", icon: Mail },
-      { term: "Alamat", value: "Surabaya, Jawa Timur (contoh)", icon: MapPin },
-      { term: "Jam layanan", value: "Senin–Sabtu, 07.00–17.00 WIB (contoh)", icon: Clock },
-      { term: "Konsultan", value: "Bergabung lewat undangan Tim Pusat", icon: Users },
+  },
+  // Dari gambar acuan 29 Desember 2026, belum dikonfirmasi. Sesudah pasti, pindah ke contact.ts.
+  contact: {
+    ...publicContact,
+    whatsapp: {
+      number: "+62 852-8483-7710",
+      href: "https://wa.me/6285284837710",
+      badge: "Aktif",
+    },
+    socials: [
+      { platform: "instagram", handle: "coreisec.consulting", showAt: true },
+      { platform: "facebook", handle: "coreislamiceconomic" },
+      { platform: "x", handle: "core_economic", showAt: true },
+      { platform: "youtube", handle: "COReISECTV", showAt: true },
     ],
   },
   footer: {

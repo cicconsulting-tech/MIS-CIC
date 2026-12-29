@@ -63,11 +63,13 @@ describe("landing page publik", () => {
       ["Kontak", "#kontak"],
       ["Masuk", "/portal/masuk"],
       ["Kenali layanan kami", "#layanan"],
+      ["coreisec.consulting@gmail.com", "mailto:coreisec.consulting@gmail.com"],
       ["Profil", "#profil"],
       ["Alur", "#alur"],
       ["Layanan", "#layanan"],
       ["Kontak", "#kontak"],
       ["Masuk portal", "/portal/masuk"],
+      ["coreisec.consulting@gmail.com", "mailto:coreisec.consulting@gmail.com"],
     ]);
     for (const [, href] of targets) {
       if (href?.startsWith("#")) expect(body.querySelector(href)).not.toBeNull();
@@ -91,13 +93,18 @@ describe("landing page publik", () => {
       screen.getByText("Pendaftaran member dan pengajuan konsultasi lewat website belum dibuka."),
     ).toBeTruthy();
     expect(screen.getByRole("contentinfo").textContent).toMatch(/© \d{4} CORe ISEC Consulting$/);
-    // Kontak resmi: email dan alamat saja. WhatsApp menunggu kepastian nomornya.
-    expect(screen.getAllByRole("term").map((term) => term.textContent)).toEqual([
-      "Email",
-      "Alamat",
+    // Hanya kontak yang sudah dikonfirmasi: email, alamat website, dan alamat kantor.
+    const contact = screen.getByRole("list", { name: "Kontak resmi" });
+    expect(
+      within(contact)
+        .getAllByRole("listitem")
+        .map((item) => [...item.querySelectorAll("p")].map((line) => line.textContent)),
+    ).toEqual([
+      ["coreisec.consulting@gmail.com", "coreisecconsulting.my.id"],
+      ["Menara Rajawali, Level 7-1", "Kawasan Mega Kuningan, Jakarta Selatan 12950"],
     ]);
-    expect(screen.getByText("coreisec.consulting@gmail.com")).toBeTruthy();
-    expect(screen.queryByText(/WhatsApp|\+6\d/)).toBeNull();
+    expect(screen.queryByText(/WhatsApp|\+6\d|Jam layanan/i)).toBeNull();
+    expect(screen.queryByRole("list", { name: "Media sosial" })).toBeNull();
     // Angka dampak dan profil konsultan menunggu Phase 9 serta persetujuan pemilik proyek.
     expect(screen.queryByRole("heading", { name: /Dampak|Jaringan Konsultan/i })).toBeNull();
     // Klaim dan mitra pada gambar acuan belum disetujui.

@@ -70,7 +70,17 @@ export type ConsultantDirectory = {
   map?: LandingMap | undefined;
 };
 
-export type ContactDetail = { term: string; value: string; icon: LucideIcon };
+/** Kontak resmi, satu sumber untuk bagian Kontak dan footer. Yang tidak diisi tidak tampil. */
+export type LandingContact = {
+  whatsapp?: { number: string; href: string; badge?: string | undefined } | undefined;
+  email?: string | undefined;
+  website?: string | undefined;
+  address?: { place: string; area: string } | undefined;
+  socials?: readonly SocialAccount[] | undefined;
+};
+export type SocialPlatform = "instagram" | "facebook" | "x" | "youtube";
+/** `handle` tanpa "@"; `showAt` menulis "@" di depannya. */
+export type SocialAccount = { platform: SocialPlatform; handle: string; showAt?: boolean };
 
 export type LandingContent = {
   sections: readonly LandingSection[];
@@ -83,12 +93,12 @@ export type LandingContent = {
   statistics: LandingStatistics;
   impact?: { note: string; quote?: LandingQuote | undefined } | undefined;
   consultants?: ConsultantDirectory | undefined;
-  contact: {
+  callToAction: {
     title: string;
     lead: string;
     actions?: readonly LandingLink[] | undefined;
-    details?: readonly ContactDetail[] | undefined;
   };
+  contact: LandingContact;
   footer: { about: string; portal: readonly LandingLink[] };
 };
 

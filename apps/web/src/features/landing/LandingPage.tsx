@@ -44,9 +44,9 @@ export function LandingPage({ preview }: { preview?: LandingPreview | undefined 
           {impact.length > 0 && <ImpactSection figures={impact} {...content.impact} />}
           {content.consultants && <ConsultantSection directory={content.consultants} />}
         </Suspense>
-        <ContactSection {...content.contact} />
+        <ContactSection {...content.callToAction} contact={content.contact} />
       </main>
-      <LandingFooter {...content.footer} sections={content.sections} />
+      <LandingFooter {...content.footer} contact={content.contact} sections={content.sections} />
     </div>
   );
 }

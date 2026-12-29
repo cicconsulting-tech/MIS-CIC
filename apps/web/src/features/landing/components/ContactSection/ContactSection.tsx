@@ -1,28 +1,35 @@
 import { ArrowRight } from "lucide-react";
 import { ButtonLink } from "@/components/atoms/Button";
-import type { LandingContent } from "../../landing.types";
+import type { LandingContact, LandingContent } from "../../landing.types";
 import { ctaClass, nightClass, sectionClass } from "../../styles";
 import { ContactDetails } from "./ContactDetails";
 
 /**
- * Panel ajakan biru tua; kontak di kanan (di bawah pada 820 px ke bawah). Selama layanannya belum
- * dibuka, hanya berisi keterangan jujur, tanpa tombol dan tanpa daftar kontak.
+ * Panel ajakan biru tua dengan kartu kontak di kanan (di bawah pada 820 px ke bawah). Selama
+ * layanannya belum dibuka, isinya keterangan jujur tanpa tombol.
  */
-export function ContactSection({ title, lead, actions, details }: LandingContent["contact"]) {
+export function ContactSection({
+  title,
+  lead,
+  actions,
+  contact,
+}: LandingContent["callToAction"] & { contact: LandingContact }) {
   return (
     <section id="kontak" aria-labelledby="kontak-title" className={`${sectionClass} bg-canvas`}>
       <div className="container-landing">
         <div
-          className={`relative overflow-hidden rounded-sheet p-[clamp(24px,4vw,48px)] shadow-float ${nightClass}`}
+          className={`relative overflow-hidden rounded-sheet p-[clamp(18px,4vw,24px)] shadow-float ${nightClass}`}
         >
           <div aria-hidden="true">
             <div className="absolute -top-40 -right-30 size-100 rounded-full border-[48px] border-on-brand/5" />
             <div className="absolute -bottom-55 left-[35%] size-90 rounded-full border-[40px] border-on-brand/4" />
           </div>
           <div
-            className={`relative grid items-center gap-10 ${details ? "min-[821px]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]" : ""}`}
+            className={
+              "relative grid items-center gap-8 min-[821px]:grid-cols-[minmax(0,1fr)_minmax(0,24.5rem)] min-[821px]:gap-10"
+            }
           >
-            <div>
+            <div className="px-1 pt-3 min-[821px]:py-8 min-[821px]:pl-5">
               <h2 id="kontak-title" className="heading-section leading-tight text-balance">
                 {title}
               </h2>
@@ -44,7 +51,7 @@ export function ContactSection({ title, lead, actions, details }: LandingContent
                 </div>
               )}
             </div>
-            {details && <ContactDetails details={details} />}
+            <ContactDetails contact={contact} />
           </div>
         </div>
       </div>

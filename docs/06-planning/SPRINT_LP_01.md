@@ -19,7 +19,7 @@ Landing page yang ada ditingkatkan bertahap mengikuti gambar acuan pemilik proye
 
 **NOT TESTED:** Firefox dan Safari, HP fisik, Lighthouse, landing baru di lingkungan yang sudah dipasang, dan akun Instagram tujuan (perlu login).
 
-**Sprint selesai bukan berarti siap rilis.** Development dan production belum dipasang; `DEPLOY_STAGING` dan `DEPLOY_PRODUCTION` tetap `false`. `development` sudah berubah sejak kandidat rilis `69d62b4`, jadi kandidat rilis berikutnya harus ditetapkan ulang dari `development` terbaru dan melewati semua syarat rilisnya sendiri.
+**Sprint selesai bukan berarti siap rilis.** Landing baru belum dipasang di development maupun production; `DEPLOY_STAGING` dan `DEPLOY_PRODUCTION` tetap `false`. `development` sudah berubah sejak kandidat rilis `69d62b4`, jadi kandidat rilis berikutnya harus ditetapkan ulang dari `development` terbaru dan melewati semua syarat rilisnya sendiri.
 
 ## Aturan isi
 

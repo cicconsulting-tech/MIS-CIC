@@ -18,7 +18,7 @@ Status: **Wajib** (Phase 1–2), **Saat dibutuhkan** (dipasang di fase yang mema
 
 | Alat | Versi | Fungsi | Alasan | Alternatif | Lisensi | Risiko | Status |
 |---|---|---|---|---|---|---|---|
-| hono | 5.0.3 | Router dan middleware | Nol dependency, dibuat untuk Workers | Native Workers | MIT | Versi mayor baru; cadangan 4.13.27 | Wajib |
+| hono | 5.0.5 | Router dan middleware | Nol dependency, dibuat untuk Workers | Native Workers | MIT | Versi mayor baru; cadangan 4.13.27 | Wajib |
 | zod | 4.6.7 | Validasi input dan env | Satu schema untuk API dan form. Cloudflare menyarankan 4.5.0 ke atas karena pemakaian memori | valibot | MIT | Schema besar menambah waktu startup | Wajib |
 | @hono/zod-validator | 0.9.1 | Menghubungkan Zod dan Hono | Resmi dan kecil | Middleware sendiri | MIT | Rendah | Phase 2 |
 | drizzle-orm | 0.45.4 | Query dan skema | Lihat ADR-0004 | Kysely, D1 native | Apache-2.0 | Menuju 1.0 | Wajib |

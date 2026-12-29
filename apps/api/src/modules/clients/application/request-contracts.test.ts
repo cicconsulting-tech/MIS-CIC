@@ -230,6 +230,11 @@ describe("formulir stakeholder", () => {
   });
 
   it.each([
+    // Batasnya sama dengan data klien, yang menerima salinannya.
+    ["ownerName", "A"],
+    ["ownerName", "a".repeat(121)],
+    ["businessName", "A"],
+    ["businessName", "a".repeat(161)],
     ["whatsapp", "081200000001"],
     ["email", "bukan email"],
     ["city", "Bogor"],

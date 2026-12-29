@@ -31,7 +31,9 @@ export type RequestStatus = z.infer<typeof requestStatusSchema>;
 
 export type RequestOption = { value: string; label: string };
 type AnswerKind =
-  | { kind: "text" | "paragraph" | "email" | "phone" | "date" }
+  /** Panjang teks hanya disebut bila isinya disalin ke data yang membatasinya. */
+  | { kind: "text"; length?: { min: number; max: number } }
+  | { kind: "paragraph" | "email" | "phone" | "date" }
   /** Kode kabupaten atau kota. Keberadaannya diperiksa server. */
   | { kind: "city" }
   /** Bilangan bulat; `money` dalam rupiah. */
@@ -125,7 +127,12 @@ export function visibleQuestions(
 
 function problemOf(question: RequestQuestion, answer: RequestAnswer): string | null {
   switch (question.kind) {
-    case "text":
+    case "text": {
+      if (typeof answer !== "string") return "Isi dengan teks.";
+      const { min, max } = question.length ?? { min: 0, max: Number.POSITIVE_INFINITY };
+      const size = answer.trim().length;
+      return size >= min && size <= max ? null : `Isi ${min} sampai ${max} huruf.`;
+    }
     case "paragraph":
       return typeof answer === "string" ? null : "Isi dengan teks.";
     case "email":

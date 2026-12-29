@@ -157,6 +157,20 @@ it("pilihan di formulir sama dengan daftar data klien", async () => {
   }
 });
 
+it("ID kosong ditolak database, di layanan maupun pengajuan", async () => {
+  await expect(
+    sql("INSERT INTO programs (id, key, name, sort_order) VALUES (NULL, 'x', 'Contoh', 9)").run(),
+  ).rejects.toThrow(/NOT NULL constraint failed: programs.id/);
+  await expect(
+    sql(
+      `INSERT INTO consultation_requests (id, member_id, client_id, program_id, form_version,
+         idempotency_key, created_at, updated_at) VALUES (NULL, ?, ?, 'program-ibc', 'v1', 'k', 1, 1)`,
+      member,
+      client,
+    ).run(),
+  ).rejects.toThrow(/NOT NULL constraint failed: consultation_requests.id/);
+});
+
 it("izin pengajuan hanya untuk Member, dengan cakupan miliknya", async () => {
   const { results } = await sql(
     "SELECT role_id, permission_key, scope FROM role_permissions WHERE permission_key LIKE '%requests%'",

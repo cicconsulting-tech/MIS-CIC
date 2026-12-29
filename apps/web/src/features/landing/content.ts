@@ -1,45 +1,85 @@
-/**
- * Isi landing page. Diambil dari isi bawaan prototipe dan **belum disetujui** sebagai teks
- * resmi: daftar persetujuannya ada di docs/07-prototype/COMPONENT_INVENTORY.md bagian 9.
- * Phase 9 memindahkan isi ini ke setelan landing (`app_settings`, FR-LND-01).
- *
- * Sengaja tidak ada: angka dampak, profil konsultan, dan kontak (nomor WhatsApp, email, alamat,
- * jam layanan). Angka dan profil menunggu data sungguhan di Phase 9 serta Q-04; kontak menunggu
- * persetujuan pemilik proyek.
- */
-export const landingContent = {
-  hero: {
-    label: "Konsultan bisnis syariah",
-    title: "Tata bisnis Anda bersama konsultan syariah",
-    lead: "Initial Business Check, Pre-Assessment, dan pendampingan oleh konsultan alumni AKBS di berbagai daerah.",
-  },
-  about:
-    "Lembaga konsultan bisnis syariah yang membantu UMKM hingga perusahaan menata keuangan, SDM, akad kemitraan, dan strategi usaha.",
-  steps: ["Gabung member", "Konsultasi awal", "Assessment", "Presentasi hasil", "Pendampingan"],
-  stepsNote: "Pendaftaran member dan pengajuan konsultasi lewat website belum dibuka.",
-  contact:
-    "Layanan digital CORe ISEC sedang dipersiapkan. Pendaftaran member dan pengajuan konsultasi lewat website ini belum dibuka.",
-  services: [
-    {
-      title: "Initial Business Check",
-      text: "Pemeriksaan awal kondisi usaha: keuangan, SDM, operasional, dan kepatuhan syariah.",
-    },
-    {
-      title: "Pre-Assessment",
-      text: "Penilaian mendalam sebelum pendampingan, lengkap dengan rekomendasi prioritas.",
-    },
-    {
-      title: "Pendampingan",
-      text: "Konsultan mendampingi penerapan rekomendasi sampai berjalan, lalu follow up rutin.",
-    },
-  ],
-} as const;
-
-/** Bagian halaman yang bisa dituju dari menu. Id-nya dipakai sebagai alamat `#…`. */
-export const landingSections = [
-  { id: "profil", label: "Profil" },
-  { id: "kontak", label: "Kontak" },
-] as const;
+import { ClipboardCheck, FileCheck, Handshake } from "lucide-react";
+import { publicContact } from "./contact";
+import type { LandingContent } from "./landing.types";
+import { publicStatistics } from "./statistics";
 
 /** Pengunjung halaman depan terutama calon klien. Tim dan konsultan pindah lewat tab di sana. */
 export const loginHref = "/portal/masuk";
+
+/**
+ * Isi halaman biasa. Diambil dari isi bawaan prototipe dan **belum disetujui** sebagai teks resmi:
+ * daftar persetujuannya ada di docs/07-prototype/COMPONENT_INVENTORY.md bagian 9.
+ *
+ * Sengaja tidak ada: angka, klaim, mitra, testimoni, dan profil konsultan (Q-04). Semuanya menunggu
+ * persetujuan pemilik proyek; contohnya hanya ada di `fixtures/preview.ts`. Kontak ada di `contact.ts`.
+ * Mengubah urutan atau nama tahap cukup di `journey.steps`.
+ */
+export const landingContent: LandingContent = {
+  sections: [
+    { id: "profil", label: "Profil" },
+    { id: "alur", label: "Alur" },
+    { id: "layanan", label: "Layanan" },
+    { id: "kontak", label: "Kontak" },
+  ],
+  hero: {
+    label: "Konsultan bisnis syariah",
+    title: "Tata bisnis Anda bersama",
+    highlight: "konsultan syariah",
+    lead: "Initial Business Check, Pre-Assessment, dan pendampingan oleh konsultan alumni AKBS di berbagai daerah.",
+    primary: { label: "Kenali layanan kami", href: "#layanan" },
+  },
+  about: {
+    eyebrow: "PROFIL",
+    title: "Tentang CORe ISEC",
+    lead: "Lembaga konsultan bisnis syariah yang membantu UMKM hingga perusahaan menata keuangan, SDM, akad kemitraan, dan strategi usaha.",
+  },
+  journey: {
+    steps: [
+      { title: "Gabung member" },
+      { title: "Konsultasi awal" },
+      { title: "Assessment" },
+      { title: "Presentasi hasil" },
+      { title: "Pendampingan" },
+    ],
+    note: "Pendaftaran member dan pengajuan konsultasi lewat website belum dibuka.",
+  },
+  services: {
+    eyebrow: "LAYANAN",
+    title: "Layanan kami",
+    items: [
+      {
+        title: "Initial Business Check",
+        icon: ClipboardCheck,
+        accent: "brand",
+        points: [
+          "Pemeriksaan awal kondisi usaha",
+          "Keuangan dan SDM",
+          "Operasional",
+          "Kepatuhan syariah",
+        ],
+      },
+      {
+        title: "Pre-Assessment",
+        icon: FileCheck,
+        accent: "accent",
+        points: ["Penilaian mendalam sebelum pendampingan", "Rekomendasi prioritas"],
+      },
+      {
+        title: "Pendampingan",
+        icon: Handshake,
+        accent: "ink",
+        points: ["Penerapan rekomendasi sampai berjalan", "Follow up rutin"],
+      },
+    ],
+  },
+  statistics: publicStatistics,
+  callToAction: {
+    title: "Siap menata bisnis Anda?",
+    lead: "Layanan digital CORe ISEC sedang dipersiapkan. Pendaftaran member dan pengajuan konsultasi lewat website ini belum dibuka.",
+  },
+  contact: publicContact,
+  footer: {
+    about: "Konsultan bisnis syariah untuk UMKM hingga perusahaan.",
+    portal: [{ label: "Masuk portal", href: loginHref }],
+  },
+};

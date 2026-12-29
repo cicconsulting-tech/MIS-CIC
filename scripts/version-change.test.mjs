@@ -21,7 +21,7 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { openBrowser } from "./browser.mjs";
+import { openBrowser, waitUntil } from "./browser.mjs";
 import { parseConfig } from "./deploy-config.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -177,6 +177,39 @@ const visible = async (page, text, timeout) => {
   assert.ok((await page.text()).includes(text), `"${text}" tidak tampil: ${await page.text()}`);
 };
 const htmlRequests = () => requests.filter((url) => /^\/(app|portal)(\/|$)/.test(url)).length;
+/** Aset utama yang disebut HTML sebuah versi. */
+const mainAssets = (folder) =>
+  [...readFileSync(path.join(folder, "app.html"), "utf8").matchAll(/"(\/build\/[^"]+)"/g)].map(
+    ([, file]) => file,
+  );
+/**
+ * Menunggu halaman selesai dimuat dan setiap skripnya dijawab 404, dari server atau cache. Untuk CSS
+ * yang 404, Chrome hanya melaporkan pembatalan, jadi penandanya halaman yang selesai dimuat.
+ */
+const settled404 = async (page, files) => {
+  const scripts = files.filter((file) => file.endsWith(".js"));
+  const isPending = (file) =>
+    !page.seen.responses.some(
+      ({ url, status }) => status === 404 && new URL(url).pathname === file,
+    );
+  assert.ok(await page.waitFor(`document.readyState === "complete"`));
+  await waitUntil(() => !scripts.some(isPending));
+  assert.deepEqual(scripts.filter(isPending), [], "skrip belum dijawab 404");
+};
+/** Status setiap berkas menurut `fetch` di halaman itu, sesudah isinya selesai dibaca. */
+const statuses = async (page, files, options) => {
+  await page.evaluate(`
+    window.statuses = undefined;
+    Promise.all(${JSON.stringify(files)}.map((file) =>
+      fetch(file, ${JSON.stringify(options)}).then(
+        (response) => response.arrayBuffer().then(() => response.status),
+        () => "tidak ada",
+      ),
+    )).then((all) => { window.statuses = JSON.stringify(all); });
+    0;
+  `);
+  return JSON.parse((await page.waitFor("window.statuses")) ?? "null");
+};
 const click = (page, find) => page.evaluate(`(${find}).click()`);
 const reloadButton = `[...document.querySelectorAll("button")].find((b) => b.textContent === "Muat ulang")`;
 
@@ -271,13 +304,30 @@ test("pembanding: cache lama tetap rusak ketika pengguna kembali ke halaman logi
   const login = `${base.replace("127.0.0.1", "localhost")}/app/masuk`;
   await page.goto(login);
   await visible(page, BLOCKED, FALLBACK);
+  // Pesannya tampil begitu HTML terbaca, karena CSS yang menundanya juga 404. Jadi pesan itu bukan
+  // tanda bahwa 404 sudah diterima, apalagi tersimpan: Chrome membatalkan unduhan skrip yang dijawab
+  // 404, dan hanya menyimpannya bila isinya kebetulan sudah selesai. Karena itu setiap berkas dibaca
+  // sampai selesai dengan aturan lama, lalu cache-nya ditanya langsung sebelum versinya diganti.
+  const files = mainAssets(path.join(temporary, "dist-b"));
+  const missing = files.map(() => 404);
+  await settled404(page, files);
+  assert.deepEqual(await statuses(page, files, {}), missing);
+  const stored = { cache: "only-if-cached", mode: "same-origin" };
+  assert.deepEqual(await statuses(page, files, stored), missing, "404 belum tersimpan");
   serve("b");
   // Entri baru memakai cache aset normal. Reload URL yang sama dapat melakukan revalidasi.
   await page.evaluate("window.isOld = true");
   await page.goto(`${login}?gagal=dibatalkan`);
   assert.ok(await page.waitFor(`!window.isOld && document.readyState === "complete"`));
   assert.equal(htmlRequests(), 1);
+  // Server sudah punya semua berkasnya, tetapi browser tetap memakai 404 yang tersimpan.
+  await settled404(page, files);
+  assert.deepEqual(
+    requests.filter((url) => files.includes(url)),
+    [],
+  );
   await visible(page, BLOCKED, FALLBACK);
+  assert.ok(!(await page.text()).includes("Portal Tim & Konsultan"));
   await page.close();
 });
 

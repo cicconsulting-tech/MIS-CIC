@@ -1,6 +1,7 @@
 // Chrome tanpa dependency, lewat DevTools Protocol. Dipakai smoke test dan test pergantian versi.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -37,7 +38,8 @@ export async function openBrowser() {
   const close = async () => {
     child.kill();
     await exited;
-    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    // Bukan rmSync: di Windows ia langsung gagal selagi proses anak Chrome masih memegang foldernya.
+    await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   };
   try {
     const file = path.join(profile, "DevToolsActivePort");

@@ -26,7 +26,7 @@ export function ContactSection({
           </div>
           <div
             className={
-              "relative grid items-center gap-8 min-[821px]:grid-cols-[minmax(0,1fr)_minmax(0,24.5rem)] min-[821px]:gap-10"
+              "relative grid grid-cols-1 items-center gap-8 min-[821px]:grid-cols-[minmax(0,1fr)_minmax(0,24.5rem)] min-[821px]:gap-10"
             }
           >
             <div className="px-1 pt-3 min-[821px]:py-8 min-[821px]:pl-5">
@@ -42,7 +42,7 @@ export function ContactSection({
                       href={action.href}
                       size="lg"
                       variant={index === 0 ? "primary" : "secondary"}
-                      className={`focus-visible:outline-on-brand max-[480px]:w-full ${index === 0 ? ctaClass : ""}`}
+                      className={`focus-visible:outline-on-brand max-[480px]:w-full max-[480px]:whitespace-normal ${index === 0 ? ctaClass : ""}`}
                     >
                       {action.label}
                       {index === 0 && <ArrowRight aria-hidden="true" className="size-5" />}

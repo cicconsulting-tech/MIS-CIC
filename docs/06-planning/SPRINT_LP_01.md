@@ -13,6 +13,11 @@ Landing page yang ada ditingkatkan bertahap mengikuti gambar acuan pemilik proye
 - Angka, klaim, mitra, testimoni, dan profil konsultan (Q-04) hanya ada di mode demo. Data contoh tidak ikut build produksi.
 - Pendaftaran member dan pengajuan konsultasi tetap ditulis belum dibuka.
 
+## Catatan tata letak
+
+- **LP04-D01:** kolom media sosial di kartu kontak ditentukan ruang di kartunya, bukan lebar layar. Scrollbar 15 px menyempitkan kartu tanpa mengubah breakpoint, sehingga area klik sempat bertumpuk di 421–426 px. Diperiksa di Chrome dengan scrollbar pada 62 lebar per mode: setiap lebar 400–450 px, ditambah 320, 375, 768 sampai 1920 px.
+- Pemeriksaan lebar layar dilakukan dengan scrollbar tampil, karena itu keadaan browser Windows.
+
 ## Pembagian file
 
 Jalur relatif terhadap `apps/web/src/features/landing/`.

@@ -27,8 +27,10 @@ describe("portal Member", () => {
     expect(screen.queryByRole("navigation", { name: "Menu utama" })).toBeNull();
   });
 
-  it("melengkapi profil setelah login dengan email Google read-only dan tanpa data usaha", async () => {
+  it("menyimpan dan mengosongkan profil usaha dengan email Google terkunci", async () => {
     const user = userEvent.setup();
+    const businessName = "Usaha Contoh";
+    const businessAddress = "Jalan Contoh";
     let record = {
       id: "m1",
       name: "Member Contoh",
@@ -38,6 +40,8 @@ describe("portal Member", () => {
       provinceCode: null as string | null,
       cityCode: null as string | null,
       districtName: null,
+      businessName: null as string | null,
+      businessAddress: null as string | null,
       version: 1,
     };
     openApp("/portal/profil", {
@@ -54,13 +58,16 @@ describe("portal Member", () => {
           provinceCode: "32",
           cityCode: "3201",
           complete: true,
-          version: 2,
+          businessName,
+          businessAddress: record.version === 1 ? businessAddress : null,
+          version: record.version + 1,
         };
         return Response.json({ data: record });
       },
     });
     expect((await screen.findByLabelText("Email Google")).hasAttribute("readonly")).toBe(true);
-    expect(screen.queryByLabelText(/nama usaha/i)).toBeNull();
+    await user.type(screen.getByLabelText(/nama usaha/i), businessName);
+    await user.type(screen.getByLabelText(/alamat usaha/i), businessAddress);
     await user.type(screen.getByLabelText("WhatsApp"), "+6281200000001");
     await screen.findByRole("option", { name: "Jawa Barat" });
     await user.selectOptions(screen.getByLabelText("Provinsi"), "32");
@@ -76,7 +83,22 @@ describe("portal Member", () => {
       provinceCode: "32",
       cityCode: "3201",
       districtName: null,
+      businessName,
+      businessAddress,
       version: 1,
+    });
+    expect(screen.getByLabelText<HTMLInputElement>(/nama usaha/i).value).toBe(businessName);
+    await user.clear(screen.getByLabelText(/alamat usaha/i));
+    await user.click(screen.getByRole("button", { name: "Simpan profil" }));
+    await waitFor(() => {
+      const patches = vi
+        .mocked(fetch)
+        .mock.calls.filter(([, options]) => options?.method === "PATCH");
+      expect(JSON.parse(String(patches[1]?.[1]?.body))).toMatchObject({
+        businessAddress: null,
+        version: 2,
+      });
+      expect(JSON.parse(String(patches[1]?.[1]?.body))).not.toHaveProperty("businessName");
     });
   });
 

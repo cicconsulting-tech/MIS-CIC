@@ -29,7 +29,12 @@ export function requireCompleteMemberProfile(profile: BasicMemberProfile): void 
     throw new BusinessRuleError("Lengkapi profil dasar sebelum mengajukan layanan.");
 }
 
-type Profile = BasicMemberProfile & { complete: boolean };
+export type MemberProfileRecord = BasicMemberProfile & {
+  businessName: string | null;
+  businessAddress: string | null;
+};
+
+type Profile = MemberProfileRecord & { complete: boolean };
 export interface MemberProfile {
   read(userId: string): Promise<Profile>;
   update(actor: Actor, input: UpdateMemberProfile): Promise<Profile>;

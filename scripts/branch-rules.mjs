@@ -55,6 +55,18 @@ export function pullRequestProblems({ base, head, changes }) {
   return problems;
 }
 
+/** Dua branch bisa memakai nomor yang sama tanpa konflik di Git, karena nama filenya berbeda. */
+export function duplicateMigrationNumbers(files) {
+  const byNumber = new Map();
+  for (const file of files) {
+    const digits = /^(\d+)_.*\.sql$/.exec(file)?.[1];
+    if (!digits) continue;
+    const number = Number(digits);
+    byNumber.set(number, [...(byNumber.get(number) ?? []), file]);
+  }
+  return [...byNumber.values()].filter((names) => names.length > 1);
+}
+
 const OWNER_AREAS = [
   [/^database\/migrations\//, "database"],
   [/^apps\/api\/src\/(kernel|platform|config)\//, "fondasi API"],

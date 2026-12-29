@@ -252,6 +252,8 @@ export function auditDetails(
             phoneE164: "WhatsApp",
             cityCode: "Domisili",
             districtName: "Kecamatan",
+            businessName: "Nama usaha",
+            businessAddress: "Alamat usaha",
           },
           metadata.fields,
         ),

@@ -1,4 +1,10 @@
-import type { ProjectDetail, ProjectListQuery, ProjectPage, ProjectType } from "@cic/contracts";
+import type {
+  ProjectDetail,
+  ProjectListQuery,
+  ProjectMemberOptionsQuery,
+  ProjectPage,
+  ProjectType,
+} from "@cic/contracts";
 import type { Actor } from "../../../kernel/actor";
 import { ForbiddenError, NotFoundError } from "../../../kernel/app-error";
 import {
@@ -6,7 +12,6 @@ import {
   assertTypeIsOpen,
   delegatesClients,
   managesProjects,
-  type ProjectRole,
   viewerOf,
 } from "../domain/project";
 import type { ProjectReader } from "./ports";
@@ -45,8 +50,8 @@ export function createListProjectClients({ reader }: Dependencies) {
 }
 
 export function createListProjectCandidates({ reader }: Dependencies) {
-  return async (actor: Actor, { role, q }: { role: ProjectRole; q: string }) => {
+  return async (actor: Actor, query: ProjectMemberOptionsQuery) => {
     assertManagesProjects(actor);
-    return reader.listCandidates(role, q);
+    return reader.listCandidates(query);
   };
 }

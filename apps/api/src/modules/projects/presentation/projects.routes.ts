@@ -10,8 +10,8 @@ import {
   type DelegatedClient,
   type ProjectDetail,
   type ProjectListQuery,
+  type ProjectMemberOptionsQuery,
   type ProjectPage,
-  type ProjectRole,
   type ProjectType,
   projectFormOptionsQuerySchema,
   projectListQuerySchema,
@@ -56,10 +56,7 @@ export type ProjectServices = {
     actor: Actor,
     query: { type: ProjectType; q: string },
   ) => Promise<{ clients: ClientOption[] }>;
-  listCandidates: (
-    actor: Actor,
-    query: { role: ProjectRole; q: string },
-  ) => Promise<MemberOption[]>;
+  listCandidates: (actor: Actor, query: ProjectMemberOptionsQuery) => Promise<MemberOption[]>;
 };
 
 /** `requires` memeriksa izin dasarnya; cakupan dan keadaan proyek diperiksa use case. */

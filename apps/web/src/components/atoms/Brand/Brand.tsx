@@ -10,6 +10,8 @@ type Props = {
   variant?: "full" | "mark" | "large";
   /** Landing page: di 860 px ke bawah hanya logo yang tampil, seperti prototipe. */
   collapse?: boolean;
+  /** `light`: nama putih untuk latar gelap (footer landing). Hanya berlaku pada `full`. */
+  tone?: "brand" | "light";
 };
 
 /**
@@ -17,7 +19,7 @@ type Props = {
  * bersifat hiasan (`alt=""`) karena namanya tertulis; pada `mark`, logo membawa nama merek.
  * Warna "CONSULTING" memakai `accent-ink` sesuai V-03.
  */
-export function Brand({ variant = "full", collapse = false }: Props) {
+export function Brand({ variant = "full", collapse = false, tone = "brand" }: Props) {
   if (variant === "mark") {
     return (
       <img
@@ -52,10 +54,14 @@ export function Brand({ variant = "full", collapse = false }: Props) {
           collapse ? "block font-sans text-body max-desktop:hidden" : "block font-sans text-body"
         }
       >
-        <span className="block font-display text-[17px] leading-none font-extrabold tracking-[-0.01em] text-brand">
+        <span
+          className={`block font-display text-[17px] leading-none font-extrabold tracking-[-0.01em] ${tone === "light" ? "text-on-brand" : "text-brand"}`}
+        >
           CORe ISEC
         </span>
-        <span className="font-display text-[10px] font-bold tracking-[0.08em] text-accent-ink">
+        <span
+          className={`font-display text-[10px] font-bold tracking-[0.08em] ${tone === "light" ? "text-chart-5" : "text-accent-ink"}`}
+        >
           CONSULTING
         </span>
       </span>

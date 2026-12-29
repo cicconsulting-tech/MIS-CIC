@@ -185,6 +185,8 @@ Halaman memakai komponen bersama yang sudah ada. **Tidak ada komponen bersama ba
 
 ## 9. Phase 2B.4B — landing page publik (23 Desember 2026, tampilan disetujui pemilik proyek)
 
+> Sebagian diganti oleh [bagian 12, Sprint LP-01](#12-sprint-lp-01-landing-page-29-desember-2026-menunggu-tinjauan): susunan, komponen, dan tampilannya. Aturan dua mode, logo, peta, dan butir persetujuan di sini tetap berlaku.
+
 Acuan visual terbaru: landing page yang diekstrak pemilik proyek dari prototipe HTML (disimpan privat di luar repository, tidak di-commit). Ekstraksi itu sama dengan `landing()` prototipe dalam keadaan semua bagian tampil dan pendaftaran terbuka.
 
 ### Dua mode
@@ -249,7 +251,7 @@ Logo bersifat hiasan (`alt=""`): nama dibacakan dari link merek. Footer prototip
 |---|---|
 | Teks halaman (judul, lead "konsultan alumni AKBS", tentang, alur, layanan) | Dari prototipe; belum disetujui sebagai teks resmi |
 | Teks kontak dan keterangan alur di halaman biasa (diganti untuk rilis terbatas) | Rancangannya disetujui 26 Desember 2026; menunggu persetujuan akhir isi |
-| Kontak resmi (WhatsApp, email, alamat, jam layanan) | Belum ada; mode pratinjau memakai nilai contoh |
+| Kontak resmi (WhatsApp, email, alamat, jam layanan) | Disetujui dan tampil di halaman biasa sejak 29 Desember 2026: WhatsApp, email, website, alamat, Instagram, dan YouTube. Jam layanan tidak dipakai |
 | Angka hero dan Dampak, profil konsultan | Phase 9 dan Q-04 |
 | Tombol Gabung member dan teks "Buat akun member…" | Menunggu fitur pendaftaran; hanya di mode pratinjau |
 | **Peta Indonesia** | geoBoundaries IDN ADM1 (OpenStreetMap, ODbL 1.0), 34 provinsi batas 2017, dengan atribusi di bawah legenda. Hanya di mode pratinjau. Rincian: [INDONESIA_MAP](indonesia-map/INDONESIA_MAP.md) |
@@ -315,3 +317,23 @@ Mengikuti dua gambar acuan pemilik proyek, yang disimpan di luar repository. Ala
 - Tab tidak tampil di langkah persetujuan pendaftaran.
 - Tombol Masuk di landing page menuju `/portal/masuk`.
 - Tidak ditampilkan karena belum disahkan: kebijakan privasi, ketentuan, kontak Admin, SLA, dan klaim compliance.
+
+## 12. Sprint LP-01: landing page (29 Desember 2026, menunggu tinjauan)
+
+Aturan isi dan pembagian file: [SPRINT_LP_01](../06-planning/SPRINT_LP_01.md). `LandingPage` menerima satu bentuk isi, `LandingContent`, dari `content.ts` atau `fixtures/preview.ts`; bagian tanpa data tidak digambar.
+
+| Komponen (`features/landing/components/`) | Isi | Halaman biasa |
+|---|---|---|
+| `LandingHeader` | Bilah mengambang; menu lewat tombol di 960 px ke bawah, tertutup dengan Escape | Profil, Alur, Layanan, Kontak, Masuk |
+| `HeroSection` (`StatCard`) | Judul dengan penutup bergradien, logo resmi, tiga kartu angka | Tanpa kartu angka |
+| `TrustedPartners` | Pita mitra | Tidak tampil |
+| `AboutSection` (`JourneyTimeline`) | Tentang, keunggulan, alur bernomor dari `journey.steps` | Tanpa keunggulan dan rincian tahap |
+| `ServicesSection` (`ServiceCard`) | Kartu layanan dengan ikon dan aksen | Butir dari teks lama; tanpa label dan tombol |
+| `ImpactSection` | Kartu angka, kutipan, catatan | Tidak tampil |
+| `ConsultantSection` (`ConsultantMap`, `ConsultantCard`) | Peta yang bisa dipilih, ranking, filter keahlian dan provinsi, paling banyak delapan kartu | Tidak tampil (Q-04) |
+| `ContactSection` (`ContactDetails`) | Panel ajakan; kartu kontak dan media sosial | Keterangan "belum dibuka" dan semua kontak resmi |
+| `LandingFooter` (`FooterContact`) | Merek, tautan bagian, pintu masuk, kontak dari data yang sama | Tampil |
+
+- **Dipakai bersama di landing:** `SectionHeading`, `IconTile`, `SocialLinks`, `Chip`, dan `styles.ts` (jarak bagian, latar biru tua, kartu, tombol ajakan).
+- **Komponen aplikasi:** hanya `Brand` yang bertambah, yaitu `tone="light"` untuk latar gelap; bawaannya tidak berubah. `Button`, `Select`, dan `Avatar` dipakai apa adanya. Tidak ada token atau dependency baru.
+- **Berbeda dari gambar acuan:** tombol oranye lebih tua agar teks putihnya terbaca; tanpa LinkedIn (nama akunnya tidak ada di acuan), tanpa Facebook dan X (keputusan pemilik CORe ISEC) dan formulir langganan (fiturnya belum ada); klaim "Terakreditasi" dan "500+" tidak dibuat.

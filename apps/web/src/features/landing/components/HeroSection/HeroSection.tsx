@@ -49,7 +49,7 @@ export function HeroSection({
             className="mt-6 font-display text-[clamp(2rem,3.3vw,2.75rem)] leading-[1.2] font-extrabold tracking-[-0.03em] text-balance text-ink"
           >
             {title}{" "}
-            <span className="bg-[linear-gradient(90deg,var(--color-brand),color-mix(in_srgb,var(--color-accent)_55%,var(--color-accent-ink)))] bg-clip-text text-transparent min-[821px]:block min-[821px]:w-fit">
+            <span className="bg-[linear-gradient(90deg,var(--color-brand),color-mix(in_srgb,var(--color-accent-ink)_92%,var(--color-ink)))] bg-clip-text text-transparent min-[821px]:block min-[821px]:w-fit">
               {highlight}
             </span>
           </h1>

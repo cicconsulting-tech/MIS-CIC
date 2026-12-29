@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
 import { test } from "node:test";
 import {
   commandProblem,
+  duplicateMigrationNumbers,
   isWorkBranch,
   ownerAreas,
   pullRequestProblems,
@@ -269,6 +271,23 @@ test("Pull Request", () => {
   const migration = (status) => [{ status, path: "database/migrations/0002_x.sql" }];
   assert.equal(check("development", FEATURE, migration("A")), 0);
   assert.equal(check("development", FEATURE, migration("M")), 1);
+});
+
+test("nomor migration ganda ketahuan", () => {
+  assert.deepEqual(duplicateMigrationNumbers(["0001_a.sql", "0002_b.sql", "README.md"]), []);
+  for (const twin of ["0002_c.sql", "002_c.sql"]) {
+    assert.deepEqual(duplicateMigrationNumbers(["0001_a.sql", "0002_b.sql", twin]), [
+      ["0002_b.sql", twin],
+    ]);
+  }
+});
+
+// Di CI berjalan pada hasil gabungan Pull Request, dan sekali lagi sesudah masuk development.
+test("migration di repository tidak bernomor ganda", () => {
+  const files = readdirSync(new URL("../database/migrations", import.meta.url));
+  assert.ok(files.some((file) => file.endsWith(".sql")));
+  const message = "Ganti nomor migration yang belum digabung dengan nomor berikutnya.";
+  assert.deepEqual(duplicateMigrationNumbers(files), [], message);
 });
 
 test("area yang perlu perhatian pemilik", () => {

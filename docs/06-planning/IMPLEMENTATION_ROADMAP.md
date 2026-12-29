@@ -4,6 +4,8 @@
 
 Setiap fase dimulai setelah fase sebelumnya disetujui. Roadmap ini tidak memuat tanggal, karena jumlah orang dan ketersediaan Tim Pusat belum diketahui. Kompleksitas: S (kecil), M (sedang), L (besar), relatif antar fase.
 
+**Sejak 29 Desember 2026** urutan pengerjaan mengikuti milestone di [FAST_DEVELOPMENT_PLAN](FAST_DEVELOPMENT_PLAN.md). Isi, risiko, dan acceptance criteria setiap fase di bawah tetap menjadi acuan.
+
 ## 1. Urutan fase
 
 ```mermaid

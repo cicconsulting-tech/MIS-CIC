@@ -510,6 +510,8 @@ Berlaku untuk semua tugas: test berhasil, input salah, tanpa login, peran salah,
 
 ### P4-14 Pengajuan konsultasi · L
 
+**Dipecah menjadi 2A sampai 2D** di [FAST_DEVELOPMENT_PLAN](FAST_DEVELOPMENT_PLAN.md). Requirement 29 Desember 2026: nama dan alamat usaha juga bisa diisi member di profilnya (1A).
+
 - **Tujuan:** pengajuan member langsung menjadi klien di CRM.
 - **Database:** migration `0015`.
 - **Backend:** `GET` dan `POST /portal/requests`. Pengajuan pertama membuat satu klien di tahap awal dari data member; berikutnya memakai klien yang sama. Server memanggil `requireCompleteMemberProfile` sebelum menyimpan; data usaha diminta di sini.

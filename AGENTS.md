@@ -1,7 +1,7 @@
 # Panduan Codex untuk MIS-CIC
 
-Kerjakan hanya tugas yang disetujui pemilik. Baca [CLAUDE.md](CLAUDE.md) dan
-[progres](docs/06-planning/PROGRESS.md) di awal sesi. [Panduan fitur](docs/05-development/FEATURE_RECIPE.md)
+Kerjakan hanya tugas yang disetujui pemilik. Baca [CLAUDE.md](CLAUDE.md),
+[progres](docs/06-planning/PROGRESS.md), dan [pembagian tugas](docs/06-planning/FAST_DEVELOPMENT_PLAN.md) di awal sesi. [Panduan fitur](docs/05-development/FEATURE_RECIPE.md)
 dan dokumen lain dibaca sesuai kebutuhan tugas.
 
 ## Acuan keputusan
@@ -32,14 +32,17 @@ dan dokumen lain dibaca sesuai kebutuhan tugas.
    di dokumen sprint. Jangan menulis kode fitur sebelum pembagiannya disetujui pemilik.
    `apps/api/worker-configuration.d.ts` dihasilkan Wrangler dan diabaikan Git. Jangan edit
    manual atau masukkan ke commit.
-4. Codex dan Claude saling meninjau. Berikan ringkasan implementasi dan hasil pengujian lewat
+4. Paling banyak satu tugas implementasi aktif. Dalam scope yang disetujui, Level 0–2 dikerjakan
+   sampai PR ke `development` tanpa meminta izin lagi. Level 3 membutuhkan tinjauan independen
+   dan persetujuan pemilik sebelum digabung.
+5. Codex dan Claude saling meninjau pekerjaan Level 3. Berikan ringkasan implementasi dan hasil pengujian lewat
    PR, dan tulis verdict beserta exact SHA di PR yang ditinjau. Claude adalah integrator akhir.
 
 ## Verifikasi dan penyerahan
 
 - Untuk dokumentasi dan aset berisiko rendah, periksa perubahan dan tautan yang relevan.
   Periksa juga metadata dan hak distribusi aset sebelum publikasi.
-- Kelas risiko, pengujian terarah, tinjauan silang, status, Batch UAT dan bentuk laporan
+- Level risiko, pengujian terarah, tinjauan independen, status, Batch UAT dan bentuk laporan
   mengikuti [alur Git bagian 7 sampai 10](docs/05-development/GIT_WORKFLOW.md#7-pemeriksaan-menurut-risiko).
 - Untuk fitur bisnis, tambahkan pengujian otomatis sesuai
   [strategi pengujian](docs/05-development/TESTING_STRATEGY.md).

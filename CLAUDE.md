@@ -4,9 +4,10 @@ Panduan utama untuk setiap sesi pengembangan.
 
 ## Status proyek
 
-- Fase aktif dan sisa pekerjaan ada di `docs/06-planning/PROGRESS.md`. Baca di awal sesi, perbarui di akhir. Dokumen lain dibaca bila terkait tugasnya; arsip hanya bila dibutuhkan.
-- Aturan kerja (kelas risiko, tinjauan, status, Batch UAT, dan laporan) ada di `docs/05-development/GIT_WORKFLOW.md` bagian 7 sampai 10.
-- Setiap fase baru menunggu persetujuan tertulis pemilik proyek.
+- Keadaan proyek ada di `docs/06-planning/PROGRESS.md`; tugas, pemilik, dan dependency yang disetujui ada di `docs/06-planning/FAST_DEVELOPMENT_PLAN.md`. Baca keduanya di awal sesi. Dokumen lain dibaca bila terkait tugasnya; arsip hanya bila dibutuhkan.
+- Dokumen status diperbarui saat milestone ditutup, bukan di setiap sesi atau tugas. Kemajuan tugas ditulis di Pull Request.
+- Aturan kerja (Level 0–3, tinjauan, status, Batch UAT, dan laporan) ada di `docs/05-development/GIT_WORKFLOW.md` bagian 7 sampai 10.
+- Scope setiap milestone menunggu persetujuan pemilik proyek. Sesudah disetujui, tugas berikutnya dimulai begitu dependency-nya terpenuhi.
 - ADR berstatus `accepted` berlaku. Yang `proposed` jangan disebut sudah disetujui: ADR-0008 (satu daftar tahap klien) dan `docs/03-security/AUTHORIZATION_MATRIX.md` (matriks hak akses, belum ada ADR-nya).
 
 ## Perintah
@@ -39,7 +40,9 @@ Aturan branch (`docs/05-development/GIT_WORKFLOW.md`):
 - Mulai dengan `/mulai-fitur`: branch `feature/*` atau `fix/*` dari `origin/development` terbaru.
 - Selesai dengan `/kirim-fitur`: push branch itu, lalu Pull Request ke `development`.
 - Tidak ada commit atau push langsung ke `main` dan `development`, force push, `--no-verify`, atau merge Pull Request oleh Claude. Bila perintah ditolak pagar, jelaskan alasannya dan jangan mencari jalan lain.
-- Berhenti dan minta pengguna bertanya ke pemilik proyek sebelum mengubah: login dan hak akses, `kernel/`, `platform/`, `config/`, `.claude/`, `.github/`, `.lefthook/`, `scripts/`, dependency, atau tabel yang berbeda dari ERD.
+- **Izin tetap Level 0–2:** dalam scope yang sudah disetujui, implementasi, test terarah, commit, push, dan Pull Request ke `development` tidak perlu ditanyakan lagi. Penggabungan tetap oleh pemilik proyek.
+- **Level 3:** butuh tinjauan independen dan persetujuan pemilik proyek sebelum digabung.
+- Berhenti dan minta pengguna bertanya ke pemilik proyek sebelum mengubah hal berikut, kecuali sudah termasuk tugas yang disetujui: login dan hak akses, `kernel/`, `platform/`, `config/`, `.claude/`, `.github/`, `.lefthook/`, `scripts/`, dependency, atau tabel yang berbeda dari ERD.
 
 ## Aturan yang tidak boleh dilanggar
 
@@ -47,7 +50,7 @@ Aturan branch (`docs/05-development/GIT_WORKFLOW.md`):
 2. Jangan mengarang keputusan bisnis. Tambahkan pertanyaan ke `docs/00-discovery/OPEN_QUESTIONS.md` beserta usulan sementara.
 3. Jangan mengaktifkan layanan berbayar atau menyentuh production tanpa izin tertulis.
 4. Jangan menulis secret atau data orang sungguhan ke repository, log, atau test.
-5. Kerjakan satu fase pada satu waktu. Fitur di luar fase aktif dicatat, bukan dikerjakan.
+5. Kerjakan hanya tugas di milestone yang disetujui, paling banyak satu tugas implementasi aktif per AI. Fitur di luar itu dicatat, bukan dikerjakan.
 
 Bila spesifikasi berbeda dengan INITIAL_PROMPT, INITIAL_PROMPT yang berlaku. D1 menggantikan Notion.
 

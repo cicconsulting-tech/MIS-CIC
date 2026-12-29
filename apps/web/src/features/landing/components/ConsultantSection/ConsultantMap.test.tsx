@@ -48,23 +48,40 @@ describe("peta provinsi", () => {
       "fetch",
       vi.fn(async () => new Response(svg, { headers: { "content-type": "image/svg+xml" } })),
     );
-    render(<ConsultantMap map={map} counts={{ "91": 1, "94": 2, "13": 5 }} />);
-    expect(await screen.findByRole("img", { name: /Peta contoh/ })).toBeTruthy();
-    expect(document.querySelector("title")?.parentElement).toBeTruthy();
-    const titles = [...document.querySelectorAll("path > title")].map((title) => title.textContent);
-    expect(titles).toContain("Papua: 3 konsultan");
-    expect(titles).toContain("Sumatera Barat: 5 konsultan");
-    expect(titles).toContain("Aceh: 0 konsultan");
-    expect([...document.querySelectorAll("svg text")].map((text) => text.textContent)).toEqual([
-      "5",
-      "3",
-    ]);
+    render(
+      <ConsultantMap
+        map={map}
+        counts={
+          new Map([
+            ["Papua", 1],
+            ["Papua Tengah", 2],
+            ["Sumatera Barat", 5],
+          ])
+        }
+        provinces={["Papua", "Papua Tengah", "Sumatera Barat"]}
+        selected=""
+        onSelect={vi.fn()}
+        onBrowse={vi.fn()}
+      />,
+    );
+    expect(await screen.findByRole("group", { name: /Peta interaktif/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Papua: 3 konsultan/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sumatera Barat: 5 konsultan" })).toBeTruthy();
+    expect(document.querySelectorAll("svg circle")).toHaveLength(2);
     expect(screen.getByText(/Peta contoh\./)).toBeTruthy();
     expect(vi.mocked(fetch)).toHaveBeenCalledWith("/peta.svg", expect.anything());
   });
 
   it("tanpa peta tidak meminta apa pun dan menampilkan keterangan", () => {
-    render(<ConsultantMap counts={{}} />);
+    render(
+      <ConsultantMap
+        counts={new Map()}
+        provinces={[]}
+        selected=""
+        onSelect={vi.fn()}
+        onBrowse={vi.fn()}
+      />,
+    );
     expect(screen.getByText("Peta belum dapat ditampilkan.")).toBeTruthy();
     expect(vi.mocked(fetch)).not.toHaveBeenCalled();
   });

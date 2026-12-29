@@ -1,4 +1,4 @@
-import type { LandingFigure } from "../../landing.types";
+import type { LandingFigure, LandingQuote } from "../../landing.types";
 
 /** Prototipe `#lp-dampak`: empat angka (`.figs`, dua kolom di 860 px ke bawah) dan catatan. */
 export function ImpactSection({
@@ -6,7 +6,8 @@ export function ImpactSection({
   note,
 }: {
   figures: readonly LandingFigure[];
-  note: string;
+  note?: string | undefined;
+  quote?: LandingQuote | undefined;
 }) {
   return (
     <section
@@ -21,7 +22,7 @@ export function ImpactSection({
         <ul className="mb-4.5 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3.5 max-desktop:grid-cols-2 max-desktop:gap-2.5">
           {figures.map((figure) => (
             <li
-              key={figure.label}
+              key={figure.key}
               className="rounded-card border border-line px-4.5 py-4 max-desktop:px-3.5 max-desktop:py-3"
             >
               <b className="block font-display text-[32px] leading-[1.1] font-extrabold tracking-[-0.01em] text-brand max-desktop:text-[22px]">
@@ -31,7 +32,7 @@ export function ImpactSection({
             </li>
           ))}
         </ul>
-        <p className="my-3 text-[12px] leading-normal text-ink-soft">{note}</p>
+        {note && <p className="my-3 text-[12px] leading-normal text-ink-soft">{note}</p>}
       </div>
     </section>
   );

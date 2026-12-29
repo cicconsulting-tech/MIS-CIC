@@ -1,3 +1,18 @@
+import {
+  Building2,
+  ClipboardCheck,
+  Clock,
+  FileCheck,
+  Handshake,
+  Landmark,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Sprout,
+  Store,
+  Users,
+  Warehouse,
+} from "lucide-react";
 import indonesiaMap from "../assets/indonesia-provinces.svg?url";
 import type { LandingPreview } from "../landing.types";
 
@@ -6,11 +21,12 @@ import type { LandingPreview } from "../landing.types";
  * Tidak ikut build produksi: hanya dimuat bila `import.meta.env.MODE === "demo"`.
  *
  * Angka dan sebaran mengikuti data contoh bawaan prototipe supaya tampilannya bisa dibandingkan.
+ * Klaim, mitra, dan testimoni mengikuti gambar acuan SPRINT-LP-01 dan belum disetujui.
  * Nama orang diganti "Konsultan Contoh …"; kontak memakai nilai contoh yang tidak bisa dihubungi.
  */
 export const landingPreview: LandingPreview = {
   notice:
-    "Pratinjau demo. Angka, peta, konsultan, dan kontak di halaman ini adalah contoh, bukan data CORe ISEC.",
+    "Pratinjau demo. Angka, klaim, mitra, testimoni, peta, konsultan, dan kontak di halaman ini adalah contoh, bukan data CORe ISEC.",
   sections: [
     { id: "profil", label: "Profil" },
     { id: "dampak", label: "Dampak" },
@@ -19,21 +35,94 @@ export const landingPreview: LandingPreview = {
   ],
   register: { label: "Gabung member", href: "#kontak" },
   hero: {
+    label: "Konsultan bisnis syariah",
+    title: "Tata Keuangan, SDM & Akad Bisnis Anda",
+    highlight: "Sesuai Prinsip Syariah",
+    lead: "Pendampingan praktis dan komprehensif untuk UMKM hingga perusahaan: Initial Business Check, Pre-Assessment, hingga eksekusi bersama alumni AKBS se-Indonesia.",
+    trust: "Dipercaya pelaku usaha di Indonesia (contoh)",
     primary: { label: "Ajukan konsultasi", href: "#kontak" },
-    secondary: { label: "Lihat konsultan", href: "#konsultan" },
-    stats: [
-      { value: "6", label: "usaha didampingi" },
-      { value: "40", label: "konsultan di 13 provinsi" },
+    secondary: { label: "Pelajari layanan kami", href: "#layanan" },
+  },
+  partners: {
+    title: "Telah dipercaya oleh (contoh)",
+    items: [
+      { name: "Mitra Contoh A", icon: Building2 },
+      { name: "Mitra Contoh B", icon: Store },
+      { name: "Mitra Contoh C", icon: Warehouse },
+      { name: "Mitra Contoh D", icon: Landmark },
+      { name: "Mitra Contoh E", icon: Sprout },
     ],
   },
-  impact: {
-    figures: [
-      { value: "6", label: "Usaha didampingi" },
-      { value: "3", label: "Proyek pendampingan" },
-      { value: "40", label: "Konsultan bersedia" },
-      { value: "13", label: "Provinsi" },
+  about: {
+    eyebrow: "Tentang CORe ISEC",
+    title: "Mengapa Memilih CORe ISEC Consulting?",
+    lead: "Lembaga konsultan bisnis syariah yang membantu UMKM hingga perusahaan menata keuangan, SDM, akad kemitraan, dan strategi usaha.",
+    highlights: [
+      "Kepatuhan Syariah 100%",
+      "Konsultan Alumni AKBS",
+      "Solusi Berbasis Data",
+      "Pendampingan End-to-End",
     ],
+  },
+  journey: {
+    steps: [
+      { title: "Gabung Member", detail: "Registrasi & pendaftaran melalui portal" },
+      { title: "Konsultasi Awal", detail: "Pemetaan kebutuhan & temu awal" },
+      { title: "Pre-Assessment", detail: "Audit, analisis & diagnosis kondisi usaha" },
+      { title: "Presentasi Hasil", detail: "Pemaparan solusi & rekomendasi akad" },
+      { title: "Pendampingan", detail: "Implementasi & monitoring berkala" },
+    ],
+  },
+  services: {
+    eyebrow: "Solusi bisnis syariah",
+    title: "Layanan Unggulan Kami",
+    items: [
+      {
+        title: "Initial Business Check",
+        icon: ClipboardCheck,
+        accent: "brand",
+        points: [
+          "Audit Kesehatan Keuangan Usaha",
+          "Evaluasi Kepatuhan Akad Syariah",
+          "Peninjauan Struktur Manajemen & SDM",
+          "Identifikasi Celah Operasional",
+        ],
+        action: { label: "Pelajari selengkapnya", href: "#kontak" },
+      },
+      {
+        title: "Pre-Assessment",
+        icon: FileCheck,
+        accent: "accent",
+        badge: "Paling Diminati",
+        points: [
+          "Penilaian Mendalam Sebelum Pendampingan",
+          "Penyusunan Skema Akad Kemitraan",
+          "Rekomendasi Prioritas & Action Plan",
+          "Mitigasi Risiko Legal & Syariah",
+        ],
+        action: { label: "Pelajari selengkapnya", href: "#kontak" },
+      },
+      {
+        title: "Pendampingan Rutin",
+        icon: Handshake,
+        accent: "ink",
+        points: [
+          "Penerapan Rekomendasi Secara Bertahap",
+          "Evaluasi Kinerja & Progress Review",
+          "Konsultasi Rutin Bersama Alumni AKBS",
+          "Pendampingan Sampai Sistem Berjalan",
+        ],
+        action: { label: "Pelajari selengkapnya", href: "#kontak" },
+      },
+    ],
+  },
+  statistics: { businesses: 6, projects: 3, consultants: 40, provinces: 13 },
+  impact: {
     note: "Angka contoh untuk demo, bukan data CORe ISEC.",
+    quote: {
+      text: "Sangat terbantu dalam menata akad kemitraan & keuangan syariah kami.",
+      source: "Usaha Contoh (testimoni contoh)",
+    },
   },
   consultants: {
     // Kunci: kode provinsi dua digit.
@@ -202,18 +291,25 @@ export const landingPreview: LandingPreview = {
     },
   },
   contact: {
-    lead: "Buat akun member, ajukan konsultasi, dan pantau progresnya dari mana saja.",
-    action: { label: "Gabung member", href: "/app/masuk" },
+    title: "Siap Menata Bisnis Anda Sesuai Syariah?",
+    lead: "Buat akun member, ajukan konsultasi, dan pantau progresnya dari mana saja bersama konsultan alumni AKBS.",
+    actions: [
+      { label: "Gabung member sekarang", href: "/portal/masuk" },
+      { label: "Lihat layanan", href: "#layanan" },
+    ],
     details: [
-      { term: "WhatsApp", value: "+62 8xx-xxxx-xxxx (contoh)" },
-      { term: "Email", value: "halo@contoh.example (contoh)" },
-      { term: "Alamat", value: "Surabaya, Jawa Timur (contoh)" },
-      { term: "Layanan", value: "Senin–Sabtu, 07.00–17.00 WIB (contoh)" },
-      { term: "Konsultan", value: "Bergabung lewat undangan Tim Pusat" },
+      { term: "WhatsApp", value: "+62 8xx-xxxx-xxxx (contoh)", icon: MessageCircle },
+      { term: "Email", value: "halo@contoh.example (contoh)", icon: Mail },
+      { term: "Alamat", value: "Surabaya, Jawa Timur (contoh)", icon: MapPin },
+      { term: "Jam layanan", value: "Senin–Sabtu, 07.00–17.00 WIB (contoh)", icon: Clock },
+      { term: "Konsultan", value: "Bergabung lewat undangan Tim Pusat", icon: Users },
     ],
   },
-  footer: [
-    { label: "Masuk member", href: "/app/masuk" },
-    { label: "Masuk konsultan", href: "/app/masuk" },
-  ],
+  footer: {
+    about: "Konsultan bisnis syariah untuk UMKM hingga perusahaan.",
+    portal: [
+      { label: "Masuk member", href: "/portal/masuk" },
+      { label: "Masuk konsultan", href: "/app/masuk" },
+    ],
+  },
 };

@@ -1,11 +1,52 @@
+import type { LucideIcon } from "lucide-react";
+
 /**
- * Bentuk data landing page. Komponen hanya menerima data lewat props ini; isinya datang dari
- * `content.ts` (isi halaman biasa) atau `fixtures/preview.ts` (data contoh mode pratinjau).
- * Phase 9 mengisi bagian yang sama dari data sungguhan.
+ * Bentuk data landing page. Komponen hanya menerima data lewat props; isinya datang dari
+ * `content.ts` (halaman biasa) atau `fixtures/preview.ts` (data contoh mode pratinjau). Bagian yang
+ * datanya tidak diisi tidak digambar.
  */
 export type LandingLink = { label: string; href: string };
 export type LandingSection = { id: string; label: string };
-export type LandingFigure = { value: string; label: string };
+
+/**
+ * Satu sumber angka untuk Hero dan Dampak. `null` berarti belum ada angka yang disetujui: angkanya
+ * tidak tampil, dan tidak pernah diganti nol. Dibaca lewat `landingFigures` di `statistics.ts`.
+ */
+export type LandingStatistics = {
+  businesses: number | null;
+  projects: number | null;
+  consultants: number | null;
+  provinces: number | null;
+};
+export type LandingFigureKey = keyof LandingStatistics;
+export type LandingFigure = { key: LandingFigureKey; value: number; label: string };
+
+export type LandingHero = {
+  label: string;
+  title: string;
+  /** Penutup judul, ditulis dengan gradien. */
+  highlight: string;
+  lead: string;
+  trust?: string | undefined;
+  primary: LandingLink;
+  secondary?: LandingLink | undefined;
+};
+
+export type LandingHeading = { eyebrow: string; title: string; lead?: string | undefined };
+export type LandingPartner = { name: string; icon: LucideIcon };
+export type LandingStep = { title: string; detail?: string | undefined };
+
+export type ServiceAccent = "brand" | "accent" | "ink";
+export type LandingService = {
+  title: string;
+  points: readonly string[];
+  icon: LucideIcon;
+  accent: ServiceAccent;
+  badge?: string | undefined;
+  action?: LandingLink | undefined;
+};
+
+export type LandingQuote = { text: string; source: string };
 
 export type ConsultantProfile = {
   name: string;
@@ -27,20 +68,27 @@ export type ConsultantDirectory = {
   map?: LandingMap | undefined;
 };
 
-export type ContactDetail = { term: string; value: string };
+export type ContactDetail = { term: string; value: string; icon: LucideIcon };
 
-/** Semua bagian yang hanya tampil di mode pratinjau, karena datanya belum ada atau belum disetujui. */
-export type LandingPreview = {
-  notice: string;
+export type LandingContent = {
   sections: readonly LandingSection[];
-  register: LandingLink;
-  hero: {
-    primary: LandingLink;
-    secondary: LandingLink;
-    stats: readonly [LandingFigure, LandingFigure];
+  register?: LandingLink | undefined;
+  hero: LandingHero;
+  partners?: { title: string; items: readonly LandingPartner[] } | undefined;
+  about: LandingHeading & { highlights?: readonly string[] | undefined };
+  journey: { steps: readonly LandingStep[]; note?: string | undefined };
+  services: LandingHeading & { items: readonly LandingService[] };
+  statistics: LandingStatistics;
+  impact?: { note: string; quote?: LandingQuote | undefined } | undefined;
+  consultants?: ConsultantDirectory | undefined;
+  contact: {
+    title: string;
+    lead: string;
+    actions?: readonly LandingLink[] | undefined;
+    details?: readonly ContactDetail[] | undefined;
   };
-  impact: { figures: readonly LandingFigure[]; note: string };
-  consultants: ConsultantDirectory;
-  contact: { lead: string; action: LandingLink; details: readonly ContactDetail[] };
-  footer: readonly LandingLink[];
+  footer: { about: string; portal: readonly LandingLink[] };
 };
+
+/** Isi mode pratinjau: bentuknya sama, ditambah penanda bahwa semuanya contoh. */
+export type LandingPreview = LandingContent & { notice: string };

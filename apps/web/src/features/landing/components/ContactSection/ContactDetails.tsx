@@ -1,13 +1,17 @@
 import type { ContactDetail } from "../../landing.types";
+import { IconTile } from "../IconTile";
 
-/** Prototipe `#lp-kontak dl`: label 13 px putih 75%, nilai putih. */
+/** Kartu putih berisi kontak resmi. Hanya digambar bila kontaknya sudah disetujui. */
 export function ContactDetails({ details }: { details: readonly ContactDetail[] }) {
   return (
-    <dl className="m-0 grid grid-cols-[minmax(110px,40%)_minmax(0,1fr)] gap-x-3.5 gap-y-2">
+    <dl className="m-0 space-y-4 rounded-panel bg-surface p-5 text-ink shadow-panel">
       {details.map((detail) => (
-        <div key={detail.term} className="contents">
-          <dt className="text-[13px] leading-normal text-on-brand/75">{detail.term}</dt>
-          <dd className="m-0">{detail.value}</dd>
+        <div key={detail.term} className="flex items-center gap-3.5">
+          <IconTile icon={detail.icon} />
+          <div className="min-w-0">
+            <dt className="font-semibold">{detail.term}</dt>
+            <dd className="m-0 text-sm wrap-anywhere text-ink-soft">{detail.value}</dd>
+          </div>
         </div>
       ))}
     </dl>

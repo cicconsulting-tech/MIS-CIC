@@ -1,46 +1,52 @@
+import { ArrowRight } from "lucide-react";
 import { ButtonLink } from "@/components/atoms/Button";
-import { landingContent } from "../../content";
-import type { ContactDetail, LandingLink } from "../../landing.types";
+import type { LandingContent } from "../../landing.types";
+import { ctaClass, nightClass, sectionClass } from "../../styles";
 import { ContactDetails } from "./ContactDetails";
 
 /**
- * Prototipe `#lp-kontak`: pita biru dua kolom (satu kolom di 820 px ke bawah); kiri ajakan dan
- * tombol, kanan daftar kontak. Selama layanannya belum dibuka, hanya berisi keterangan jujur, tanpa
- * tombol dan tanpa daftar kontak.
+ * Panel ajakan biru tua; kontak di kanan (di bawah pada 820 px ke bawah). Selama layanannya belum
+ * dibuka, hanya berisi keterangan jujur, tanpa tombol dan tanpa daftar kontak.
  */
-export function ContactSection({
-  lead = landingContent.contact,
-  action,
-  details,
-}: {
-  lead?: string | undefined;
-  action?: LandingLink | undefined;
-  details?: readonly ContactDetail[] | undefined;
-}) {
+export function ContactSection({ title, lead, actions, details }: LandingContent["contact"]) {
   return (
-    <section
-      id="kontak"
-      aria-labelledby="kontak-title"
-      className="scroll-mt-15 bg-brand py-[clamp(44px,6vw,80px)] text-on-brand desktop:scroll-mt-17"
-    >
-      <div className="container-landing grid items-start gap-10 min-[821px]:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-        <div>
-          <h2 id="kontak-title" className="heading-section mb-3.5">
-            Siap menata bisnis Anda?
-          </h2>
-          <p className="my-[1em] text-[18px] leading-normal text-on-brand/75">{lead}</p>
-          {action && (
-            <ButtonLink
-              href={action.href}
-              size="lg"
-              variant="secondary"
-              className="focus-visible:outline-on-brand"
-            >
-              {action.label}
-            </ButtonLink>
-          )}
+    <section id="kontak" aria-labelledby="kontak-title" className={`${sectionClass} bg-canvas`}>
+      <div className="container-landing">
+        <div
+          className={`relative overflow-hidden rounded-sheet p-[clamp(24px,4vw,48px)] shadow-float ${nightClass}`}
+        >
+          <div aria-hidden="true">
+            <div className="absolute -top-40 -right-30 size-100 rounded-full border-[48px] border-on-brand/5" />
+            <div className="absolute -bottom-55 left-[35%] size-90 rounded-full border-[40px] border-on-brand/4" />
+          </div>
+          <div
+            className={`relative grid items-center gap-10 ${details ? "min-[821px]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]" : ""}`}
+          >
+            <div>
+              <h2 id="kontak-title" className="heading-section leading-tight text-balance">
+                {title}
+              </h2>
+              <p className="mt-4 max-w-[36em] text-lg leading-relaxed text-on-brand/85">{lead}</p>
+              {actions && (
+                <div className="mt-7 flex flex-wrap gap-3">
+                  {actions.map((action, index) => (
+                    <ButtonLink
+                      key={action.label}
+                      href={action.href}
+                      size="lg"
+                      variant={index === 0 ? "primary" : "secondary"}
+                      className={`focus-visible:outline-on-brand max-[480px]:w-full ${index === 0 ? ctaClass : ""}`}
+                    >
+                      {action.label}
+                      {index === 0 && <ArrowRight aria-hidden="true" className="size-5" />}
+                    </ButtonLink>
+                  ))}
+                </div>
+              )}
+            </div>
+            {details && <ContactDetails details={details} />}
+          </div>
         </div>
-        {details && <ContactDetails details={details} />}
       </div>
     </section>
   );

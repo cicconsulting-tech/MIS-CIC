@@ -1,14 +1,17 @@
 import { lazy, Suspense } from "react";
+import { AboutSection } from "./components/AboutSection";
 import { ContactSection } from "./components/ContactSection";
 import { HeroSection } from "./components/HeroSection";
 import { LandingFooter } from "./components/LandingFooter";
 import { LandingHeader } from "./components/LandingHeader";
 import { PreviewNotice } from "./components/PreviewNotice";
-import { ProfileSection } from "./components/ProfileSection";
+import { ServicesSection } from "./components/ServicesSection";
+import { TrustedPartners } from "./components/TrustedPartners";
 import { landingContent } from "./content";
 import type { LandingPreview } from "./landing.types";
+import { heroFigures, impactFigures, landingFigures } from "./statistics";
 
-/** Hanya dimuat di mode pratinjau, supaya halaman biasa tetap ringan. */
+/** Hanya dimuat bila datanya ada, supaya halaman biasa tetap ringan. */
 const ImpactSection = lazy(() =>
   import("./components/ImpactSection").then((module) => ({ default: module.ImpactSection })),
 );
@@ -19,34 +22,31 @@ const ConsultantSection = lazy(() =>
 );
 
 /**
- * Landing page publik (prototipe `landing.html`). Tanpa login, tanpa permintaan ke API.
+ * Landing page publik. Tanpa login, tanpa permintaan ke API.
  *
- * Tanpa `preview`, halaman hanya memuat isi yang boleh tampil: kartu angka, Dampak, Konsultan,
- * daftar kontak, dan tombol Gabung member menunggu data sungguhan (Phase 9, Q-04) dan
- * persetujuan pemilik proyek. Dengan `preview` (mode `demo`), semua bagian prototipe tampil
- * dengan data contoh dan penanda pratinjau. Garis fokus 3 px seperti prototipe.
+ * Halaman biasa memakai `landingContent`, yang hanya memuat isi yang boleh tampil. Dengan `preview`
+ * (mode `demo`), semua bagian tampil dengan data contoh dan penanda pratinjau. Bagian tanpa data
+ * tidak digambar. Garis fokus 3 px seperti prototipe.
  */
 export function LandingPage({ preview }: { preview?: LandingPreview | undefined }) {
+  const content = preview ?? landingContent;
+  const impact = landingFigures(content.statistics, impactFigures);
   return (
     <div id="top" className="min-h-dvh bg-surface [&_:focus-visible]:outline-3">
       {preview && <PreviewNotice text={preview.notice} />}
-      <LandingHeader sections={preview?.sections} register={preview?.register} />
+      <LandingHeader sections={content.sections} register={content.register} />
       <main>
-        <HeroSection {...preview?.hero} />
-        <ProfileSection note={preview ? undefined : landingContent.stepsNote} />
-        {preview && (
-          <Suspense fallback={null}>
-            <ImpactSection {...preview.impact} />
-            <ConsultantSection directory={preview.consultants} />
-          </Suspense>
-        )}
-        <ContactSection
-          lead={preview?.contact.lead}
-          action={preview?.contact.action}
-          details={preview?.contact.details}
-        />
+        <HeroSection {...content.hero} figures={landingFigures(content.statistics, heroFigures)} />
+        {content.partners && <TrustedPartners {...content.partners} />}
+        <AboutSection about={content.about} journey={content.journey} />
+        <ServicesSection {...content.services} />
+        <Suspense fallback={null}>
+          {impact.length > 0 && <ImpactSection figures={impact} {...content.impact} />}
+          {content.consultants && <ConsultantSection directory={content.consultants} />}
+        </Suspense>
+        <ContactSection {...content.contact} />
       </main>
-      <LandingFooter links={preview?.footer} />
+      <LandingFooter {...content.footer} sections={content.sections} />
     </div>
   );
 }

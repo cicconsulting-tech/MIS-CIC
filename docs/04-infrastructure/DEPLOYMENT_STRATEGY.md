@@ -88,6 +88,13 @@ Setiap versi Worker hanya memuat asetnya sendiri. Sesudah pemasangan **atau roll
 
 Bila aset utamanya gagal dimuat, HTML menampilkan pesan dan tautan **Muat ulang** tanpa JavaScript. Bila hanya potongan halaman yang gagal, tombol **Muat ulang** tampil di layar galat. Keduanya tidak pernah memuat ulang sendiri. Dijaga `pnpm test:versions` (butuh Chrome dan hasil `pnpm build`), dan `pnpm smoke:web <alamat>` memeriksanya sesudah pemasangan.
 
+Sesudah Wrangler melaporkan pemasangan, runner memeriksa URL publik sebelum menjalankan smoke test.
+Health harus melaporkan lingkungan dan versi kandidat. Referensi JS/CSS pada HTML publik harus sama
+dengan build yang dipasang, dan setiap aset harus menjawab 200 dengan MIME yang sesuai. Development
+memeriksa landing dan kedua pintu masuk. Production memeriksa landing sesuai cakupan containment.
+Dua putaran berturut-turut harus lulus dalam 120 detik. Hasil ini mengukur jalur publik yang dilihat
+runner. Jika waktu habis, job gagal dengan alasan terakhir.
+
 ### Memulihkan D1
 
 Dijalankan **pemilik akun Cloudflare**, bukan Claude dan bukan CI. D1 menyimpan riwayat otomatis (*Time Travel*) selama **7 hari** di paket Free. Titik yang lebih lama tidak bisa dipulihkan. Contohnya untuk development; untuk production, ganti `core-isec-dev` dengan `core-isec-prod` **dan** `--env development` dengan `--env production` di setiap perintah, lalu matikan `DEPLOY_PRODUCTION` juga. Perintah di bawah selalu bekerja pada database sungguhan, dan dijalankan dari folder `apps/api` sesudah `pnpm exec wrangler login`.

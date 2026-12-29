@@ -3,7 +3,8 @@
 
 -- Layanan yang bisa diajukan (Q-37). Terpisah dari tahap CRM; keduanya tidak saling menentukan.
 CREATE TABLE programs (
-  id TEXT PRIMARY KEY,
+  -- SQLite menerima NULL di kunci utama teks, jadi NOT NULL ditulis.
+  id TEXT NOT NULL PRIMARY KEY,
   key TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 2 AND 80),
   is_requestable INTEGER NOT NULL DEFAULT 0 CHECK (is_requestable IN (0, 1)),
@@ -21,7 +22,7 @@ ALTER TABLE clients ADD COLUMN member_id TEXT REFERENCES members (id);
 CREATE UNIQUE INDEX ux_clients_member ON clients (member_id) WHERE member_id IS NOT NULL;
 
 CREATE TABLE consultation_requests (
-  id TEXT PRIMARY KEY,
+  id TEXT NOT NULL PRIMARY KEY,
   member_id TEXT NOT NULL REFERENCES members (id),
   client_id TEXT NOT NULL REFERENCES clients (id),
   program_id TEXT NOT NULL REFERENCES programs (id),

@@ -3,7 +3,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "@/app/query-client";
-import { meData, openApp } from "../../../test/render-app";
+import { denied, meData, openApp } from "../../../test/render-app";
 
 const member = meData("m1", "Member Contoh", ["portal.profile:own"], ["Member"], "member");
 const internal = meData("i1", "Alya", []);
@@ -75,6 +75,7 @@ describe("portal Member", () => {
     await user.selectOptions(screen.getByLabelText("Kota atau kabupaten"), "3201");
     await user.click(screen.getByRole("button", { name: "Simpan profil" }));
     await screen.findByText("Profil dasar lengkap.");
+    expect(screen.getByText("Profil berhasil disimpan.")).toBeTruthy();
     const patch = vi.mocked(fetch).mock.calls.find(([, options]) => options?.method === "PATCH");
     expect(new Headers(patch?.[1]?.headers).get("X-Expected-Actor")).toBe("m1");
     expect(JSON.parse(String(patch?.[1]?.body))).toEqual({
@@ -100,6 +101,41 @@ describe("portal Member", () => {
       });
       expect(JSON.parse(String(patches[1]?.[1]?.body))).not.toHaveProperty("businessName");
     });
+  });
+
+  it("memberi toast setelah API berhasil meski profil sudah lengkap", async () => {
+    const user = userEvent.setup();
+    const profile = {
+      id: "m1",
+      name: "Member Contoh",
+      email: "member@example.test",
+      complete: true,
+      phoneE164: "+6281200000001",
+      provinceCode: "32",
+      cityCode: "3201",
+      districtName: null,
+      businessName: null,
+      businessAddress: null,
+      version: 1,
+    };
+    const save = vi
+      .fn(() => Response.json({ data: profile }))
+      .mockImplementationOnce(() => denied(503, "INTERNAL", "Simpan gagal."));
+    openApp("/portal/profil", {
+      "GET /api/v1/me": () => Response.json({ data: member }),
+      "GET /api/v1/portal/profile": () => Response.json({ data: profile }),
+      "GET /api/v1/regions/provinces": () =>
+        Response.json({ data: [{ code: "32", name: "Jawa Barat" }] }),
+      "GET /api/v1/regions/cities": () =>
+        Response.json({ data: [{ code: "3201", provinceCode: "32", name: "Kabupaten Bogor" }] }),
+      "PATCH /api/v1/portal/profile": save,
+    });
+    await screen.findByText("Profil dasar lengkap.");
+    await user.click(screen.getByRole("button", { name: "Simpan profil" }));
+    await screen.findByText("Simpan gagal.");
+    expect(screen.queryByText("Profil berhasil disimpan.")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Simpan profil" }));
+    expect(await screen.findByText("Profil berhasil disimpan.")).toBeTruthy();
   });
 
   it("pergantian sesi Member ke internal membuang respons Perangkat yang terlambat", async () => {

@@ -1,9 +1,16 @@
 import { Link } from "react-router";
+import { Button } from "@/components/atoms/Button";
 import { PageHeader } from "@/components/molecules/PageHeader";
+import { useAccountNavigate } from "@/session/private-data";
+import { useCan } from "@/session/session";
 import { useMemberProfile } from "./member-profile-api";
+import { availableConsultationForm, useMemberRequests } from "./member-requests-api";
 
 export default function MemberHome() {
   const { data } = useMemberProfile();
+  const canRequest = useCan()("portal.requests", "own");
+  const requests = useMemberRequests(canRequest);
+  const navigate = useAccountNavigate();
   return (
     <>
       <PageHeader title="Portal Member" />
@@ -32,6 +39,11 @@ export default function MemberHome() {
             <dd>Kenali kondisi awal dan kebutuhan pendampingan bisnis Anda.</dd>
           </div>
         </dl>
+        {canRequest && requests.isSuccess && availableConsultationForm(requests.data) && (
+          <Button className="mt-4" onClick={() => navigate("/portal/pengajuan")}>
+            Ajukan konsultasi
+          </Button>
+        )}
       </section>
     </>
   );

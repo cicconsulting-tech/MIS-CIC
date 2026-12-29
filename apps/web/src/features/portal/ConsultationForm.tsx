@@ -10,11 +10,14 @@
   requestSectionTitles,
   visibleQuestions,
 } from "@cic/contracts";
-import { type FormEvent, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { useBlocker } from "react-router";
 import { Button } from "@/components/atoms/Button";
 import { ErrorNotice } from "@/components/molecules/ErrorNotice";
 import { SelectField } from "@/components/molecules/FormField";
 import { useToast } from "@/components/molecules/Toast";
+import { ConfirmDialog } from "@/components/organisms/Dialog";
 import { ApiError } from "@/lib/api-client";
 import { ACTOR_MISMATCH_MESSAGE, isActorMismatch } from "@/session/private-data";
 import { ConsultationQuestion } from "./ConsultationQuestion";
@@ -28,6 +31,14 @@ const focusHeading = (node: HTMLHeadingElement | null) => {
 function visibleAnswers(form: FormDefinition, answers: RequestAnswers): RequestAnswers {
   const visible = new Set(visibleQuestions(form, answers).map(({ key }) => key));
   return Object.fromEntries(Object.entries(answers).filter(([key]) => visible.has(key)));
+}
+
+function answersMatch(left: RequestAnswer | undefined, right: RequestAnswer | undefined) {
+  if (Array.isArray(left)) {
+    if (!Array.isArray(right)) return left.length === 0 && right === undefined;
+    return left.length === right.length && left.every((answer) => right.includes(answer));
+  }
+  return left === right;
 }
 
 export function ConsultationForm({
@@ -46,8 +57,9 @@ export function ConsultationForm({
   const [requestId] = useState(() => crypto.randomUUID());
   const [step, setStep] = useState(0);
   const [program, setProgram] = useState("");
-  const [province, setProvince] = useState(profile.provinceCode ?? "");
-  const [answers, setAnswers] = useState<RequestAnswers>(() =>
+  const [initialProvince] = useState(profile.provinceCode ?? "");
+  const [province, setProvince] = useState(initialProvince);
+  const [initialAnswers] = useState<RequestAnswers>(() =>
     visibleAnswers(
       form,
       Object.fromEntries(
@@ -58,14 +70,42 @@ export function ConsultationForm({
       ),
     ),
   );
+  const [answers, setAnswers] = useState(initialAnswers);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sendError, setSendError] = useState<unknown>(null);
   const submitting = useRef(false);
   const send = useSubmitMemberRequest();
   const toast = useToast();
+  const client = useQueryClient();
   const section = sections[step - 1];
   const questions = visibleQuestions(form, answers);
   const final = step === sections.length;
+  const dirty =
+    program !== "" ||
+    province !== initialProvince ||
+    form.questions.some(({ key }) => !answersMatch(answers[key], initialAnswers[key]));
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      dirty && currentLocation.pathname !== nextLocation.pathname,
+  );
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      // Logout clears the session before redirecting out of the app.
+      if (!client.getQueryData(["me"])) return;
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [client, dirty]);
+
+  function requestCancel() {
+    if (dirty) setConfirmCancel(true);
+    else onCancel();
+  }
 
   function change(key: string, answer: RequestAnswer | undefined) {
     setAnswers((previous) => {
@@ -170,7 +210,7 @@ export function ConsultationForm({
       <fieldset disabled={send.isPending} className="grid min-w-0 gap-4">
         {!section && (
           <SelectField
-            label="Layanan"
+            label="Layanan (wajib)"
             value={program}
             error={errors.programKey}
             required
@@ -211,26 +251,43 @@ export function ConsultationForm({
       )}
       {sendError != null && <ErrorNotice error={sendError} />}
       <div className="flex flex-wrap gap-3">
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={send.isPending}
-          onClick={
-            step === 0
-              ? onCancel
-              : () => {
-                  setStep(step - 1);
-                  setErrors({});
-                  setSendError(null);
-                }
-          }
-        >
-          {step === 0 ? "Batal" : "Sebelumnya"}
+        <Button type="button" variant="secondary" disabled={send.isPending} onClick={requestCancel}>
+          Batal
         </Button>
+        {step > 0 && (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={send.isPending}
+            onClick={() => {
+              setStep(step - 1);
+              setErrors({});
+              setSendError(null);
+            }}
+          >
+            Sebelumnya
+          </Button>
+        )}
         <Button type="submit" busy={send.isPending}>
           {final ? "Kirim pengajuan" : "Lanjut"}
         </Button>
       </div>
+      {(confirmCancel || blocker.state === "blocked") && (
+        <ConfirmDialog
+          title="Tinggalkan formulir pengajuan?"
+          message="Perubahan yang belum dikirim akan hilang jika Anda meninggalkan formulir ini."
+          confirmLabel="Buang perubahan"
+          busy={false}
+          onClose={() => {
+            setConfirmCancel(false);
+            if (blocker.state === "blocked") blocker.reset();
+          }}
+          onConfirm={() => {
+            if (blocker.state === "blocked") blocker.proceed();
+            else onCancel();
+          }}
+        />
+      )}
     </form>
   );
 }

@@ -22,14 +22,19 @@ export function ConsultationQuestion({
   onProvinceChange,
 }: Props) {
   const note = useId();
-  const label = question.label;
+  const required = question.isRequired;
+  const caption = question.kind === "money" ? `${question.label} (Rp)` : question.label;
+  const label = required ? `${caption} (wajib)` : caption;
   const shared = { label, error, ...(question.help ? { hint: question.help } : {}) };
   const value = typeof answer === "string" || typeof answer === "number" ? String(answer) : "";
-  const required = question.isRequired;
 
   switch (question.kind) {
     case "city":
-      return <CityQuestion {...{ label, error, value, onChange, province, onProvinceChange }} />;
+      return (
+        <CityQuestion
+          {...{ label, error, value, onChange, province, onProvinceChange, required }}
+        />
+      );
     case "single":
       return (
         <SelectField
@@ -104,7 +109,6 @@ export function ConsultationQuestion({
       return (
         <TextField
           {...shared}
-          label={question.kind === "money" ? `${label} (Rp)` : label}
           type="number"
           min={0}
           step={1}
@@ -136,6 +140,7 @@ function CityQuestion({
   onChange,
   province,
   onProvinceChange,
+  required,
 }: {
   label: string;
   error: string | undefined;
@@ -143,6 +148,7 @@ function CityQuestion({
   onChange: Props["onChange"];
   province: string;
   onProvinceChange: Props["onProvinceChange"];
+  required: boolean;
 }) {
   const { provinces, cities } = useMemberRegions(province);
   const provinceChoices =
@@ -169,6 +175,7 @@ function CityQuestion({
       )}
       <SelectField
         label={label}
+        required={required}
         error={error}
         value={value}
         disabled={!province || cities.isPending}

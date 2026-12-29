@@ -5,6 +5,7 @@ import {
   type UpdateMemberProfile,
 } from "@cic/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/components/molecules/Toast";
 import { apiGet, apiSend } from "@/lib/api-client";
 import {
   PRIVATE_DATA,
@@ -59,13 +60,16 @@ export function useMemberRegions(province: string) {
 
 export function useSaveMemberProfile() {
   const client = useQueryClient();
+  const toast = useToast();
   return useGuardedWrite({
     send: (input: UpdateMemberProfile, headers) =>
       apiSend("PATCH", "/portal/profile", input, memberProfileResponseSchema, headers),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: () => {
+      toast("Profil berhasil disimpan.");
+      return Promise.all([
         client.invalidateQueries({ queryKey: key }),
         client.invalidateQueries({ queryKey: ["me"] }),
-      ]),
+      ]);
+    },
   });
 }

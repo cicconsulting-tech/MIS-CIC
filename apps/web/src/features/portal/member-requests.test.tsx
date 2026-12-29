@@ -1,5 +1,5 @@
 ﻿import { createConsultationRequestSchema, currentConsultationForm } from "@cic/contracts";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "@/app/query-client";
@@ -62,13 +62,89 @@ const posts = () =>
 const payload = (index: number) =>
   createConsultationRequestSchema.parse(JSON.parse(String(posts()[index]?.[1]?.body)));
 
+function leavingDocumentIsBlocked() {
+  return !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+}
+
 async function openForm(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole("button", { name: "Buat pengajuan" }));
-  await user.selectOptions(screen.getByLabelText("Layanan"), "initial_consultation");
+  await user.selectOptions(screen.getByLabelText("Layanan (wajib)"), "initial_consultation");
   await user.click(screen.getByRole("button", { name: "Lanjut" }));
 }
 
 describe("pengajuan konsultasi Member", () => {
+  it("melindungi draf saat batal, navigasi internal, dan browser kembali", async () => {
+    const user = userEvent.setup();
+    const router = openApp("/portal", replies());
+    await user.click(await screen.findByRole("button", { name: "Ajukan konsultasi" }));
+    const create = () => screen.findByRole("button", { name: "Buat pengajuan" });
+    const cancel = () => user.click(screen.getByRole("button", { name: "Batal" }));
+    await user.click(await create());
+    expect(leavingDocumentIsBlocked()).toBe(false);
+    await cancel();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await openForm(user);
+    await user.type(screen.getByLabelText("Jabatan di bisnis"), "Draf contoh");
+    expect(leavingDocumentIsBlocked()).toBe(true);
+
+    await cancel();
+    const confirm = () => screen.findByRole("dialog", { name: "Tinggalkan formulir pengajuan?" });
+    await user.click(within(await confirm()).getByRole("button", { name: "Batal" }));
+    expect(screen.getByLabelText<HTMLInputElement>("Jabatan di bisnis").value).toBe("Draf contoh");
+    await user.click(screen.getByRole("link", { name: "Profil" }));
+    await user.click(within(await confirm()).getByRole("button", { name: "Batal" }));
+    expect(router.state.location.pathname).toBe("/portal/pengajuan");
+
+    await act(async () => router.navigate(-1));
+    await user.click(within(await confirm()).getByRole("button", { name: "Buang perubahan" }));
+    await screen.findByRole("heading", { name: "Portal Member" });
+    expect(leavingDocumentIsBlocked()).toBe(false);
+  });
+
+  it("membolehkan Batal setelah pilihan layanan dikembalikan ke nilai awal", async () => {
+    const user = userEvent.setup();
+    openApp("/portal/pengajuan", replies());
+    await user.click(await screen.findByRole("button", { name: "Buat pengajuan" }));
+    const service = screen.getByLabelText("Layanan (wajib)");
+    await user.selectOptions(service, "ibc");
+    expect(leavingDocumentIsBlocked()).toBe(true);
+    await user.selectOptions(service, "");
+    await user.click(screen.getByRole("button", { name: "Batal" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(leavingDocumentIsBlocked()).toBe(false);
+  });
+
+  it("menyembunyikan CTA jika API menyatakan pengajuan tertutup", async () => {
+    const read = vi.fn(() =>
+      Response.json({
+        data: {
+          programs: [{ key: "ibc", name: "IBC" }],
+          formVersion: null,
+          step: null,
+          requests: [],
+        },
+      }),
+    );
+    openApp("/portal", { ...replies(), "GET /api/v1/portal/requests": read });
+    await waitFor(() => expect(read).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "Ajukan konsultasi" })).toBeNull();
+  });
+
+  it("tidak meminta ketersediaan CTA jika Member tidak punya izin pengajuan", async () => {
+    const read = vi.fn();
+    openApp("/portal", {
+      ...replies(),
+      "GET /api/v1/me": () =>
+        Response.json({
+          data: meData("m1", "Contoh Member", ["portal.profile:own"], ["Member"], "member"),
+        }),
+      "GET /api/v1/portal/requests": read,
+    });
+    await screen.findByRole("heading", { name: "Portal Member" });
+    expect(read).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Ajukan konsultasi" })).toBeNull();
+  });
+
   it("menjalankan 9 bagian, membuang jawaban tersembunyi, dan memakai ID kirim ulang yang sama", async () => {
     const user = userEvent.setup();
     let attempts = 0;
@@ -88,10 +164,11 @@ describe("pengajuan konsultasi Member", () => {
     expect(screen.getByText("Tahap saat ini: Tindak lanjut")).toBeTruthy();
     expect(screen.getByText("Dalam peninjauan")).toBeTruthy();
     const next = () => user.click(screen.getByRole("button", { name: "Lanjut" }));
-    const name = screen.getByLabelText<HTMLInputElement>("Nama lengkap pemilik usaha");
+    const name = screen.getByLabelText<HTMLInputElement>("Nama lengkap pemilik usaha (wajib)");
     expect(name.value).toBe("Nama Pemilik");
+    expect(name.required).toBe(true);
     expect(screen.getByLabelText<HTMLInputElement>("Email").value).toBe(profile.email);
-    expect(screen.getByLabelText<HTMLInputElement>("Nomor WhatsApp aktif").value).toBe(
+    expect(screen.getByLabelText<HTMLInputElement>("Nomor WhatsApp aktif (wajib)").value).toBe(
       profile.phoneE164,
     );
     await screen.findByRole("option", { name: "Kabupaten Bogor" });
@@ -103,7 +180,9 @@ describe("pengajuan konsultasi Member", () => {
     expect(screen.getByText("Pertanyaan ini wajib diisi.")).toBeTruthy();
     await user.type(name, "Pemilik Baru");
     await next();
-    expect(screen.getByLabelText<HTMLInputElement>("Nama bisnis/brand").value).toBe("Usaha Contoh");
+    expect(screen.getByLabelText<HTMLInputElement>("Nama bisnis/brand (wajib)").value).toBe(
+      "Usaha Contoh",
+    );
     await user.selectOptions(screen.getByLabelText(/usaha ini dimiliki/), "shared");
     await next();
     await screen.findByRole("heading", { name: "Manajemen dan Operasional" });
@@ -136,6 +215,7 @@ describe("pengajuan konsultasi Member", () => {
     await user.click(screen.getByRole("checkbox", { name: /Saya memahami/ }));
     await submit();
     await screen.findByText("Coba kirim kembali.");
+    expect(leavingDocumentIsBlocked()).toBe(true);
     const first = payload(0);
     expect(first).toMatchObject({
       programKey: "initial_consultation",
@@ -163,6 +243,7 @@ describe("pengajuan konsultasi Member", () => {
     for (let index = 0; index < 8; index += 1) await next();
     await submit();
     await screen.findByText("Pengajuan berhasil dikirim.");
+    expect(leavingDocumentIsBlocked()).toBe(false);
     expect(payload(1)).toEqual(first);
     expect(payload(2)).toEqual(first);
     expect(screen.queryByRole("button", { name: "Kirim pengajuan" })).toBeNull();

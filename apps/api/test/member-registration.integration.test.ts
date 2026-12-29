@@ -266,7 +266,14 @@ describe("pendaftaran publik Member", () => {
     const original = await call(path, { headers });
     expect(original.headers.get("Cache-Control")).toBe("no-store");
     const initial = memberProfileResponseSchema.parse(await original.json()).data;
-    expect(initial).toMatchObject({ complete: false, phoneE164: null, cityCode: null, version: 1 });
+    expect(initial).toMatchObject({
+      complete: false,
+      phoneE164: null,
+      cityCode: null,
+      businessName: null,
+      businessAddress: null,
+      version: 1,
+    });
     expect(() => requireCompleteMemberProfile(initial)).toThrow(/Lengkapi profil dasar/);
     const update = (data: object, actor = me.data.id) =>
       call(path, {
@@ -282,7 +289,10 @@ describe("pendaftaran publik Member", () => {
       districtName: null,
       version: 1,
     };
-    expect((await update(patch, "akun-lain")).status).toBe(409);
+    const business = { businessName: "Usaha Contoh", businessAddress: "Jalan Usaha Contoh" };
+    expect((await update({ ...patch, ...business }, "akun-lain")).status).toBe(409);
+    expect((await update({ ...patch, businessName: "a".repeat(161) })).status).toBe(400);
+    expect((await update({ ...patch, businessAddress: "a".repeat(501) })).status).toBe(400);
     expect((await update({ ...patch, email: "lain@example.test" })).status).toBe(400);
     expect((await update({ ...patch, provinceCode: "31" })).status).toBe(400);
     const entries = () =>
@@ -355,6 +365,37 @@ describe("pendaftaran publik Member", () => {
     ]);
     for (const value of [patch.phoneE164, patch.name, profile.email])
       expect(JSON.stringify(history)).not.toContain(value);
+
+    const saveBusiness = await update({ ...patch, ...business, version: 3 });
+    expect(saveBusiness.status).toBe(200);
+    expect(memberProfileResponseSchema.parse(await saveBusiness.json()).data).toMatchObject({
+      ...business,
+      complete: true,
+      version: 4,
+    });
+    const readProfile = async () =>
+      memberProfileResponseSchema.parse(await (await call(path, { headers })).json()).data;
+    expect(await readProfile()).toMatchObject(business);
+    expect((await update({ ...patch, businessAddress: null, version: 3 })).status).toBe(409);
+    expect((await update({ ...patch, version: 4 })).status).toBe(200);
+    expect(await readProfile()).toMatchObject({ ...business, version: 5 });
+    expect((await update({ ...patch, businessAddress: "  ", version: 5 })).status).toBe(200);
+    expect(await readProfile()).toMatchObject({
+      businessName: business.businessName,
+      businessAddress: null,
+    });
+    expect((await update({ ...patch, businessName: null, version: 6 })).status).toBe(200);
+    expect(await readProfile()).toMatchObject({
+      businessName: null,
+      businessAddress: null,
+      complete: true,
+    });
+    const metadata = (await entries()).results.map((row) => row.metadata_json);
+    expect(metadata.slice(1)).toEqual([
+      JSON.stringify({ fields: ["businessName", "businessAddress"] }),
+      JSON.stringify({ fields: ["businessAddress"] }),
+      JSON.stringify({ fields: ["businessName"] }),
+    ]);
   });
 
   it("mengembalikan semua baris ketika audit pendaftaran gagal", async () => {

@@ -119,4 +119,4 @@ features/users/
 - [ ] Skenarionya masuk daftar Batch UAT sprint-nya.
 - [ ] Sudah dicoba di `pnpm dev` dengan akun yang berhak dan yang tidak berhak.
 - [ ] Rapi di lebar 375 px.
-- [ ] Dokumen yang terpengaruh diperbarui: endpoint di [API_STANDARDS](API_STANDARDS.md) dan catatan di [PROGRESS](../06-planning/PROGRESS.md).
+- [ ] Endpoint baru ditulis di [API_STANDARDS](API_STANDARDS.md). [PROGRESS](../06-planning/PROGRESS.md) diperbarui saat milestone ditutup.

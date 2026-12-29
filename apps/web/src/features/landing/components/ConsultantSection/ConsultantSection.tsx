@@ -1,8 +1,8 @@
 import { ArrowRight } from "lucide-react";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Button } from "@/components/atoms/Button";
 import { Select } from "@/components/atoms/Select";
-import type { ConsultantDirectory } from "../../landing.types";
+import type { ConsultantDirectory, ConsultantProfile } from "../../landing.types";
 import { cardClass, ctaClass, sectionClass } from "../../styles";
 import { SectionHeading } from "../SectionHeading";
 import { ConsultantCard } from "./ConsultantCard";
@@ -13,28 +13,60 @@ function provinceOf(place: string) {
   return place.slice(place.lastIndexOf(",") + 1).trim();
 }
 
+function regionOf(person: ConsultantProfile) {
+  if (person.province) return person.province;
+  const name = provinceOf(person.place);
+  return { code: name, name };
+}
+
+export function ConsultantSectionFrame({ children }: { children: ReactNode }) {
+  return (
+    <section
+      id="konsultan"
+      aria-labelledby="konsultan-title"
+      className={`${sectionClass} bg-[linear-gradient(135deg,var(--color-surface),var(--color-canvas))]`}
+    >
+      <div className="container-landing">
+        <SectionHeading
+          id="konsultan-title"
+          eyebrow="KONSULTAN KAMI"
+          title="Jaringan Konsultan di Seluruh Indonesia"
+        />
+        {children}
+      </div>
+    </section>
+  );
+}
+
 export function ConsultantSection({ directory }: { directory: ConsultantDirectory }) {
   const [expertise, setExpertise] = useState("");
   const [province, setProvince] = useState("");
   const provinceSelect = useRef<HTMLSelectElement>(null);
-  const provinces = [...new Set(directory.people.map((person) => provinceOf(person.place)))]
-    .filter(Boolean)
-    .sort((a, b) => a.localeCompare(b, "id"));
+  const regions = new Map(
+    directory.people.map((person) => {
+      const { code, name } = regionOf(person);
+      return [code, name];
+    }),
+  );
+  const provinces = [...regions]
+    .filter(([code]) => code)
+    .sort(([, a], [, b]) => a.localeCompare(b, "id"));
   const matchingExpertise = directory.people.filter(
     (person) => !expertise || person.expertise.includes(expertise),
   );
   // Hitung dari direktori yang sama supaya angka peta dan ranking cocok dengan hasil filter.
   const counts = new Map<string, number>();
   for (const person of matchingExpertise) {
-    const name = provinceOf(person.place);
-    if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+    const { code } = regionOf(person);
+    if (code) counts.set(code, (counts.get(code) ?? 0) + 1);
   }
   const ranking = [...counts].sort(
-    ([left, a], [right, b]) => b - a || left.localeCompare(right, "id"),
+    ([left, a], [right, b]) =>
+      b - a || (regions.get(left) ?? left).localeCompare(regions.get(right) ?? right, "id"),
   );
   const topRegions = ranking.slice(0, 6);
   const shown = matchingExpertise.filter(
-    (person) => !province || provinceOf(person.place) === province,
+    (person) => !province || regionOf(person).code === province,
   );
   const hasFilters = Boolean(expertise || province);
 
@@ -49,123 +81,112 @@ export function ConsultantSection({ directory }: { directory: ConsultantDirector
   }
 
   return (
-    <section
-      id="konsultan"
-      aria-labelledby="konsultan-title"
-      className={`${sectionClass} bg-[linear-gradient(135deg,var(--color-surface),var(--color-canvas))]`}
-    >
-      <div className="container-landing">
-        <SectionHeading
-          id="konsultan-title"
-          eyebrow="KONSULTAN KAMI"
-          title="Jaringan Konsultan di Seluruh Indonesia"
-        />
-        <div className="mt-8 grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <div className={`${cardClass} flex min-w-0 flex-col p-2.5`}>
-            <ConsultantMap
-              map={directory.map}
-              counts={counts}
-              provinces={provinces}
-              selected={province}
-              onSelect={toggleProvince}
-              onBrowse={() => provinceSelect.current?.focus()}
-            />
-          </div>
-          <div className={`${cardClass} flex flex-col p-4 sm:p-5`}>
-            <h3 className="font-display text-lg font-bold text-ink">Daerah Terbanyak</h3>
-            <p className="mt-1 text-small text-ink-soft">Dihitung dari profil di direktori ini.</p>
-            <div className="mt-2 mb-4">
-              {topRegions.map(([name, count]) => (
-                <button
-                  key={name}
-                  type="button"
-                  aria-label={`${name}: ${count} konsultan dalam ranking`}
-                  aria-pressed={province === name}
-                  onClick={() => toggleProvince(name)}
-                  className="grid min-h-11 w-full cursor-pointer grid-cols-[1fr_auto] items-center gap-x-3 rounded-control px-2 py-1.5 text-left text-sm hover:bg-canvas aria-pressed:bg-brand-soft aria-pressed:font-semibold aria-pressed:text-brand focus-visible:outline-brand"
-                >
-                  <span>{name}</span>
-                  <span className="tabular-nums">{count}</span>
-                  <span
-                    aria-hidden="true"
-                    className="col-span-full h-1.5 overflow-hidden rounded-full bg-brand-soft"
-                  >
-                    <span
-                      className="block h-full rounded-full bg-[linear-gradient(90deg,var(--color-brand-bright),var(--color-brand))]"
-                      style={{ width: `${(count / (topRegions[0]?.[1] ?? 1)) * 100}%` }}
-                    />
-                  </span>
-                </button>
-              ))}
-              {topRegions.length === 0 && (
-                <p className="px-2 py-3 text-sm text-ink-soft">
-                  Belum ada daerah untuk keahlian ini.
-                </p>
-              )}
-            </div>
-            <Button
-              className={`mt-auto w-full ${ctaClass}`}
-              onClick={() => provinceSelect.current?.focus()}
-            >
-              Pilih provinsi <ArrowRight aria-hidden="true" className="size-4" />
-            </Button>
-          </div>
+    <ConsultantSectionFrame>
+      <div className="mt-8 grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className={`${cardClass} flex min-w-0 flex-col p-2.5`}>
+          <ConsultantMap
+            map={directory.map}
+            counts={counts}
+            provinces={provinces.map(([code]) => code)}
+            selected={province}
+            onSelect={toggleProvince}
+            onBrowse={() => provinceSelect.current?.focus()}
+          />
         </div>
-        <fieldset aria-label="Keahlian" className="mt-6 flex flex-wrap justify-center gap-2">
-          {["", ...directory.expertise].map((name) => (
-            <Button
-              key={name}
-              size="mini"
-              className="rounded-full! px-3.5"
-              variant={expertise === name ? "primary" : "secondary"}
-              aria-pressed={expertise === name}
-              onClick={() => setExpertise(name)}
-            >
-              {name || "Semua"}
-            </Button>
-          ))}
-        </fieldset>
-        <div className="mt-3 flex flex-wrap items-end justify-center gap-2.5">
-          <label
-            htmlFor="consultant-province"
-            className="grid min-w-0 gap-1 text-sm font-medium text-ink"
+        <div className={`${cardClass} flex flex-col p-4 sm:p-5`}>
+          <h3 className="font-display text-lg font-bold text-ink">Daerah Terbanyak</h3>
+          <p className="mt-1 text-small text-ink-soft">Dihitung dari profil di direktori ini.</p>
+          <div className="mt-2 mb-4">
+            {topRegions.map(([code, count]) => (
+              <button
+                key={code}
+                type="button"
+                aria-label={`${regions.get(code)}: ${count} konsultan dalam ranking`}
+                aria-pressed={province === code}
+                onClick={() => toggleProvince(code)}
+                className="grid min-h-11 w-full cursor-pointer grid-cols-[1fr_auto] items-center gap-x-3 rounded-control px-2 py-1.5 text-left text-sm hover:bg-canvas aria-pressed:bg-brand-soft aria-pressed:font-semibold aria-pressed:text-brand focus-visible:outline-brand"
+              >
+                <span>{regions.get(code)}</span>
+                <span className="tabular-nums">{count}</span>
+                <span
+                  aria-hidden="true"
+                  className="col-span-full h-1.5 overflow-hidden rounded-full bg-brand-soft"
+                >
+                  <span
+                    className="block h-full rounded-full bg-[linear-gradient(90deg,var(--color-brand-bright),var(--color-brand))]"
+                    style={{ width: `${(count / (topRegions[0]?.[1] ?? 1)) * 100}%` }}
+                  />
+                </span>
+              </button>
+            ))}
+            {topRegions.length === 0 && (
+              <p className="px-2 py-3 text-sm text-ink-soft">
+                Belum ada daerah untuk keahlian ini.
+              </p>
+            )}
+          </div>
+          <Button
+            className={`mt-auto w-full ${ctaClass}`}
+            onClick={() => provinceSelect.current?.focus()}
           >
-            Provinsi
-            <Select
-              id="consultant-province"
-              ref={provinceSelect}
-              className="w-full max-w-full sm:w-60"
-              choices={[
-                { value: "", label: "Semua provinsi" },
-                ...provinces.map((name) => ({ value: name, label: name })),
-              ]}
-              value={province}
-              onChange={(event) => setProvince(event.currentTarget.value)}
-            />
-          </label>
-          <Button variant="secondary" size="base" disabled={!hasFilters} onClick={resetFilters}>
-            Reset filter
+            Pilih provinsi <ArrowRight aria-hidden="true" className="size-4" />
           </Button>
         </div>
-        <p role="status" className="mt-5 text-center text-small text-ink-soft">
-          {shown.length > 8
-            ? `Menampilkan 8 dari ${shown.length} profil.`
-            : shown.length > 0
-              ? `${shown.length} profil ditemukan.`
-              : "Tidak ada profil yang cocok."}
-        </p>
-        {shown.length > 0 && (
-          <ul
-            aria-label="Profil konsultan"
-            className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-          >
-            {shown.slice(0, 8).map((person) => (
-              <ConsultantCard key={`${person.name}-${person.place}`} person={person} />
-            ))}
-          </ul>
-        )}
-        <p className="mt-5 text-center text-small text-ink-soft">{directory.note}</p>
       </div>
-    </section>
+      <fieldset aria-label="Keahlian" className="mt-6 flex flex-wrap justify-center gap-2">
+        {["", ...directory.expertise].map((name) => (
+          <Button
+            key={name}
+            size="mini"
+            className="rounded-full! px-3.5"
+            variant={expertise === name ? "primary" : "secondary"}
+            aria-pressed={expertise === name}
+            onClick={() => setExpertise(name)}
+          >
+            {name || "Semua"}
+          </Button>
+        ))}
+      </fieldset>
+      <div className="mt-3 flex flex-wrap items-end justify-center gap-2.5">
+        <label
+          htmlFor="consultant-province"
+          className="grid min-w-0 gap-1 text-sm font-medium text-ink"
+        >
+          Provinsi
+          <Select
+            id="consultant-province"
+            ref={provinceSelect}
+            className="w-full max-w-full sm:w-60"
+            choices={[
+              { value: "", label: "Semua provinsi" },
+              ...provinces.map(([value, label]) => ({ value, label })),
+            ]}
+            value={province}
+            onChange={(event) => setProvince(event.currentTarget.value)}
+          />
+        </label>
+        <Button variant="secondary" size="base" disabled={!hasFilters} onClick={resetFilters}>
+          Reset filter
+        </Button>
+      </div>
+      <p role="status" className="mt-5 text-center text-small text-ink-soft">
+        {shown.length > 8
+          ? `Menampilkan 8 dari ${shown.length} profil.`
+          : shown.length > 0
+            ? `${shown.length} profil ditemukan.`
+            : "Tidak ada profil yang cocok."}
+      </p>
+      {shown.length > 0 && (
+        <ul aria-label="Profil konsultan" className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {shown.slice(0, 8).map((person) => (
+            <ConsultantCard
+              key={person.publicId ?? `${person.name}-${person.place}`}
+              person={person}
+            />
+          ))}
+        </ul>
+      )}
+      <p className="mt-5 text-center text-small text-ink-soft">{directory.note}</p>
+    </ConsultantSectionFrame>
   );
 }

@@ -36,6 +36,7 @@ export const permissionSchema = z.enum([
   "members.manage",
   "registration.manage",
   "portal.profile",
+  "portal.requests",
   "projects.read",
   "projects.manage",
   "clients.delegate",

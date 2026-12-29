@@ -11,7 +11,7 @@ description: Memeriksa pekerjaan, push ke GitHub, dan membuat Pull Request ke de
    - tidak ada perubahan di luar fitur ini;
    - route baru memakai `requires(...)` dan punya test untuk peran yang tidak berhak.
 5. Commit dengan pesan Conventional Commits, misalnya `feat(consultants): add consultant list`.
-6. Jelaskan singkat apa yang akan dikirim, lalu minta persetujuan pengguna untuk push.
+6. Jelaskan singkat apa yang akan dikirim. Level 0–2 dalam scope yang disetujui langsung di-push. Untuk Level 3 atau di luar scope, minta persetujuan pengguna dulu.
 7. Push: `git push --set-upstream origin HEAD`.
 8. Buat Pull Request ke `development`, dengan isi mengikuti `.github/pull_request_template.md`:
    - Bila `gh` tersedia dan sudah login: `gh pr create --base development`.

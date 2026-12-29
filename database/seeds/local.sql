@@ -33,3 +33,12 @@ INSERT INTO master_options (id, set_key, code, label, sort_order, is_active, cre
   ('seed-class-origin-1', 'class_origin', 'akbs', 'AKBS', 1, 1, 0, 0),
   ('seed-class-origin-2', 'class_origin', 'kelas-core-isec', 'Kelas CORe ISEC', 2, 1, 0, 0)
 ON CONFLICT DO NOTHING;
+
+-- Member contoh dengan persetujuan palsu, supaya pengajuan bisa dicoba. Profilnya sengaja belum
+-- lengkap; isi WhatsApp dan domisilinya di Profil.
+INSERT INTO members (id, user_id, business_name, created_at, updated_at) VALUES
+  ('seed-member', 'seed-user-member', 'Usaha Contoh', 0, 0)
+ON CONFLICT DO NOTHING;
+INSERT INTO consent_records (id, user_id, purpose, policy_version, granted_at) VALUES
+  ('seed-consent-member', 'seed-user-member', 'service_processing', 'contoh-lokal', 0)
+ON CONFLICT DO NOTHING;

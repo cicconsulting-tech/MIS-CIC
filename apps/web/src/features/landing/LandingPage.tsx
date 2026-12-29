@@ -8,7 +8,7 @@ import { PreviewNotice } from "./components/PreviewNotice";
 import { ServicesSection } from "./components/ServicesSection";
 import { TrustedPartners } from "./components/TrustedPartners";
 import { landingContent } from "./content";
-import type { LandingPreview } from "./landing.types";
+import type { LandingDirectorySource, LandingPreview } from "./landing.types";
 import { heroFigures, impactFigures, landingFigures } from "./statistics";
 
 /** Hanya dimuat bila datanya ada, supaya halaman biasa tetap ringan. */
@@ -21,20 +21,37 @@ const ConsultantSection = lazy(() =>
   })),
 );
 
+const DynamicConsultantSection = lazy(
+  () => import("./components/ConsultantSection/DynamicConsultantSection"),
+);
+
 /**
- * Landing page publik. Tanpa login, tanpa permintaan ke API.
+ * Landing page publik. Build biasa memakai konten statis.
  *
  * Halaman biasa memakai `landingContent`, yang hanya memuat isi yang boleh tampil. Dengan `preview`
  * (mode `demo`), semua bagian tampil dengan data contoh dan penanda pratinjau. Bagian tanpa data
  * tidak digambar. Garis fokus 3 px seperti prototipe.
  */
-export function LandingPage({ preview }: { preview?: LandingPreview | undefined }) {
+export function LandingPage({
+  preview,
+  directorySource,
+}: {
+  preview?: LandingPreview | undefined;
+  directorySource?: LandingDirectorySource | undefined;
+}) {
   const content = preview ?? landingContent;
+  const notice = directorySource?.notice ?? preview?.notice;
+  const sections =
+    directorySource && !content.sections.some(({ id }) => id === "konsultan")
+      ? content.sections.flatMap((section) =>
+          section.id === "kontak" ? [{ id: "konsultan", label: "Konsultan" }, section] : [section],
+        )
+      : content.sections;
   const impact = landingFigures(content.statistics, impactFigures);
   return (
     <div id="top" className="min-h-dvh bg-surface [&_:focus-visible]:outline-3">
-      {preview && <PreviewNotice text={preview.notice} />}
-      <LandingHeader sections={content.sections} register={content.register} />
+      {notice && <PreviewNotice text={notice} />}
+      <LandingHeader sections={sections} register={content.register} />
       <main>
         <HeroSection {...content.hero} figures={landingFigures(content.statistics, heroFigures)} />
         {content.partners && <TrustedPartners {...content.partners} />}
@@ -42,11 +59,15 @@ export function LandingPage({ preview }: { preview?: LandingPreview | undefined 
         <ServicesSection {...content.services} />
         <Suspense fallback={null}>
           {impact.length > 0 && <ImpactSection figures={impact} {...content.impact} />}
-          {content.consultants && <ConsultantSection directory={content.consultants} />}
+          {directorySource ? (
+            <DynamicConsultantSection source={directorySource} />
+          ) : (
+            content.consultants && <ConsultantSection directory={content.consultants} />
+          )}
         </Suspense>
         <ContactSection {...content.callToAction} contact={content.contact} />
       </main>
-      <LandingFooter {...content.footer} contact={content.contact} sections={content.sections} />
+      <LandingFooter {...content.footer} contact={content.contact} sections={sections} />
     </div>
   );
 }

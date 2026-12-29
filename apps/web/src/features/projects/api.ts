@@ -5,9 +5,10 @@ import {
   type ChangeProjectStatus,
   type CreateProject,
   centralProjectPageSchema,
+  consultantFilterOptionsResponseSchema,
   createProjectResponseSchema,
   delegatedClientResponseSchema,
-  type ProjectRole,
+  type ProjectMemberOptionsQuery,
   projectDetailResponseSchema,
   projectFormOptionsResponseSchema,
   projectMemberOptionsResponseSchema,
@@ -170,17 +171,45 @@ export function useProjectClients(q: string) {
   });
 }
 
-/** Yang boleh dipilih untuk peran itu sekarang. */
-export function useProjectCandidates(role: ProjectRole, q: string) {
+/** Expertise aktif, dari daftar yang sama dengan saringan Database Konsultan. */
+export function useExpertises() {
   const authorization = useAuthorizationKey();
   const read = usePrivateRead();
   return useQuery({
     ...PRIVATE_DATA,
-    queryKey: [...PROJECTS, "candidates", authorization, role, q],
+    queryKey: [...PROJECTS, "expertises", authorization],
+    queryFn: ({ queryKey, signal }) =>
+      read(queryKey, (headers) =>
+        apiGet("/consultants/filter-options", consultantFilterOptionsResponseSchema, {
+          headers,
+          signal,
+        }),
+      ),
+    select: ({ data }) =>
+      data.flatMap(({ id, set, label }) => (set === "expertise" ? [{ value: id, label }] : [])),
+    enabled: authorization !== null,
+  });
+}
+
+type CandidateSearch = Pick<ProjectMemberOptionsQuery, "role" | "q"> &
+  Partial<Pick<ProjectMemberOptionsQuery, "expertise" | "province">>;
+
+/** Yang boleh dipilih untuk peran itu sekarang. */
+export function useProjectCandidates({ role, q, expertise = "", province = "" }: CandidateSearch) {
+  const authorization = useAuthorizationKey();
+  const read = usePrivateRead();
+  return useQuery({
+    ...PRIVATE_DATA,
+    queryKey: [...PROJECTS, "candidates", authorization, role, q, expertise, province],
     queryFn: ({ queryKey, signal }) =>
       read(queryKey, (headers) =>
         apiGet(
-          `/projects/member-options?${new URLSearchParams({ role, q })}`,
+          `/projects/member-options?${new URLSearchParams({
+            role,
+            q,
+            ...(expertise && { expertise }),
+            ...(province && { province }),
+          })}`,
           projectMemberOptionsResponseSchema,
           { headers, signal },
         ),

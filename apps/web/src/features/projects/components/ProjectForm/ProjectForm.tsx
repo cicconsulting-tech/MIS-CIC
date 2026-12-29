@@ -10,7 +10,8 @@ import { Dialog, DialogActions } from "@/components/organisms/Dialog";
 import { applyServerErrors } from "@/lib/form-errors";
 import { useIsOpen } from "@/lib/use-is-open";
 import { ACTOR_MISMATCH_MESSAGE, isActorMismatch } from "@/session/private-data";
-import { useCreateProject, useProjectCandidates, useProjectClients } from "../../api";
+import { useCreateProject, useProjectClients } from "../../api";
+import { ConsultantPicker } from "../ConsultantPicker";
 import { OptionPicker } from "../OptionPicker";
 
 const orNull = { setValueAs: (value: string | null) => value || null };
@@ -24,12 +25,10 @@ export function ProjectForm({
   onCreated: (id: string) => void;
 }) {
   const [clientSearch, setClientSearch] = useState("");
-  const [leadSearch, setLeadSearch] = useState("");
   const [client, setClient] = useState<Choice | null>(null);
   const [lead, setLead] = useState<Choice | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const clients = useProjectClients(clientSearch);
-  const candidates = useProjectCandidates("lead", leadSearch);
   const create = useCreateProject();
   const toast = useToast();
   const isOpen = useIsOpen();
@@ -88,12 +87,10 @@ export function ProjectForm({
           error={errors.name?.message}
           {...form.register("name")}
         />
-        <OptionPicker
+        <ConsultantPicker
+          projectRole="lead"
           label="Ketua"
           searchLabel="Cari konsultan yang bersedia"
-          options={candidates}
-          search={leadSearch}
-          onSearch={setLeadSearch}
           value={lead}
           onChange={(choice) => {
             setLead(choice);

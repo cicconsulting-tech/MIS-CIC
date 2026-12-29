@@ -1,4 +1,4 @@
-import { memberConsentTexts } from "@cic/contracts";
+import { currentConsultationForm, memberConsentTexts } from "@cic/contracts";
 import { isLocalRequest, loadConfig } from "./config/config";
 import { uuidV7 } from "./kernel/uuid-v7";
 import { createListAuditLogs } from "./modules/audit/application/list-audit-logs";
@@ -11,6 +11,10 @@ import {
   createMoveClientStage,
 } from "./modules/clients/application/client-stages";
 import { createSummarizeClients } from "./modules/clients/application/client-summary";
+import {
+  createListOwnConsultationRequests,
+  createSubmitConsultationRequest,
+} from "./modules/clients/application/consultation-requests";
 import { createCreateClient } from "./modules/clients/application/create-client";
 import { createGetCrmBoard, createGetCrmColumn } from "./modules/clients/application/crm-board";
 import {
@@ -45,10 +49,12 @@ import { D1ClientReader } from "./modules/clients/infrastructure/d1-client-reade
 import { D1ClientStages } from "./modules/clients/infrastructure/d1-client-stages";
 import { D1ClientSummary } from "./modules/clients/infrastructure/d1-client-summary";
 import { D1ClientWriter } from "./modules/clients/infrastructure/d1-client-writer";
+import { D1ConsultationRequests } from "./modules/clients/infrastructure/d1-consultation-requests";
 import { D1CrmBoard } from "./modules/clients/infrastructure/d1-crm-board";
 import { D1CrmSettings } from "./modules/clients/infrastructure/d1-crm-settings";
 import { requestEntryId } from "./modules/clients/infrastructure/request-entry-id";
 import type { ClientServices } from "./modules/clients/presentation/clients.routes";
+import type { ConsultationRequestServices } from "./modules/clients/presentation/consultation-requests.routes";
 import type { CrmServices } from "./modules/clients/presentation/crm.routes";
 import { createSummarizeConsultants } from "./modules/consultants/application/consultant-summary";
 import {
@@ -181,6 +187,28 @@ export function authServices(env: Env, request: Request): AuthServices {
 }
 
 export const memberProfileServices = (env: Env) => new D1MemberProfile(env.DB, Date.now);
+
+/**
+ * Pengajuan hanya terbuka untuk data contoh di local dan development. Membukanya di production
+ * membutuhkan teks persetujuan (Q-36), izin baca Tim Pusat (Q-63), dan persetujuan pemilik proyek.
+ */
+export function consultationRequestServices(env: Env): ConsultationRequestServices {
+  const { environment } = loadConfig(env);
+  const isOpen = environment === "local" || environment === "development";
+  const requests = new D1ConsultationRequests(env.DB);
+  const currentForm = () => (isOpen ? (currentConsultationForm() ?? null) : null);
+  const profiles = memberProfileServices(env);
+  return {
+    listOwn: createListOwnConsultationRequests({ requests, currentForm }),
+    submit: createSubmitConsultationRequest({
+      requests,
+      readProfile: (userId) => profiles.read(userId),
+      currentForm,
+      newId: uuidV7,
+      now,
+    }),
+  };
+}
 
 export function memberServices(env: Env): MemberServices {
   const members = new D1MemberDirectory(env.DB);

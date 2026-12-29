@@ -3,10 +3,12 @@ import {
   delegableGroupSchema,
   type ProjectDetail,
   type ProjectListQuery,
+  type ProjectMemberOptionsQuery,
   type ProjectPage,
 } from "@cic/contracts";
 import { ACTIVE_ACCESS, NOT_ENDED } from "../../client-access/public";
 import { CLIENT_IS_CLOSED, READY_FOR_ASSESSMENT } from "../../clients/public";
+import { hasExpertise, servesProvince } from "../../consultants/public";
 import type { CandidateOption, ProjectReader } from "../application/ports";
 import { nextStatuses, type ProjectRole, type Viewer } from "../domain/project";
 import { eligibleFor, ORIGIN } from "./people";
@@ -224,14 +226,20 @@ export class D1ProjectReader implements ProjectReader {
     return results;
   }
 
-  async listCandidates(role: ProjectRole, q: string): Promise<CandidateOption[]> {
+  async listCandidates({
+    role,
+    q,
+    expertise,
+    province,
+  }: ProjectMemberOptionsQuery): Promise<CandidateOption[]> {
     const { results } = await this.db
       .prepare(
         `SELECT u.id AS userId, u.full_name AS name, ${ORIGIN} AS origin FROM users u
          WHERE ${eligibleFor(role)} AND (?1 = '' OR instr(lower(u.full_name), lower(?1)) > 0)
+           AND (?3 = '' OR ${hasExpertise("?3")}) AND (?4 = '' OR ${servesProvince("?4")})
          ORDER BY u.full_name COLLATE NOCASE, u.id LIMIT ?2`,
       )
-      .bind(q, OPTION_LIMIT)
+      .bind(q, OPTION_LIMIT, expertise, province)
       .all<CandidateOption>();
     return results;
   }

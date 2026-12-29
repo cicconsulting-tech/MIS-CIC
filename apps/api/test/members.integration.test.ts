@@ -117,6 +117,12 @@ beforeEach(async () => {
 const CENTRAL = ["super-admin", "operations", "management"] as Role[];
 
 describe("siapa melihat apa", () => {
+  it("penulisan profil usaha memerlukan sesi Member", async () => {
+    const input = { businessAddress: "Jalan Contoh" };
+    expect((await request(null, "PATCH", "/portal/profile", input)).status).toBe(401);
+    expect((await request("marketing", "PATCH", "/portal/profile", input)).status).toBe(403);
+  });
+
   it("Tim Pusat melihat data lengkap; tanpa login 401, dan peran lain 403", async () => {
     await addMember({ n: 1 });
     for (const role of CENTRAL)

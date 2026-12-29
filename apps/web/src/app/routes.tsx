@@ -13,6 +13,7 @@ const ConsultantsPage = lazy(() => import("../features/consultants/ConsultantsPa
 const RegistrationPage = lazy(() => import("../features/member-registration/RegistrationPage"));
 const PortalLayout = lazy(() => import("../features/portal/PortalLayout"));
 const MemberProfilePage = lazy(() => import("../features/portal/MemberProfilePage"));
+const MemberRequestsPage = lazy(() => import("../features/portal/MemberRequestsPage"));
 const MemberHome = lazy(() => import("../features/portal/MemberHome"));
 const MembersPage = lazy(() => import("../features/members/MembersPage"));
 const DevicesPage = lazy(() => import("../features/devices/DevicesPage"));
@@ -62,6 +63,10 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <MemberHome /> },
       { path: "profil", element: <MemberProfilePage /> },
+      {
+        element: <RequirePermission permission="portal.requests" scope="own" />,
+        children: [{ path: "pengajuan", element: <MemberRequestsPage /> }],
+      },
       { path: "perangkat", element: <DevicesPage /> },
       { path: "*", element: notFound },
     ],

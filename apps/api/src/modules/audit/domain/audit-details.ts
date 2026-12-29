@@ -92,6 +92,12 @@ const CLIENT_FIELDS: Record<string, string> = {
   picUserId: "PIC",
 };
 
+const PROGRAMS: Record<string, string> = {
+  initial_consultation: "Konsultasi Awal",
+  ibc: "Initial Business Check",
+  pre_assessment: "Pre-Assessment",
+};
+
 const PROJECT_TYPES: Record<string, string> = {
   assessment: "Pra-assessment",
   engagement: "Pendampingan",
@@ -222,6 +228,9 @@ export function auditDetails(
       add("Dari", known(PROJECT_STATUS, metadata.from));
       add("Ke", known(PROJECT_STATUS, metadata.to));
       break;
+    case "consultation-request.created":
+      add("Layanan", known(PROGRAMS, metadata.program));
+      break;
     case "client.data-opened":
       add("Data", known(DELEGATED_GROUPS, metadata.group));
       break;
@@ -252,6 +261,8 @@ export function auditDetails(
             phoneE164: "WhatsApp",
             cityCode: "Domisili",
             districtName: "Kecamatan",
+            businessName: "Nama usaha",
+            businessAddress: "Alamat usaha",
           },
           metadata.fields,
         ),

@@ -36,7 +36,9 @@ const everything: Actor = {
   name: "Semua izin",
   permissions: new Map(permissionSchema.options.map((name) => [name, "all"] as const)),
 };
-const memberPermissions = new Map(everything.permissions).set("portal.profile", "own");
+const memberPermissions = new Map(everything.permissions)
+  .set("portal.profile", "own")
+  .set("portal.requests", "own");
 const WRITES = [
   ...new Set(
     createApp()

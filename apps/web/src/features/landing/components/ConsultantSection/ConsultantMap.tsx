@@ -81,10 +81,13 @@ export function ConsultantMap({
   const geometry = result?.source === source ? result?.geometry : undefined;
   const shapes = (geometry?.shapes ?? []).map((shape) => {
     const names = provincesFor(shape);
+    const keys = shape.codes.map((code, index) =>
+      provinces.includes(code) ? code : (names[index] ?? code),
+    );
     return {
       ...shape,
-      names,
-      count: names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0),
+      keys,
+      count: keys.reduce((sum, key) => sum + (counts.get(key) ?? 0), 0),
     };
   });
   const max = Math.max(1, ...shapes.map(({ count }) => count));
@@ -100,9 +103,9 @@ export function ConsultantMap({
             role="group"
             aria-label="Peta interaktif konsultan per provinsi"
           >
-            {shapes.map(({ codes, name, names, d, label: [x, y], count }) => {
-              const available = names.filter((province) => provinces.includes(province));
-              const active = names.includes(selected);
+            {shapes.map(({ codes, name, keys, d, label: [x, y], count }) => {
+              const available = keys.filter((province) => provinces.includes(province));
+              const active = keys.includes(selected);
               const description = `${name}: ${count} konsultan`;
               const activate = () => {
                 const onlyProvince = available[0];

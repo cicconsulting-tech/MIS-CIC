@@ -2,9 +2,10 @@ import { Suspense } from "react";
 import { Link, Outlet } from "react-router";
 import { Brand } from "@/components/atoms/Brand";
 import { Button } from "@/components/atoms/Button";
-import { useLogout } from "@/session/session";
+import { useCan, useLogout } from "@/session/session";
 
 export default function PortalLayout() {
+  const can = useCan();
   const { logout, pending } = useLogout("/portal/masuk");
   return (
     <>
@@ -21,6 +22,14 @@ export default function PortalLayout() {
             >
               Profil
             </Link>
+            {can("portal.requests", "own") && (
+              <Link
+                to="/portal/pengajuan"
+                className="inline-flex min-h-11 items-center text-brand underline"
+              >
+                Pengajuan
+              </Link>
+            )}
             <Link to="/portal/perangkat" className="text-brand underline">
               Perangkat masuk
             </Link>

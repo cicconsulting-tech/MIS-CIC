@@ -37,6 +37,8 @@ export const clients = sqliteTable("clients", {
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),
   version: integer("version").notNull(),
+  /** Akun member pemiliknya; null bila dimasukkan Tim Pusat (migration 0015). */
+  memberId: text("member_id"),
 });
 
 export const clientStageHistory = sqliteTable("client_stage_history", {
@@ -47,4 +49,27 @@ export const clientStageHistory = sqliteTable("client_stage_history", {
   reason: text("reason"),
   changedBy: text("changed_by"),
   changedAt: integer("changed_at").notNull(),
+});
+
+/** Aturan dan trigger-nya ada di migration 0015. */
+export const consultationRequests = sqliteTable("consultation_requests", {
+  id: text("id").primaryKey(),
+  memberId: text("member_id").notNull(),
+  clientId: text("client_id").notNull(),
+  programId: text("program_id").notNull(),
+  formVersion: text("form_version").notNull(),
+  status: text("status", {
+    enum: ["submitted", "in_review", "scheduled", "closed", "cancelled"],
+  }).notNull(),
+  idempotencyKey: text("idempotency_key").notNull(),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+  version: integer("version").notNull(),
+});
+
+/** Satu baris per bagian. Baca hanya bagian yang boleh dilihat pembacanya. */
+export const consultationRequestAnswers = sqliteTable("consultation_request_answers", {
+  requestId: text("request_id").notNull(),
+  sectionKey: text("section_key").notNull(),
+  answersJson: text("answers_json").notNull(),
 });

@@ -433,7 +433,7 @@ describe("pintu Member", () => {
     expect(meResponseSchema.parse(await (await me(cookie)).json()).data).toMatchObject({
       id: "member",
       realm: "member",
-      permissions: ["portal.profile"],
+      permissions: ["portal.profile", "portal.requests"],
     });
     const headers = { Cookie: cookie, [EXPECTED_ACTOR_HEADER]: "member" };
     expect((await call("/api/v1/admin/users", { headers })).status).toBe(403);

@@ -192,7 +192,10 @@ describe("pendaftaran publik Member", () => {
     const me = meResponseSchema.parse(
       await (await call("/api/v1/me", { headers: { Cookie: session } })).json(),
     );
-    expect(me.data).toMatchObject({ realm: "member", permissions: ["portal.profile"] });
+    expect(me.data).toMatchObject({
+      realm: "member",
+      permissions: ["portal.profile", "portal.requests"],
+    });
     expect(
       (
         await call("/api/v1/admin/users", {

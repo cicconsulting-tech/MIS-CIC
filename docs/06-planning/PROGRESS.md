@@ -14,7 +14,11 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui di akhir setiap se
 
 **Production Readiness Sprint:** perbaikan halaman kosong sesudah pergantian versi (PR-03) serta latihan backup, migration `0011`–`0014`, dan rollback (PR-04) menunggu tinjauan independen. P4-14 belum dimulai.
 
-**[Sprint LP-01](SPRINT_LP_01.md):** peningkatan tampilan landing page, hanya web, tanpa API atau migration. Bagian Claude dan Codex disatukan di `feature/landing-lp-01`; menunggu regresi penuh Codex, lalu satu Pull Request. Kontak resmi yang dikonfirmasi pemilik CORe ISEC (WhatsApp, email, website, alamat, Instagram, YouTube) tampil di halaman biasa. Angka, klaim, mitra, dan profil konsultan (Q-04) tetap hanya di mode demo.
+**[Sprint LP-01](SPRINT_LP_01.md):** peningkatan landing page **selesai dan Integrated** di `3c81b3e` (PR #179, head `5ff88fe`): QA independen GO, UAT PASS, CI 3.233 test lulus sebelum digabung, dan CI sesudahnya lulus. **Belum Deployed, Verified, atau Released.** Yang belum diuji dicatat NOT TESTED di dokumen sprint. Angka, klaim, mitra, dan profil konsultan (Q-04) tetap hanya di mode demo.
+
+**Kandidat rilis berikutnya** harus ditetapkan ulang dari `development` terbaru, karena isinya sudah berubah sejak `69d62b4`. Selesainya Sprint LP-01 tidak mengubah status rilis production atau kesiapan operasional.
+
+**Dependency:** PR #177 (pembaruan minor dan patch) menunggu tinjauan dependency. PR #178 (TypeScript 7, versi mayor) tetap ditunda.
 
 ## Fase
 

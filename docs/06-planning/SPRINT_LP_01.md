@@ -1,8 +1,25 @@
 # Sprint LP-01 — peningkatan landing page
 
-**Status:** disetujui pemilik proyek 29 Desember 2026. Bagian Claude dan Codex sudah disatukan di `feature/landing-lp-01`; menunggu regresi penuh Codex, belum ada Pull Request · **Risiko:** rendah (tampilan publik, tanpa API, data, atau izin)
+**Status:** sprint **selesai** 29 Desember 2026: implementasi lengkap, QA independen GO, UAT PASS, dan **Integrated** di `development` lewat [PR #179](https://github.com/coreisecconsulting/MIS-CIC/pull/179). **Belum Deployed, Verified, atau Released** · **Risiko:** rendah (tampilan publik, tanpa API, data, atau izin)
 
 Landing page yang ada ditingkatkan bertahap mengikuti gambar acuan pemilik proyek (privat, di luar repository). Tanpa perubahan backend, database, dependency, token desain, atau WAF. Endpoint `GET /public/landing` ditunda.
+
+## Penutupan sprint
+
+| Hal | Hasil |
+|---|---|
+| Kandidat yang disetujui (head PR #179) | `5ff88fe97c4a75a69ed9e6375bef523877a96895` |
+| Penggabungan di `development` | `3c81b3ec58274ab98f6d11d7ff57b08333f7eed5`, isinya sama dengan kandidat |
+| Regresi penuh di [CI PR](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/52470203031) | 3.233 lulus, 0 gagal: API 2.064, web 951, skrip 218 |
+| [CI sesudah digabung](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/52470597821) | Lulus |
+| QA independen (Codex) | GO untuk kandidat |
+| LP04-01, kontras judul Hero | Ditutup. Minimal 5,18:1, target 4,5:1 |
+| LP04-D01, area klik media sosial | Ditutup. 248 pengukuran independen, tumpang tindih 0 px |
+| UAT akhir | PASS, disetujui pemilik proyek pada pratinjau lokal |
+
+**NOT TESTED:** Firefox dan Safari, HP fisik, Lighthouse, landing baru di lingkungan yang sudah dipasang, dan akun Instagram tujuan (perlu login).
+
+**Sprint selesai bukan berarti siap rilis.** Development dan production belum dipasang; `DEPLOY_STAGING` dan `DEPLOY_PRODUCTION` tetap `false`. `development` sudah berubah sejak kandidat rilis `69d62b4`, jadi kandidat rilis berikutnya harus ditetapkan ulang dari `development` terbaru dan melewati semua syarat rilisnya sendiri.
 
 ## Aturan isi
 
@@ -31,8 +48,8 @@ Siapa pun yang butuh perubahan di file pihak lain memintanya lewat pemiliknya. C
 
 ## Selesai bila
 
-- [ ] Tampilan mendekati gambar acuan di HP, tablet, dan desktop, tanpa gulir mendatar.
-- [ ] Bisa dipakai dengan keyboard; teks memenuhi kontras 4,5:1.
-- [ ] Build produksi tidak memuat data contoh, dan halaman biasa tidak memanggil API.
-- [ ] Tampilan dashboard internal tidak berubah.
-- [ ] Regresi penuh sesudah integrasi, tinjauan silang GO, dan CI hijau.
+- [x] Tampilan mendekati gambar acuan di HP, tablet, dan desktop, tanpa gulir mendatar.
+- [x] Bisa dipakai dengan keyboard; teks memenuhi kontras 4,5:1.
+- [x] Build produksi tidak memuat data contoh, dan halaman biasa tidak memanggil API.
+- [x] Tampilan dashboard internal tidak berubah.
+- [x] Regresi penuh sesudah integrasi, tinjauan silang GO, dan CI hijau.

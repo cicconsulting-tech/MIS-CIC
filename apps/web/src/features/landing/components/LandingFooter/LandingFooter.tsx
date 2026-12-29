@@ -41,7 +41,7 @@ export function LandingFooter({
   return (
     <footer className="bg-ink text-on-brand">
       <div className="container-landing pt-12 pb-6">
-        <div className="grid gap-8 min-[561px]:grid-cols-2 desktop:grid-cols-[minmax(0,1.5fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,1.4fr)]">
+        <div className="grid gap-8 min-[561px]:grid-cols-2 wide:grid-cols-[minmax(0,1.3fr)_minmax(0,0.75fr)_minmax(0,0.75fr)_minmax(0,1.5fr)]">
           <div>
             <Brand tone="light" />
             <p className="mt-4 max-w-80 text-on-brand/75">{about}</p>

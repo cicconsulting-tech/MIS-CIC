@@ -49,6 +49,8 @@ export type LandingService = {
 export type LandingQuote = { text: string; source: string };
 
 export type ConsultantProfile = {
+  publicId?: string;
+  province?: { code: string; name: string };
   name: string;
   /** "Kota, Provinsi", atau nama provinsi saja. */
   place: string;
@@ -68,6 +70,11 @@ export type ConsultantDirectory = {
   note: string;
   /** Peta provinsi. Tanpa ini bagian Konsultan menampilkan keterangan, bukan peta. */
   map?: LandingMap | undefined;
+};
+
+export type LandingDirectorySource = {
+  load: (signal: AbortSignal) => Promise<ConsultantDirectory>;
+  notice?: string;
 };
 
 /** Kontak resmi, satu sumber untuk bagian Kontak dan footer. Yang tidak diisi tidak tampil. */

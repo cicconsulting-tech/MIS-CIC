@@ -27,7 +27,7 @@ Satu tugas, satu pemilik, satu branch, satu worktree. Paling banyak satu tugas i
 | **1A** Profil nama dan alamat usaha | CL-02, CL-04 | Codex | 2 | `feature/m1-profil-usaha` | – |
 | **2A** Kontrak pengajuan dan migration | CR-04 | Claude | 3 | `feature/m2-pengajuan-kontrak` | – |
 | 2B API pengajuan dan integrasi CRM | CR-04 | Claude | 3 | `feature/m2-pengajuan-api` | 1A, 2A |
-| 2C Formulir 9 bagian, isian bersyarat, isian awal dari profil, dan status di portal | CL-08, CR-04 | Codex | 2 | `feature/m2-pengajuan-portal` | 1A, 2A, isi 37 pertanyaan |
+| 2C Formulir 9 bagian, isian bersyarat, isian awal dari profil, dan status di portal | CL-08, CR-04 | Codex | 2 | `feature/m2-pengajuan-portal` | 1A, 2A, definisi formulir |
 | 2D Daftar pengajuan Tim Pusat | CR-05 | Claude | 3 | `feature/m2-daftar-pengajuan` | 2B, Q-63 |
 | 1B Sakelar pendaftaran, bawaan tertutup | CL-01 | Codex | 3 | `feature/m1-sakelar-pendaftaran` | – |
 | 3B Saringan pemilih konsultan | AS-01 | Claude | 2 | `feature/m3-saring-konsultan` | – |
@@ -80,6 +80,32 @@ Mengikuti [PHASE_4_PLAN](PHASE_4_PLAN.md) P4-14, Q-07, Q-19, Q-37, dan formulir 
 - [ ] Tidak ada endpoint atau layar baru. Itu bagian 2B dan 2C.
 
 **Berbeda dari rancangan tabel:** kebutuhan, tanggal, dan shift pilihan menjadi jawaban formulir; `programs` tanpa kolom alur assessment (Phase 7).
+
+### 2B. API pengajuan dan integrasi CRM
+
+Dimulai sesudah 1A, 2A, dan definisi formulir digabung.
+
+| Endpoint | Izin | Jawaban |
+|---|---|---|
+| `GET /api/v1/portal/requests` | `portal.requests` cakupan `own` | `ownRequestsResponseSchema` |
+| `POST /api/v1/portal/requests` | sama | `requestSavedResponseSchema`: 201 baru, 200 kiriman ulang |
+
+- [ ] Ditolak bila profil dasar belum lengkap, belum ada persetujuan pemrosesan data yang berlaku, atau versi formulirnya bukan yang terbaru.
+- [ ] Jawaban diperiksa `checkRequestAnswers`. Kesalahannya dikirim per isian memakai kunci pertanyaan, supaya layar bisa membuka bagian yang benar.
+- [ ] Pengajuan pertama membuat satu klien di tahap Lead masuk dengan sumber "Pendaftaran member"; berikutnya memakai klien yang sama. Dua kiriman bersamaan tetap menghasilkan satu klien.
+- [ ] Klien, riwayat tahap, pengajuan, jawaban, dan audit disimpan dalam satu batch.
+- [ ] Ke data klien hanya disalin nama usaha, nama pemilik, WA, dan kota. Jawaban lain, terutama keuangan dan akad, tetap di pengajuan.
+- [ ] Audit dan log tidak memuat jawaban. Data member lain dijawab 404.
+- [ ] Langkah di portal sama dengan tahap di papan CRM.
+
+### 2C. Formulir dan status di portal
+
+Memakai `currentConsultationForm`, `requestSectionTitles`, `visibleQuestions`, dan `checkRequestAnswers` dari kontrak; pertanyaan tidak ditulis ulang di layar.
+
+- [ ] Memilih layanan (Q-37), lalu sembilan bagian. Isian awal diambil dari profil dan tetap bisa diubah.
+- [ ] Jawaban isian yang tersembunyi tidak ikut dikirim, karena server menolaknya.
+- [ ] Jawaban hanya disimpan di memori halaman, tidak di penyimpanan browser. Penyimpanan otomatis belum dibuat.
+- [ ] Bagian Persetujuan menjelaskan bahwa pernyataan nomor 37 bukan persetujuan pemrosesan data pribadi.
 
 ## 5. Ditunda
 

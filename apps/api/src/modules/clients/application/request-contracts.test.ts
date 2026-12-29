@@ -3,6 +3,7 @@ import {
   checkRequestAnswers,
   consultationForms,
   createConsultationRequestSchema,
+  currentConsultationForm,
   ownRequestsResponseSchema,
   type RequestAnswers,
   requestSectionSchema,
@@ -18,28 +19,59 @@ const options = [
 const form: ConsultationForm = {
   version: "contoh",
   questions: [
-    { key: "nama", section: "applicant", label: "Nama", kind: "text", isRequired: true },
-    { key: "jumlah", section: "business", label: "Jumlah", kind: "number", isRequired: false },
-    { key: "ada", section: "finance", label: "Ada?", kind: "single", options, isRequired: true },
+    { number: 1, key: "nama", section: "applicant", label: "Nama", kind: "text", isRequired: true },
     {
+      number: 1,
+      key: "jumlah",
+      section: "business",
+      label: "Jumlah",
+      kind: "count",
+      isRequired: false,
+    },
+    {
+      number: 1,
+      key: "ada",
+      section: "finance",
+      label: "Ada?",
+      kind: "single",
+      options,
+      isRequired: true,
+    },
+    {
+      number: 1,
       key: "jenis",
       section: "finance",
       label: "Jenis",
       kind: "multiple",
       options,
       isRequired: true,
-      showWhen: { question: "ada", isAnyOf: ["yes"] },
+      showWhen: [{ question: "ada", isAnyOf: ["yes"] }],
     },
     {
+      number: 1,
       key: "rincian",
       section: "finance",
       label: "Rincian",
       kind: "paragraph",
       isRequired: false,
-      showWhen: { question: "jenis", isAnyOf: ["no"] },
+      showWhen: [{ question: "jenis", isAnyOf: ["no"] }],
     },
-    { key: "tanggal", section: "preferences", label: "Tanggal", kind: "date", isRequired: false },
-    { key: "setuju", section: "consent", label: "Setuju", kind: "agreement", isRequired: true },
+    {
+      number: 1,
+      key: "tanggal",
+      section: "preferences",
+      label: "Tanggal",
+      kind: "date",
+      isRequired: false,
+    },
+    {
+      number: 1,
+      key: "setuju",
+      section: "consent",
+      label: "Setuju",
+      kind: "agreement",
+      isRequired: true,
+    },
   ],
 };
 const valid: RequestAnswers = { nama: "Contoh", ada: "no", setuju: true };
@@ -70,6 +102,8 @@ describe("jawaban formulir", () => {
   it.each([
     ["nama", 5],
     ["jumlah", "5"],
+    ["jumlah", -1],
+    ["jumlah", 1.5],
     ["ada", "mungkin"],
     ["ada", ["no"]],
     ["tanggal", "2026-02-30"],
@@ -138,8 +172,70 @@ describe("daftar formulir", () => {
       const order = questions.map((item) => requestSectionSchema.options.indexOf(item.section));
       expect(order).toEqual([...order].sort((a, b) => a - b));
       questions.forEach(({ showWhen }, index) => {
-        if (showWhen) expect(keys.slice(0, index)).toContain(showWhen.question);
+        for (const { question, isAnyOf } of showWhen ?? []) {
+          const parent = questions.slice(0, index).find((item) => item.key === question);
+          // Syarat yang menyebut pilihan yang sudah tidak ada tidak akan pernah terpenuhi.
+          const values = parent && "options" in parent ? parent.options.map((o) => o.value) : [];
+          expect(values).toEqual(expect.arrayContaining([...isAnyOf]));
+        }
       });
     }
+  });
+});
+
+describe("formulir stakeholder", () => {
+  const current = currentConsultationForm() as ConsultationForm;
+  const questions = current.questions;
+  const least: RequestAnswers = {
+    ownerName: "Pemilik Contoh",
+    whatsapp: "+62 812 0000 0001",
+    businessName: "Usaha Contoh",
+    understandsInitialSession: true,
+  };
+  const wrong = (answers: RequestAnswers) => Object.keys(checkRequestAnswers(current, answers));
+  const shows = (answers: RequestAnswers) =>
+    visibleQuestions(current, { ...least, ...answers }).map(({ key }) => key);
+
+  it("memuat ke-37 nomor secara berurutan, di sembilan bagian", () => {
+    const numbers = questions.map(({ number }) => number);
+    expect([...new Set(numbers)]).toEqual(Array.from({ length: 37 }, (_, index) => index + 1));
+    expect(numbers).toEqual([...numbers].sort((a, b) => a - b));
+    expect(new Set(questions.map(({ section }) => section)).size).toBe(9);
+  });
+
+  it("yang wajib hanya isian untuk membuat klien dan pernyataan nomor 37", () => {
+    expect(wrong(least)).toEqual([]);
+    expect(wrong({})).toEqual(Object.keys(least));
+  });
+
+  it("utang, investor, akad, dan sengketa hanya ada di bagian yang ditutup", () => {
+    const closed = questions.filter(({ section }) => section === "finance" || section === "sharia");
+    expect(closed.map(({ number }) => number)).toEqual([
+      21, 22, 23, 24, 25, 26, 26, 27, 28, 29, 30,
+    ]);
+  });
+
+  it("isian kepemilikan, investor, utang, dan referral tampil menurut jawabannya", () => {
+    const extra = ["investorAgreements", "coOwners", "debtRemaining", "debtInstallment"];
+    const people = ["referrerName", "referrerWhatsapp"];
+    const found = (answers: RequestAnswers) =>
+      shows(answers).filter((key) => [...extra, ...people].includes(key));
+    expect(found({})).toEqual([]);
+    expect(found({ ownership: "own", hasDebt: "no", isRecommended: "no" })).toEqual([]);
+    expect(found({ ownership: "shared" })).toEqual(["investorAgreements", "coOwners"]);
+    expect(found({ mainCapitalSource: "investor" })).toEqual(["investorAgreements"]);
+    expect(found({ hasDebt: "yes" })).toEqual(["debtRemaining", "debtInstallment"]);
+    expect(found({ isRecommended: "yes" })).toEqual(people);
+    expect(wrong({ ...least, hasDebt: "no", debtRemaining: 5 })).toEqual(["debtRemaining"]);
+  });
+
+  it.each([
+    ["whatsapp", "081200000001"],
+    ["email", "bukan email"],
+    ["city", "Bogor"],
+    ["employeeCount", 100_001],
+    ["legalForm", "firma"],
+  ] as const)("%s menolak %j", (key, answer) => {
+    expect(wrong({ ...least, [key]: answer })).toEqual([key]);
   });
 });

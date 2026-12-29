@@ -6,12 +6,12 @@
   type OwnRequests,
   type RequestAnswer,
   type RequestAnswers,
-  requestSectionSchema,
   requestSectionTitles,
   visibleQuestions,
 } from "@cic/contracts";
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { type FormEvent, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useBlocker } from "react-router";
 import { Button } from "@/components/atoms/Button";
 import { ErrorNotice } from "@/components/molecules/ErrorNotice";
@@ -21,9 +21,10 @@ import { ConfirmDialog } from "@/components/organisms/Dialog";
 import { ApiError } from "@/lib/api-client";
 import { ACTOR_MISMATCH_MESSAGE, isActorMismatch } from "@/session/private-data";
 import { ConsultationQuestion } from "./ConsultationQuestion";
+import { ConsultationStepper, consultationSteps } from "./ConsultationStepper";
+import { PortalFormHeader } from "./form-header";
 import { useSubmitMemberRequest } from "./member-requests-api";
 
-const sections = requestSectionSchema.options;
 const focusHeading = (node: HTMLHeadingElement | null) => {
   node?.focus();
 };
@@ -78,9 +79,10 @@ export function ConsultationForm({
   const send = useSubmitMemberRequest();
   const toast = useToast();
   const client = useQueryClient();
-  const section = sections[step - 1];
+  const setFormHeader = useContext(PortalFormHeader);
+  const current = consultationSteps[step - 1];
   const questions = visibleQuestions(form, answers);
-  const final = step === sections.length;
+  const final = step === consultationSteps.length;
   const dirty =
     program !== "" ||
     province !== initialProvince ||
@@ -89,6 +91,11 @@ export function ConsultationForm({
     ({ currentLocation, nextLocation }) =>
       dirty && currentLocation.pathname !== nextLocation.pathname,
   );
+
+  useLayoutEffect(() => {
+    setFormHeader?.(true);
+    return () => setFormHeader?.(false);
+  }, [setFormHeader]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -120,7 +127,12 @@ export function ConsultationForm({
 
   function goToError(fields: Record<string, string>) {
     const first = questions.find(({ key }) => Object.hasOwn(fields, key));
-    if (first) setStep(sections.indexOf(first.section) + 1);
+    if (first) {
+      const target = consultationSteps.findIndex(({ sections }) =>
+        sections.includes(first.section),
+      );
+      if (target >= 0) setStep(target + 1);
+    }
     setErrors(fields);
   }
 
@@ -133,7 +145,7 @@ export function ConsultationForm({
       setStep(0);
       return;
     }
-    if (!section) {
+    if (!current) {
       setErrors({});
       setStep(1);
       return;
@@ -161,7 +173,8 @@ export function ConsultationForm({
       const currentProblems: Record<string, string> = {};
       for (const question of questions) {
         const message = problems[question.key];
-        if (question.section === section && message) currentProblems[question.key] = message;
+        if (current.sections.includes(question.section) && message)
+          currentProblems[question.key] = message;
       }
       setErrors(currentProblems);
       if (!Object.keys(currentProblems).length) setStep(step + 1);
@@ -192,85 +205,130 @@ export function ConsultationForm({
       noValidate
       autoComplete="off"
       onSubmit={(event) => void next(event)}
-      className="grid gap-4 rounded-panel border border-line bg-surface p-4 sm:p-6"
+      aria-labelledby="consultation-step-title"
+      className="mx-auto w-full min-w-0 max-w-5xl"
     >
-      <h2
-        key={step}
-        ref={focusHeading}
-        tabIndex={-1}
-        className="font-display text-xl font-semibold"
-      >
-        {section ? requestSectionTitles[section] : "Pilih layanan"}
-      </h2>
-      {section && (
-        <p className="text-sm text-ink-soft">
-          Bagian {step} dari {sections.length}
-        </p>
-      )}
-      <fieldset disabled={send.isPending} className="grid min-w-0 gap-4">
-        {!section && (
-          <SelectField
-            label="Layanan (wajib)"
-            value={program}
-            error={errors.programKey}
-            required
-            choices={[
-              { value: "", label: "Pilih layanan" },
-              ...programs.map(({ key, name }) => ({ value: key, label: name })),
-            ]}
-            onChange={(event) => {
-              setProgram(event.target.value);
-              setErrors({});
-            }}
-          />
-        )}
-        {section === "consent" && (
-          <p>
-            Pernyataan nomor 37 menjelaskan batas sesi awal. Persetujuan pemrosesan data pribadi
-            dicatat secara terpisah.
-          </p>
-        )}
-        {questions
-          .filter((question) => question.section === section)
-          .map((question) => (
-            <ConsultationQuestion
-              key={question.key}
-              question={question}
-              answer={answers[question.key]}
-              error={errors[question.key]}
-              onChange={(answer) => change(question.key, answer)}
-              province={province}
-              onProvinceChange={setProvince}
-            />
-          ))}
-      </fieldset>
-      {Object.values(errors).some(Boolean) && (
-        <p role="alert" className="text-danger">
-          Periksa isian yang ditandai.
-        </p>
-      )}
-      {sendError != null && <ErrorNotice error={sendError} />}
-      <div className="flex flex-wrap gap-3">
-        <Button type="button" variant="secondary" disabled={send.isPending} onClick={requestCancel}>
-          Batal
-        </Button>
-        {step > 0 && (
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={send.isPending}
-            onClick={() => {
-              setStep(step - 1);
-              setErrors({});
-              setSendError(null);
-            }}
+      <ConsultationStepper step={step} />
+      <div className="rounded-panel border border-line bg-surface shadow-hover">
+        <div className="grid gap-5 p-4 sm:gap-7 sm:p-8">
+          <h2
+            id="consultation-step-title"
+            key={step}
+            ref={focusHeading}
+            tabIndex={-1}
+            className="font-display text-xl font-bold text-brand-strong sm:text-2xl"
           >
-            Sebelumnya
-          </Button>
-        )}
-        <Button type="submit" busy={send.isPending}>
-          {final ? "Kirim pengajuan" : "Lanjut"}
-        </Button>
+            {current?.title ?? "Pilih layanan"}
+          </h2>
+          <fieldset disabled={send.isPending} className="grid min-w-0 gap-6">
+            {!current && (
+              <SelectField
+                label="Layanan (wajib)"
+                value={program}
+                error={errors.programKey}
+                required
+                choices={[
+                  { value: "", label: "Pilih layanan" },
+                  ...programs.map(({ key, name }) => ({ value: key, label: name })),
+                ]}
+                onChange={(event) => {
+                  setProgram(event.target.value);
+                  setErrors({});
+                }}
+              />
+            )}
+            {current?.sections.map((section, index) => (
+              <div
+                key={section}
+                className={index > 0 ? "min-w-0 border-t border-line pt-6" : "min-w-0"}
+              >
+                {current.sections.length > 1 && (
+                  <h3 className="mb-4 font-display text-base font-semibold text-ink sm:text-lg">
+                    {requestSectionTitles[section]}
+                  </h3>
+                )}
+                <div className="grid min-w-0 gap-x-6 gap-y-5 md:grid-cols-2">
+                  {section === "consent" && (
+                    <p className="text-sm text-ink-soft md:col-span-2">
+                      Pernyataan nomor 37 menjelaskan batas sesi awal. Persetujuan pemrosesan data
+                      pribadi dicatat secara terpisah.
+                    </p>
+                  )}
+                  {questions
+                    .filter((question) => question.section === section)
+                    .map((question) => (
+                      <ConsultationQuestion
+                        key={question.key}
+                        question={question}
+                        answer={answers[question.key]}
+                        error={errors[question.key]}
+                        onChange={(answer) => change(question.key, answer)}
+                        province={province}
+                        onProvinceChange={setProvince}
+                      />
+                    ))}
+                </div>
+              </div>
+            ))}
+          </fieldset>
+          {Object.values(errors).some(Boolean) && (
+            <p role="alert" className="text-danger">
+              Periksa isian yang ditandai.
+            </p>
+          )}
+          {sendError != null && <ErrorNotice error={sendError} />}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-b-panel border-t border-line bg-canvas p-4 sm:px-8 sm:py-5">
+          <div className="grid w-full gap-1.5 sm:w-48">
+            <span className="text-sm font-medium text-ink-soft">
+              {current ? `Tahap ${step} dari ${consultationSteps.length}` : "Pemilihan layanan"}
+            </span>
+            <progress
+              aria-label="Posisi tahap formulir"
+              max={consultationSteps.length}
+              value={step}
+              className="h-2 w-full appearance-none overflow-hidden rounded-full bg-line [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-brand [&::-webkit-progress-bar]:bg-line [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-brand"
+            />
+          </div>
+          <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:gap-3">
+            <Button
+              type="button"
+              variant="ghost"
+              className="px-2! sm:px-4!"
+              disabled={send.isPending}
+              onClick={requestCancel}
+            >
+              Batal
+            </Button>
+            {step > 0 && (
+              <Button
+                type="button"
+                variant="secondary"
+                className="px-3! sm:px-4!"
+                disabled={send.isPending}
+                onClick={() => {
+                  setStep(step - 1);
+                  setErrors({});
+                  setSendError(null);
+                }}
+              >
+                <ArrowLeft aria-hidden="true" className="size-4" /> Kembali
+              </Button>
+            )}
+            <Button
+              type="submit"
+              busy={send.isPending}
+              className="bg-accent-ink! text-surface! hover:bg-accent-ink/90!"
+            >
+              {final ? "Kirim pengajuan" : "Selanjutnya"}
+              {final ? (
+                <Check aria-hidden="true" className="size-4" />
+              ) : (
+                <ArrowRight aria-hidden="true" className="size-4" />
+              )}
+            </Button>
+          </div>
+        </div>
       </div>
       {(confirmCancel || blocker.state === "blocked") && (
         <ConfirmDialog

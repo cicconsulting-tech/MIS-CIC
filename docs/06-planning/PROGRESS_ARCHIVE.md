@@ -19,6 +19,26 @@ Diperbarui di akhir setiap sesi kerja. Catat hanya yang benar-benar sudah terjad
 
 ## Catatan
 
+### 29 Desember 2026 — Fokus sebelum rencana pengembangan cepat
+
+Dipindahkan dari PROGRESS; status di dalamnya menurut keadaan saat itu.
+
+**[Sprint Dashboard-01](SPRINT_DASHBOARD_01.md):** semua tugas, perbaikan, dan UIF-02 (PR #147) **Integrated** di `e73e1b1` dan **Deployed** di development. **Belum Verified:** U6, O1, dan sisa [Batch UAT gabungan](BATCH_UAT_DASHBOARD_01.md) belum selesai. Isi yang sama sudah dipasang pemilik proyek di production sebagai `8b4188e`; lihat Lingkungan. Sprint berikutnya memakai sprint paralel; Member Management dan Project Management masih perencanaan.
+
+**[Early Operational Release (EOR)](EARLY_OPERATIONAL_RELEASE.md):** siap teknis 7–8 Januari 2027; data asli 11–15 Januari 2027, sementara, sesudah semua syaratnya terpenuhi.
+
+**[Sprint EOR-01](SPRINT_EOR_01.md):** **Deployed, belum Verified**: P4-08A, TD-08 beserta penutupan impor/ekspor, TD-18, dan P4-09 dengan migration `0010`. Bagian otomatis Batch UAT M1 lulus; sisanya masuk Batch UAT gabungan.
+
+**Production Readiness Sprint:** perbaikan halaman kosong sesudah pergantian versi (PR-03) serta latihan backup, migration `0011`–`0014`, dan rollback (PR-04) sudah ditinjau dan Integrated (PR #174 dan #175). P4-14 belum dimulai.
+
+**[Sprint LP-01](SPRINT_LP_01.md):** peningkatan landing page **selesai dan Integrated** di `3c81b3e` (PR #179, head `5ff88fe`): QA independen GO, UAT PASS, CI 3.233 test lulus sebelum digabung, dan CI sesudahnya lulus. **Belum Deployed, Verified, atau Released.** Yang belum diuji dicatat NOT TESTED di dokumen sprint. Angka, klaim, mitra, dan profil konsultan (Q-04) tetap hanya di mode demo.
+
+**Kandidat rilis berikutnya** harus ditetapkan ulang dari `development` terbaru, karena isinya sudah berubah sejak `69d62b4`. Selesainya Sprint LP-01 tidak mengubah status rilis production atau kesiapan operasional.
+
+**Test pergantian versi:** test pembanding cache lama yang kadang gagal sudah distabilkan di PR #181 (`2f8d4d4`). Yang berubah hanya test dan alat browsernya, bukan aplikasi.
+
+**Dependency:** Hono 5.0.5 Integrated di `afb75d8` (PR #182), tinjauan independen GO. PR #177 (pembaruan minor dan patch) **HOLD**. PR #178 (TypeScript 7, versi mayor) tetap ditunda.
+
 ### 26 Desember 2026 — Rilis terbatas selesai diperiksa, dan P4-08A
 
 - **Rilis production terbatas terpasang** (commit `7d0b29c`). Workflow pertamanya ditandai gagal karena smoke test berjalan sebelum alamatnya siap; pemasangannya berhasil, dan smoke test ulang 8 dari 8. Tidak dijalankan ulang.

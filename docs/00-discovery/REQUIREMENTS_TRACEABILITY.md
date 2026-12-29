@@ -3,6 +3,8 @@
 **Status:** proposed · **Tanggal:** 22 Desember 2026
 Endpoint memakai awalan `/api/v1`. Fase mengikuti [IMPLEMENTATION_ROADMAP](../06-planning/IMPLEMENTATION_ROADMAP.md). Kode test (TC) dijelaskan di [TESTING_STRATEGY](../05-development/TESTING_STRATEGY.md).
 
+Requirement stakeholder 29 Desember 2026 (kode IAM, CL, CR, AS, SC, AT, DOC, REC, WF) ada di [audit requirement](REQUIREMENT_AUDIT_2026_12_29.md).
+
 | Kebutuhan | Modul | Tabel utama | Endpoint utama | Fase | Test |
 |---|---|---|---|---|---|
 | FR-AUTH-01, 02 | identity | users, sessions | `/auth/google/start`, `/auth/google/callback` (tanpa awalan) | 2 | TC-AUTH |

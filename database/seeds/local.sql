@@ -40,5 +40,7 @@ INSERT INTO members (id, user_id, business_name, created_at, updated_at) VALUES
   ('seed-member', 'seed-user-member', 'Usaha Contoh', 0, 0)
 ON CONFLICT DO NOTHING;
 INSERT INTO consent_records (id, user_id, purpose, policy_version, granted_at) VALUES
-  ('seed-consent-member', 'seed-user-member', 'service_processing', 'contoh-lokal', 0)
+  ('seed-consent-member', 'seed-user-member', 'service_processing', 'contoh-lokal', 0),
+  -- Tampil di direktori landing lokal sesudah profil konsultannya dibuat.
+  ('seed-consent-consultant', 'seed-user-consultant', 'public_profile', 'contoh-lokal', 0)
 ON CONFLICT DO NOTHING;

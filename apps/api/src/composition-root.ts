@@ -73,6 +73,7 @@ import {
   createListConsultants,
   createListFilterOptions,
 } from "./modules/consultants/application/list-consultants";
+import { createListPublicConsultants } from "./modules/consultants/application/list-public-consultants";
 import {
   createGetOwnConsultant,
   createSetOwnAvailability,
@@ -90,9 +91,12 @@ import { D1ConsultantListReader } from "./modules/consultants/infrastructure/d1-
 import { D1ConsultantRepository } from "./modules/consultants/infrastructure/d1-consultant-repository";
 import { D1ConsultantScreenReader } from "./modules/consultants/infrastructure/d1-consultant-screen-reader";
 import { D1ConsultantSummary } from "./modules/consultants/infrastructure/d1-consultant-summary";
+import { D1PublishedConsultants } from "./modules/consultants/infrastructure/d1-published-consultants";
+import { publicConsultantId } from "./modules/consultants/infrastructure/public-consultant-id";
 import type { ConsultantServices } from "./modules/consultants/presentation/consultants.routes";
 import type { ConsultantImportServices } from "./modules/consultants/presentation/import.routes";
 import type { OwnProfileServices } from "./modules/consultants/presentation/own-profile.routes";
+import type { PublicConsultantServices } from "./modules/consultants/presentation/public-consultants.routes";
 import { createDeviceServices } from "./modules/identity/application/devices";
 import { createMemberRegistration } from "./modules/identity/application/member-registration";
 import {
@@ -374,6 +378,21 @@ export function dashboardServices(env: Env): DashboardServices {
 export function consultantImportServices(env: Env): ConsultantImportServices {
   const store = new D1ConsultantImportStore(env.DB, new D1ConsultantRepository(env.DB));
   return { importConsultants: createImportConsultants({ store, newId: uuidV7, now }) };
+}
+
+/**
+ * Direktori publik hanya terbuka untuk data contoh di local dan development. Membukanya di production
+ * membutuhkan keputusan Q-04 dan persetujuan pemilik proyek.
+ */
+export function publicConsultantServices(env: Env): PublicConsultantServices {
+  const { environment } = loadConfig(env);
+  return {
+    isOpen: environment === "local" || environment === "development",
+    listPublicConsultants: createListPublicConsultants({
+      consultants: new D1PublishedConsultants(env.DB),
+      publicIdOf: publicConsultantId,
+    }),
+  };
 }
 
 export function ownProfileServices(env: Env): OwnProfileServices {

@@ -33,7 +33,8 @@ const ACTIVE = ["requested", "pending", "waiting", "queued", "in_progress"];
 const NEVER_STARTED = 2 * CLAIM_LIFETIME * 1000;
 /**
  * Menghapus ref hanya bila isinya masih `tag`. GitHub memeriksa dan menghapus dalam satu operasi, jadi
- * klaim rilis lain tidak bisa ikut terhapus. DELETE di REST tidak punya syarat itu.
+ * klaim rilis lain tidak bisa ikut terhapus. DELETE di REST tidak punya syarat itu. GitHub hanya
+ * menerima commit di sini, karena itu klaimnya commit.
  */
 const RELEASE_CLAIM = `mutation($repo: ID!, $ref: GitRefname!, $tag: GitObjectID!) {
   updateRefs(input: {repositoryId: $repo, refUpdates: [
@@ -111,12 +112,9 @@ export function createClient(run = runCommand) {
     claimHolder: (environment) => claimHolder(api, environment),
     readClaim: (environment) => readClaim(api, environment),
     createClaim: (environment, sha, note) => {
-      const tag = post("git/tags", ".sha", {
-        tag: claimRef(environment).replace("tags/", ""),
-        message: note,
-        object: sha,
-        type: "commit",
-      });
+      const tree = api(`git/commits/${sha}`, ".tree.sha");
+      const fields = { message: note, tree, "parents[]": sha };
+      const tag = tree && post("git/commits", ".sha", fields);
       if (tag) post("git/refs", ".ref", { ref: `refs/${claimRef(environment)}`, sha: tag });
       return tag;
     },

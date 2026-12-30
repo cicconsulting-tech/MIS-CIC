@@ -188,7 +188,7 @@ test("klaim: dua klaim untuk permintaan yang sama pada saat yang sama tetap berb
   const { client, state } = fake();
   takeClaim(client, "development", SHA, "10-2");
   takeClaim(client, "development", SHA, "10-2");
-  const notes = Object.values(state.tags);
+  const notes = Object.values(state.objects).map(({ message }) => message);
   assert.equal(new Set(notes).size, 2);
   assert.equal(client.readClaim("development").request, "10-2");
 });
@@ -350,7 +350,9 @@ test("perintah run production: klaim, izin, satu dispatch, sakelar mati, hasil a
       onStart: (current, sent) => {
         request = sent;
         assert.equal(permitProblem(current.gates.DEPLOY_PRODUCTION, SHA, sent), null);
-        assert.match(current.tags[current.refs[CLAIM]], new RegExp(`^commit ${SHA} ${sent} `));
+        const claim = current.objects[current.refs[CLAIM]];
+        assert.equal(claim.parent, SHA);
+        assert.ok(claim.message.startsWith(`${sent} `));
         releasing(conclusion)(current, sent);
       },
       log: { 1: "2026-01-01T00:00:04Z Current Version ID: 5db81f8d-497b" },

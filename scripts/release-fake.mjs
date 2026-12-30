@@ -54,7 +54,8 @@ export function fake(change = {}) {
     workflow: "- name: Pastikan izin dan klaim masih aktif",
     version: "1234567",
     refs: {},
-    tags: {},
+    /** Objek Git yang dibuat lewat API: commit atau tag beranotasi. */
+    objects: {},
     refuse: () => false,
     onStart: () => {},
     ...change,
@@ -63,7 +64,9 @@ export function fake(change = {}) {
   const write = (label, action) => {
     calls.push(label);
     if (state.refuse(label)) return null;
-    return action() ?? "";
+    // null berarti GitHub menolak, seperti perintah gh yang gagal.
+    const answer = action();
+    return answer === undefined ? "" : answer;
   };
   const field = (args, name) =>
     args.find((arg) => arg.startsWith(`${name}=`))?.slice(name.length + 1);
@@ -100,7 +103,11 @@ export function fake(change = {}) {
   const read = (path, filter, paginate) => {
     if (path.includes("matching-refs"))
       return state.refs[path.replace("git/matching-refs/", "refs/")] ?? "none";
-    if (path.startsWith("git/tags/")) return state.tags[path.split("/").at(-1)] ?? null;
+    if (path.startsWith("git/commits/")) {
+      if (filter === ".tree.sha") return "pohon";
+      const object = state.objects[path.split("/").at(-1)];
+      return object?.type === "commit" ? `${object.parent} ${object.message}` : null;
+    }
     if (path.includes("deployment-branch-policies")) return state.environment;
     if (path.startsWith("branches/")) return state.heads[path.split("/").at(-1)];
     const one = path.match(/^actions\/runs\/(\d+)(?:\/attempts\/(\d+)(\/jobs)?)?/);
@@ -146,17 +153,22 @@ export function fake(change = {}) {
       // Seperti updateRefs: syarat beforeOid diperiksa saat menghapus, bukan sebelumnya.
       return write("lepas", () => {
         const ref = field(args, "ref");
+        const before = field(args, "tag");
         if (!field(args, "query").includes("beforeOid: $tag")) throw new Error("Tanpa syarat");
-        if (state.refs[ref] !== field(args, "tag")) return null;
+        // Jawaban aslinya: "Invalid object type tag, expected commit" (31 Desember 2026).
+        if (state.objects[before]?.type !== "commit") return null;
+        if (state.refs[ref] !== before) return null;
         delete state.refs[ref];
       });
     if (args[1] !== "-X")
       return read(args[1].replace("repos/pemilik/repo/", ""), args[3], args.includes("--paginate"));
     const path = args[3].replace("repos/pemilik/repo/git/", "");
-    if (path === "tags") {
-      const tag = `tag${Object.keys(state.tags).length + 1}`;
-      state.tags[tag] = `commit ${field(args, "object")} ${field(args, "message")}`;
-      return `${tag}\n`;
+    if (path === "tags" || path === "commits") {
+      const id = `objek${Object.keys(state.objects).length + 1}`;
+      const parent = field(args, path === "tags" ? "object" : "parents[]");
+      const type = path === "tags" ? "tag" : "commit";
+      state.objects[id] = { type, parent, message: field(args, "message") };
+      return `${id}\n`;
     }
     if (args[2] === "POST")
       // Seperti GitHub: ref yang sudah ada ditolak, dan yang berhasil hanya satu.
@@ -179,6 +191,6 @@ export function fake(change = {}) {
 /** Klaim yang sudah dipegang, diambil `minutes` menit yang lalu. */
 export function hold(state, environment, request, { sha = SHA, minutes = 5 } = {}) {
   const time = new Date(Date.now() - minutes * 60_000).toISOString();
-  state.tags.klaim = `commit ${sha} ${request} ${time}`;
+  state.objects.klaim = { type: "commit", parent: sha, message: `${request} ${time}` };
   state.refs[`refs/tags/deploy-claim/${environment}`] = "klaim";
 }

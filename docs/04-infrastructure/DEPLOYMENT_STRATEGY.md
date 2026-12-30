@@ -97,7 +97,7 @@ Baca klaimnya, pastikan isinya commit dan permintaan yang diperiksa di atas, bar
 $repo = "coreisecconsulting/MIS-CIC"
 $ref = "refs/tags/deploy-claim/production"
 $tag = gh api "repos/$repo/git/ref/tags/deploy-claim/production" --jq .object.sha
-gh api "repos/$repo/git/tags/$tag" --jq '.object.sha, .message'
+gh api "repos/$repo/git/commits/$tag" --jq '.parents[].sha, .message'
 $id = gh repo view $repo --json id --jq .id
 $hapus = 'mutation($repo: ID!, $ref: GitRefname!, $tag: GitObjectID!, $nol: GitObjectID!) { updateRefs(input: {repositoryId: $repo, refUpdates: [{name: $ref, beforeOid: $tag, afterOid: $nol}]}) { clientMutationId } }'
 gh api graphql -f "query=$hapus" -f "repo=$id" -f "ref=$ref" -f "tag=$tag" -f "nol=$('0' * 40)"
@@ -110,14 +110,16 @@ Hanya bila `pnpm release run` tidak bisa dipakai, misalnya karena komputernya be
 1. 🟩 Izin tertulis, backup, dan syarat lain di [PRODUCTION_RUNBOOK](PRODUCTION_RUNBOOK.md) tetap berlaku.
 2. 🟦 Buka `/api/v1/health` dan pastikan versinya terbaca serta bukan commit yang akan dirilis. **Workflow juga memeriksanya dan menolak bila tidak terbaca**, jadi jalur ini tidak bisa dipakai saat aplikasinya mati total atau alamatnya dilepas. Pulihkan dulu dengan rollback Worker (bagian 3) atau pasang lagi alamatnya di **Domains & Routes**.
 3. 🟦 Pastikan kedua sakelar `false` dan tidak ada run yang berjalan. Commit-nya harus ujung `main`.
-4. 🟦 Ambil klaim di PowerShell. Bila perintah kedua gagal, rilis lain sedang memegangnya: **berhenti**.
+4. 🟦 Ambil klaim di PowerShell. Bila perintah terakhir gagal, rilis lain sedang memegangnya: **berhenti**.
 
    ```powershell
    $repo = "coreisecconsulting/MIS-CIC"
    $sha = "<SHA lengkap>"
    $request = [guid]::NewGuid().ToString("N")
    $waktu = [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
-   $tag = gh api -X POST "repos/$repo/git/tags" -f tag=deploy-claim/production -f "message=$request $waktu" -f "object=$sha" -f type=commit --jq .sha
+   $acak = [guid]::NewGuid().ToString("N")
+   $tree = gh api "repos/$repo/git/commits/$sha" --jq .tree.sha
+   $tag = gh api -X POST "repos/$repo/git/commits" -f "message=$request $waktu $acak" -f "tree=$tree" -f "parents[]=$sha" --jq .sha
    gh api -X POST "repos/$repo/git/refs" -f ref=refs/tags/deploy-claim/production -f "sha=$tag"
    ```
 

@@ -203,6 +203,37 @@ test("dua recover dan satu rilis baru: yang tertunda tidak menghapus klaim atau 
   );
 });
 
+test("klaim berupa commit: GitHub menolak melepas tag beranotasi, dan klaim itu tetap dipegang", () => {
+  const { client, run, state } = fake();
+  const mine = takeClaim(client, "production", SHA, REQUEST);
+  assert.equal(state.objects[mine].type, "commit");
+  assert.equal(client.readClaim("production").sha, SHA);
+  assert.equal(dropClaim(client, "production", mine), null);
+  assert.deepEqual(state.refs, {});
+
+  // Bentuk klaim yang lama. Uji di GitHub sungguhan menunjukkan pelepasannya selalu ditolak.
+  const fields = [`object=${SHA}`, "type=commit", `message=${REQUEST} ${new Date().toISOString()}`];
+  const args = ["api", "-X", "POST", "repos/pemilik/repo/git/tags", "--jq", ".sha"];
+  const old = run("gh", [...args, ...fields.flatMap((field) => ["-f", field])]).trim();
+  state.refs[CLAIM] = old;
+  assert.equal(client.releaseClaim("production", old), null);
+  assert.match(dropClaim(client, "production", old), /belum terlepas/);
+  assert.equal(client.readClaim("production"), null);
+  assert.equal(state.refs[CLAIM], old);
+});
+
+test("proses lama tidak bisa melepas klaim baru, walau commit dan permintaannya sama", () => {
+  const { client, run, state } = fake();
+  const other = createClient(run);
+  const old = takeClaim(client, "development", SHA, "10-2");
+  assert.equal(dropClaim(client, "development", old), null);
+  const fresh = takeClaim(other, "development", SHA, "10-2");
+  assert.ok(fresh && fresh !== old);
+  assert.equal(client.releaseClaim("development", old), null);
+  dropClaim(client, "development", old);
+  assert.deepEqual(Object.values(state.refs), [fresh]);
+});
+
 test("pelepasan yang ditolak atau tidak terbaca hasilnya tetap dianggap memegang klaim", () => {
   const refused = fake({ refuse: (label) => label === "lepas" });
   hold(refused.state, "production", REQUEST);

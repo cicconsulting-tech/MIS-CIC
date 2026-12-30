@@ -270,19 +270,27 @@ test("rilis: tidak ada jalur tanpa izin sekali pakai dan klaim yang cocok", () =
   assert.equal(releaseProblems(release(manual)).length, 3);
 });
 
-test("klaim dibaca dari tag beranotasi; bentuk lain dianggap tidak terbaca", () => {
+test("klaim dibaca dari commit khususnya; bentuk lain dianggap tidak terbaca", () => {
   const sha = "a".repeat(40);
   const read = (tag, body) =>
     readClaim((path) => (path.includes("matching-refs") ? tag : body), "production");
-  const good = `commit ${sha} ${REQUEST} 2026-12-30T01:02:03.000Z\n`;
+  const good = `${sha} ${REQUEST} 2026-12-30T01:02:03.000Z\n`;
   const now = Date.parse("2026-12-30T01:02:03Z") / 1000;
   const nonce = good.replace("Z\n", `Z ${"c".repeat(32)}\n`);
   for (const body of [good, good.replace(".000Z", "Z"), nonce])
     assert.equal(claimProblem(read("t1", body), sha, REQUEST, now), null, body);
   assert.match(claimProblem(read("none"), sha, REQUEST) ?? "", /Tidak ada klaim/);
   assert.equal(read(null), null);
-  // Tag ringan tidak punya objek tag, jadi pembacaannya gagal.
-  for (const body of [null, "", good.replace("commit", "tree"), `commit ${sha} ${REQUEST}`])
+  // Tag beranotasi bukan commit, jadi pembacaannya gagal. Commit biasa dan penggabungan bukan klaim.
+  const merged = `${sha},${"b".repeat(40)} ${good.slice(41)}`;
+  for (const body of [
+    null,
+    "",
+    ` ${good.slice(41)}`,
+    merged,
+    `${sha} fix: contoh`,
+    `${sha} ${REQUEST}`,
+  ])
     assert.equal(read("t1", body), null, String(body));
 });
 
@@ -340,8 +348,7 @@ test("rilis darurat ikut berhenti di workflow bila versi terpasang tidak diketah
     },
   };
   for (const [environment, { request, env }] of Object.entries(cases)) {
-    const api = (path) =>
-      path.includes("matching-refs") ? "t1" : `commit ${sha} ${request} ${NOW}`;
+    const api = (path) => (path.includes("matching-refs") ? "t1" : `${sha} ${request} ${NOW}`);
     const check = (answer) =>
       authorizationProblem(
         environment,
@@ -375,7 +382,7 @@ const readWith = (answers = {}, env = {}) => {
   const replies = {
     "deploy-production.yml/runs": runList(1, [21, REQUEST]),
     "matching-refs": "t1\n",
-    "git/tags/t1": `commit ${SHA} ${REQUEST} ${NOW}\n`,
+    "git/commits/t1": `${SHA} ${REQUEST} ${NOW}\n`,
     "git show": JSON.stringify(current()),
     "git merge-base": "",
     "git ls-tree": "apps/api/package.json\napps/api/wrangler.jsonc\n",
@@ -406,7 +413,7 @@ const readWith = (answers = {}, env = {}) => {
 test("syarat rilis dibaca dari commit yang diminta, main, CI main, dan Environment production", () => {
   const { problems, calls } = readWith();
   assert.deepEqual(problems, []);
-  const own = calls.filter((call) => !/deploy-production|deploy-claim|git\/tags/.test(call));
+  const own = calls.filter((call) => !/deploy-production|deploy-claim|git\/commits/.test(call));
   assert.equal(calls.length - own.length, 3);
   assert.deepEqual(own.sort(), [
     `gh api repos/contoh/repo/actions/workflows/ci.yml/runs?head_sha=${SHA}&branch=main&event=push&per_page=1 --jq .workflow_runs[0].conclusion`,
@@ -438,7 +445,7 @@ test("rilis otomatis: run ini harus yang pertama memakai nomor permintaannya", (
 const unreadable = {
   "klaim tidak ada": { "matching-refs": "none\n" },
   "klaim tidak terbaca": { "matching-refs": null },
-  "klaim permintaan lain": { "git/tags/t1": `commit ${SHA} 10-2 ${NOW}\n` },
+  "klaim permintaan lain": { "git/commits/t1": `${SHA} 10-2 ${NOW}\n` },
   "commit di luar main": { "git merge-base": null },
   "CI gagal": { "/runs?": "failure\n" },
   "CI tidak pernah berjalan": { "/runs?": "null\n" },

@@ -2,8 +2,9 @@
 // `pnpm release run` ataupun dengan tangan, dan diperiksa GitHub Actions, bukan komputer penulisnya.
 //
 //   Izin, di sakelar deploy:         permit:<SHA>:<permintaan>:<kedaluwarsa, detik epoch>
-//   Klaim, tag deploy-claim/<env>:   tag beranotasi ke <SHA>, pesannya "<permintaan> <waktu ISO>",
-//                                    boleh diikuti nomor acak supaya setiap klaim pasti berbeda
+//   Klaim, tag deploy-claim/<env>:   menunjuk commit khusus yang induknya <SHA> dan pesannya
+//                                    "<permintaan> <waktu ISO>", boleh diikuti nomor acak supaya setiap
+//                                    klaim pasti berbeda. Bukan tag beranotasi: updateRefs menolaknya
 //
 // Bila komputer penulisnya mati, izin yang tertinggal tidak berlaku untuk commit lain, run lain,
 // sesudah waktunya, atau tanpa klaimnya.
@@ -68,11 +69,10 @@ export const claimHolder = (api, environment) =>
 export function readClaim(api, environment) {
   const tag = claimHolder(api, environment);
   if (!tag || tag === "none") return tag ? { tag } : null;
-  const text = api(`git/tags/${tag}`, '.object.type + " " + .object.sha + " " + .message');
+  const text = api(`git/commits/${tag}`, '([.parents[].sha] | join(",")) + " " + .message');
   const [, sha, request, time] =
-    /^commit ([0-9a-f]{40}) ([0-9a-f-]{3,64}) (\d{4}-\S+Z)(?: [0-9a-f]{32})?$/.exec(
-      text?.trim() ?? "",
-    ) ?? [];
+    /^([0-9a-f]{40}) ([0-9a-f-]{3,64}) (\d{4}-\S+Z)(?: [0-9a-f]{32})?$/.exec(text?.trim() ?? "") ??
+    [];
   const takenAt = Date.parse(time ?? "");
   return Number.isNaN(takenAt) ? null : { tag, sha, request, takenAt };
 }

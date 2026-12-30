@@ -3,6 +3,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import svg from "./assets/indonesia-provinces.svg?raw";
+import { consultantMap } from "./consultant-map";
 import { loadPublicDirectory } from "./directory-api";
 import { LandingPage } from "./LandingPage";
 
@@ -36,8 +37,8 @@ function mockDirectory(respond: () => Response | Promise<Response>) {
   return transport;
 }
 
-const renderDirectory = () =>
-  render(<LandingPage directorySource={{ load: loadPublicDirectory }} />);
+const source = { load: loadPublicDirectory, map: consultantMap };
+const renderDirectory = () => render(<LandingPage directorySource={source} />);
 
 describe("integrasi direktori landing", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -89,13 +90,28 @@ describe("integrasi direktori landing", () => {
   it("membedakan respons kosong dari kegagalan", async () => {
     mockDirectory(() => Response.json({ data: { profiles: [] } }));
     renderDirectory();
-    expect(await screen.findByText("Belum ada profil konsultan yang tersedia.")).toBeTruthy();
+    expect(await screen.findByText(/^Belum ada profil konsultan yang tersedia\./)).toBeTruthy();
+    // Petanya tetap ada, tanpa angka, tombol provinsi, saringan, atau ranking.
+    expect(await screen.findByRole("img", { name: "Peta provinsi Indonesia" })).toBeTruthy();
+    const directory = within(
+      screen.getByRole("region", { name: "Jaringan Konsultan di Seluruh Indonesia" }),
+    );
+    expect(directory.queryByRole("button")).toBeNull();
+    expect(directory.queryByRole("combobox")).toBeNull();
+    expect(directory.queryByRole("list")).toBeNull();
+    expect(directory.queryByText(/\d+ konsultan|Sedikit/)).toBeNull();
     expect(screen.queryByText("Daerah Terbanyak")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it.each([
     () => new Response("private upstream error", { status: 503 }),
+    // Jawaban WAF: halaman HTML 403.
+    () =>
+      new Response("<!DOCTYPE html>private", {
+        status: 403,
+        headers: { "content-type": "text/html" },
+      }),
     () =>
       Response.json({
         data: { profiles: [{ ...body.data.profiles[0], email: "private@example.test" }] },
@@ -112,6 +128,7 @@ describe("integrasi direktori landing", () => {
         "Direktori konsultan belum bisa dimuat.",
       );
       expect(screen.queryByText(/private/)).toBeNull();
+      expect(await screen.findByRole("img", { name: "Peta provinsi Indonesia" })).toBeTruthy();
       expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
       expect(screen.getByRole("contentinfo")).toBeTruthy();
       await user.click(screen.getByRole("button", { name: "Coba lagi" }));

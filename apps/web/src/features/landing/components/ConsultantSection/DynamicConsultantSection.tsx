@@ -1,33 +1,21 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/atoms/Button";
 import type { ConsultantDirectory, LandingDirectorySource } from "../../landing.types";
-import { ConsultantSection, ConsultantSectionFrame } from "./ConsultantSection";
+import { ConsultantSection } from "./ConsultantSection";
 
 type State =
   { status: "loading" | "error" } | { status: "success"; directory: ConsultantDirectory };
 
+const nobody: ConsultantDirectory = { people: [], expertise: [], note: "" };
+
 export default function DynamicConsultantSection({ source }: { source: LandingDirectorySource }) {
   const [attempt, setAttempt] = useState(0);
-  return (
-    <DirectoryAttempt
-      key={attempt}
-      source={source}
-      retry={() => setAttempt((current) => current + 1)}
-    />
-  );
-}
-
-function DirectoryAttempt({
-  source,
-  retry,
-}: {
-  source: LandingDirectorySource;
-  retry: () => void;
-}) {
   const [state, setState] = useState<State>({ status: "loading" });
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` memicu permintaan ulang.
   useEffect(() => {
     const controller = new AbortController();
+    setState({ status: "loading" });
     void source.load(controller.signal).then(
       (directory) => {
         if (!controller.signal.aborted) setState({ status: "success", directory });
@@ -37,27 +25,27 @@ function DirectoryAttempt({
       },
     );
     return () => controller.abort();
-  }, [source]);
+  }, [source, attempt]);
 
-  if (state.status === "success" && state.directory.people.length > 0)
-    return <ConsultantSection directory={state.directory} />;
-
+  // Petanya berkas statis, jadi tetap tampil saat profilnya kosong, dimuat, atau gagal dimuat.
+  const directory = state.status === "success" ? state.directory : nobody;
   return (
-    <ConsultantSectionFrame>
-      <div className="mt-6 text-center text-sm text-ink-soft">
-        {state.status === "loading" && <p role="status">Memuat direktori konsultan…</p>}
-        {state.status === "success" && (
-          <p role="status">Belum ada profil konsultan yang tersedia.</p>
-        )}
-        {state.status === "error" && (
-          <>
-            <p role="alert">Direktori konsultan belum bisa dimuat.</p>
-            <Button className="mt-3" variant="secondary" onClick={retry}>
-              Coba lagi
-            </Button>
-          </>
-        )}
-      </div>
-    </ConsultantSectionFrame>
+    <ConsultantSection directory={{ ...directory, map: source.map }}>
+      {state.status === "loading" && <p role="status">Memuat direktori konsultan…</p>}
+      {state.status === "success" && (
+        <p role="status">
+          Belum ada profil konsultan yang tersedia. Daerah dan keahliannya tampil di sini setelah
+          profilnya dipublikasikan.
+        </p>
+      )}
+      {state.status === "error" && (
+        <>
+          <p role="alert">Direktori konsultan belum bisa dimuat.</p>
+          <Button variant="secondary" onClick={() => setAttempt((current) => current + 1)}>
+            Coba lagi
+          </Button>
+        </>
+      )}
+    </ConsultantSection>
   );
 }

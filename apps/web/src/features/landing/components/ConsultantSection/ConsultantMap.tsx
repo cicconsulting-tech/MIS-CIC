@@ -91,22 +91,25 @@ export function ConsultantMap({
     };
   });
   const max = Math.max(1, ...shapes.map(({ count }) => count));
+  // Tanpa profil tidak ada yang bisa dipilih, dan "0 konsultan" belum tentu benar.
+  const isEmpty = provinces.length === 0;
 
   return (
     <>
       <div className="flex flex-1 flex-col items-start justify-center rounded-card bg-[radial-gradient(ellipse_at_center,var(--color-surface),var(--color-canvas))] px-2 pt-4 sm:px-4 sm:pt-6">
         {geometry ? (
-          // biome-ignore lint/a11y/useSemanticElements: SVG membutuhkan grup berlabel untuk kontrol provinsi.
           <svg
             className="block h-auto w-full"
             viewBox={geometry.viewBox}
-            role="group"
-            aria-label="Peta interaktif konsultan per provinsi"
+            role={isEmpty ? "img" : "group"}
+            aria-label={
+              isEmpty ? "Peta provinsi Indonesia" : "Peta interaktif konsultan per provinsi"
+            }
           >
             {shapes.map(({ codes, name, keys, d, label: [x, y], count }) => {
               const available = keys.filter((province) => provinces.includes(province));
               const active = keys.includes(selected);
-              const description = `${name}: ${count} konsultan`;
+              const description = isEmpty ? name : `${name}: ${count} konsultan`;
               const activate = () => {
                 const onlyProvince = available[0];
                 if (available.length === 1 && onlyProvince) onSelect(onlyProvince);
@@ -175,7 +178,7 @@ export function ConsultantMap({
             {loading ? "Memuat peta provinsi…" : "Peta belum dapat ditampilkan."}
           </div>
         )}
-        {geometry && (
+        {geometry && !isEmpty && (
           <div className="inline-flex flex-wrap items-center gap-2 rounded-control border border-line bg-surface px-2.5 py-1.5 text-xs text-ink-soft shadow-hover">
             <span>Sedikit</span>
             <span

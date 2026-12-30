@@ -71,6 +71,8 @@ export type ConsultantDirectory = {
 
 export type LandingDirectorySource = {
   load: (signal: AbortSignal) => Promise<ConsultantDirectory>;
+  /** Terpisah dari `load`, supaya peta tetap tampil tanpa profil. */
+  map: LandingMap;
   notice?: string;
 };
 

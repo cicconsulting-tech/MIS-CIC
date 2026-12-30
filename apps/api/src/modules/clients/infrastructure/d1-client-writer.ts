@@ -73,13 +73,19 @@ export class D1ClientWriter implements ClientWriter {
     return results.map(({ archived, ...client }) => ({ ...client, isArchived: archived === 1 }));
   }
 
-  async create(
+  /**
+   * Nomor, klien, riwayat pertama, dan auditnya, untuk digabung dalam satu batch. `only` adalah syarat
+   * tambahan yang harus benar saat batch berjalan; bila tidak, seluruh batch batal.
+   */
+  addCreate(
+    work: D1UnitOfWork,
     { client, entry }: NewClient,
     filled: readonly string[],
     actor: Actor,
-  ): Promise<SavedClient> {
+    only: { sql: string; args: readonly unknown[] } = { sql: "1", args: [] },
+  ): void {
     const at = client.createdAt;
-    const work = new D1UnitOfWork(this.db)
+    work
       .add(incrementSequence(this.db, CLIENT_SEQUENCE))
       // Kode dibaca dari nomor yang baru dinaikkan di batch yang sama. Tanpa baris yang masuk
       // (rujukan tidak lagi sah), penjaganya membatalkan seluruh batch.
@@ -90,7 +96,7 @@ export class D1ClientWriter implements ClientWriter {
                created_by, created_at, updated_at)
              SELECT ?, 'CIC-C-' || printf('%04d', last_value), ${DETAIL_FIELDS.map(() => "?").join(", ")},
                ?, ?, ?
-             FROM number_sequences WHERE scope_key = ? AND ${REFERENCES_STILL_VALID}`,
+             FROM number_sequences WHERE scope_key = ? AND ${REFERENCES_STILL_VALID} AND ${only.sql}`,
           )
           .bind(
             client.id,
@@ -100,6 +106,7 @@ export class D1ClientWriter implements ClientWriter {
             at,
             CLIENT_SEQUENCE,
             ...referenceArgs(client),
+            ...only.args,
           ),
       )
       .add(
@@ -122,6 +129,11 @@ export class D1ClientWriter implements ClientWriter {
           at,
         }),
       );
+  }
+
+  async create(input: NewClient, filled: readonly string[], actor: Actor): Promise<SavedClient> {
+    const work = new D1UnitOfWork(this.db);
+    this.addCreate(work, input, filled, actor);
     try {
       await work.commit();
     } catch (error) {
@@ -130,7 +142,7 @@ export class D1ClientWriter implements ClientWriter {
         throw new ConflictError("Klien ini sudah tersimpan.", { cause: error });
       throw error;
     }
-    const saved = await this.findByFirstEntry(entry.id);
+    const saved = await this.findByFirstEntry(input.entry.id);
     if (!saved) throw new Error("Klien yang baru disimpan tidak ditemukan.");
     return saved;
   }

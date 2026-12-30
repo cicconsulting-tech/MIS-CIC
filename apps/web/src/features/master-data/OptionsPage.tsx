@@ -1,4 +1,4 @@
-import { type Option, type OptionSet, optionSetSchema } from "@cic/contracts";
+import { type Option, optionSetSchema } from "@cic/contracts";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/atoms/Button";
@@ -9,27 +9,20 @@ import { SearchInput } from "@/components/molecules/SearchField";
 import { useToast } from "@/components/molecules/Toast";
 import { ConfirmDialog } from "@/components/organisms/Dialog";
 import { Toolbar } from "@/components/organisms/Toolbar";
+import { useBulkOperation } from "@/lib/import/use-bulk-operation";
 import { useListParams } from "@/lib/list-params";
-import { ACTOR_MISMATCH_MESSAGE, isActorMismatch } from "@/session/private-data";
+import {
+  ACTOR_MISMATCH_MESSAGE,
+  isActorMismatch,
+  useAuthorizationKey,
+} from "@/session/private-data";
+import { useCan } from "@/session/session";
 import { useMoveOption, useOptions, useUpdateOption } from "./api";
 import { OptionForm } from "./components/OptionForm";
+import { OptionImport } from "./components/OptionImport";
 import { OptionTable } from "./components/OptionTable";
+import { setLabels } from "./set-labels";
 
-const setLabels: Record<OptionSet, string> = {
-  expertise: "Expertise",
-  business_sector: "Bidang usaha",
-  batch: "Angkatan",
-  class_origin: "Asal kelas",
-  business_ownership: "Kepemilikan usaha",
-  legal_form: "Bentuk usaha",
-  business_age: "Masa usaha",
-  pay_scheme: "Skema imbalan karyawan",
-  duty_clarity: "Kejelasan tugas",
-  daily_manager: "Pengelola harian",
-  operating_phase: "Fase usaha",
-  revenue_range: "Rentang omzet per bulan",
-  capital_source: "Sumber modal",
-};
 const sets = optionSetSchema.options.map((value) => ({ value, label: setLabels[value] }));
 
 const statuses = [
@@ -46,6 +39,10 @@ export default function OptionsPage() {
   const filtered = params.q.trim() !== "" || params.status !== "all";
   const toggle = useUpdateOption();
   const toast = useToast();
+  const authorization = useAuthorizationKey();
+  const can = useCan();
+  const importIsOpen = useBulkOperation("import");
+  const canImport = importIsOpen && can("master-data.manage", "all");
   const [editing, setEditing] = useState<Option | "new" | null>(null);
   const [disabling, setDisabling] = useState<Option | null>(null);
 
@@ -73,10 +70,13 @@ export default function OptionsPage() {
         title="Kategori & Pilihan"
         description="Daftar pilihan yang muncul di formulir. Pilihan lama dinonaktifkan, tidak dihapus."
         actions={
-          <Button onClick={() => setEditing("new")}>
-            <Plus aria-hidden="true" className="size-4" />
-            Tambah pilihan
-          </Button>
+          <>
+            {canImport && authorization && <OptionImport key={authorization} />}
+            <Button onClick={() => setEditing("new")}>
+              <Plus aria-hidden="true" className="size-4" />
+              Tambah pilihan
+            </Button>
+          </>
         }
       />
       <Toolbar>

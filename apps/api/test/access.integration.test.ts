@@ -11,6 +11,8 @@ import { sameActor } from "../src/platform/http/same-actor";
 const PUBLIC = new Set([
   "GET /api/v1/health",
   "GET /api/v1/public/registration",
+  // Kosong di production sampai Q-04 diputuskan. Lingkup LP-02B dari pemilik proyek, 30 Desember 2026.
+  "GET /api/v1/public/landing/consultants",
   "POST /api/v1/public/members",
   "GET /auth/options",
   "GET /auth/google/start",

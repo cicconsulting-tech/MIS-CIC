@@ -1,4 +1,5 @@
 import {
+  type ClientImportRow,
   type CompleteFollowUp,
   CRM_COLUMN_LIMIT,
   type CreateClientRequest,
@@ -8,6 +9,7 @@ import {
   clientFilterOptionsResponseSchema,
   clientFollowUpsResponseSchema,
   clientFormOptionsResponseSchema,
+  clientImportResponseSchema,
   clientPageSchema,
   clientStagesResponseSchema,
   clientVersionResponseSchema,
@@ -22,6 +24,7 @@ import {
 } from "@cic/contracts";
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiSearch, apiSend } from "@/lib/api-client";
+import { type ImportChunk, sendChunkWith } from "@/lib/import/import-chunk";
 import {
   PRIVATE_DATA,
   useAuthorizationKey,
@@ -355,4 +358,30 @@ export function useAddClient() {
     send: (input: CreateClientRequest, headers) =>
       apiSend("POST", "/clients", input, createClientResponseSchema, headers),
   });
+}
+
+export function useImportClients() {
+  const client = useQueryClient();
+  const { mutateAsync, isCurrent } = useGuardedWrite({
+    send: async ({ dryRun, take }: ImportChunk<ClientImportRow>, headers) => {
+      try {
+        const { data } = await apiSend(
+          "POST",
+          "/clients/import",
+          { dryRun, rows: take() },
+          clientImportResponseSchema,
+          headers,
+        );
+        return data;
+      } finally {
+        // Juga sesudah gagal: jawabannya bisa hilang di jalan padahal datanya tersimpan.
+        if (!dryRun) {
+          void client.invalidateQueries({ queryKey: BOARD });
+          void client.invalidateQueries({ queryKey: LIST });
+          void client.invalidateQueries({ queryKey: FILTER_OPTIONS });
+        }
+      }
+    },
+  });
+  return { isCurrent, send: sendChunkWith(mutateAsync) };
 }

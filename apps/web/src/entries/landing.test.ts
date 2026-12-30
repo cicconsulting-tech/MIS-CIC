@@ -1,4 +1,4 @@
-﻿import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { render } = vi.hoisted(() => ({ render: vi.fn() }));
 vi.mock("react-dom/client", () => ({ createRoot: () => ({ render }) }));
@@ -47,7 +47,9 @@ describe("entry landing khusus preview", () => {
       expect(directory.people).toHaveLength(4);
       expect(directory.note).toMatch(/^Data Demo/);
     } else {
-      expect(directorySource).toBeUndefined();
+      expect(directorySource.notice).toBeUndefined();
+      const { loadPublicDirectory } = await import("@/features/landing/directory-api");
+      expect(directorySource.load).toBe(loadPublicDirectory);
     }
     expect(fetch).not.toHaveBeenCalled();
   });

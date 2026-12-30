@@ -114,6 +114,35 @@ describe("alur impor", () => {
     expectNothingKept(client);
   });
 
+  it("menampilkan baris pratinjau lalu melaporkan kode hasilnya setelah konfirmasi", async () => {
+    open((sent) =>
+      sent.dryRun
+        ? normal(sent)
+        : Response.json({ data: [{ status: "imported", code: "KONS-CONTOH", issues: [] }] }),
+    );
+    await openDialog();
+    pick(csv(1));
+    const confirm = await save(1);
+    await userEvent.click(screen.getByText("Pratinjau baris siap impor"));
+    expect(screen.getByText("Baris 2: siap diimpor")).toBeTruthy();
+    expect(calls()).toHaveLength(1);
+
+    await userEvent.click(confirm);
+    await userEvent.click(await screen.findByText("Laporan hasil impor"));
+    expect(screen.getByText("Baris 2: KONS-CONTOH")).toBeTruthy();
+    expect(screen.queryByText("Pratinjau baris siap impor")).toBeNull();
+  });
+
+  it("menahan konfirmasi jika jumlah hasil pemeriksaan tidak sesuai", async () => {
+    open((sent, n) => (n === 1 ? Response.json({ data: [] }) : normal(sent)));
+    await openDialog();
+    pick(csv(1));
+    expect((await screen.findByRole("alert")).textContent).toContain("Jumlah hasil impor");
+    expect(screen.queryByRole("button", { name: /^Impor \d/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Periksa lagi" }));
+    await save(1);
+  });
+
   it("baris yang salah tidak dikirim dan disebutkan dengan kolomnya, tanpa isi selnya", async () => {
     open((sent) =>
       Response.json({

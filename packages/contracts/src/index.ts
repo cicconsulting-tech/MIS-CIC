@@ -1,8 +1,11 @@
 import "./zod-config";
 
+export * from "./account-import";
 export * from "./audit";
 export * from "./auth";
+export * from "./bulk-operations";
 export * from "./client-followups";
+export * from "./client-import";
 export * from "./client-stages";
 export * from "./clients";
 export * from "./consultant-import";
@@ -14,13 +17,16 @@ export * from "./dashboard";
 export * from "./delegations";
 export * from "./errors";
 export * from "./health";
+export * from "./import";
 export * from "./list";
 export * from "./master-data";
 export * from "./me";
 export * from "./members";
+export * from "./option-import";
 export * from "./permissions";
 export * from "./phone";
 export * from "./projects";
+export * from "./public-consultants";
 export * from "./realm";
 export * from "./regions";
 export * from "./request-limits";

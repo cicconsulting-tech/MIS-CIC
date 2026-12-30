@@ -274,6 +274,22 @@ export function auditDetails(
         add("Ketersediaan", metadata.isAvailable ? "Bersedia" : "Tidak bersedia");
       break;
     }
+    case "member.import-checked":
+    case "user.import-checked":
+      if (typeof metadata.rows === "number") add("Baris diperiksa", String(metadata.rows));
+      if (typeof metadata.inUse === "number") add("Email sudah dipakai", String(metadata.inUse));
+      break;
+    case "member.imported":
+    case "user.imported":
+      if (typeof metadata.created === "number") add("Akun dibuat", String(metadata.created));
+      break;
+    case "client.import-checked":
+      if (typeof metadata.rows === "number") add("Baris diperiksa", String(metadata.rows));
+      if (typeof metadata.inUse === "number") add("WA sudah dipakai", String(metadata.inUse));
+      break;
+    case "client.imported":
+      if (typeof metadata.created === "number") add("Klien dibuat", String(metadata.created));
+      break;
     case "consultant.import-checked":
       if (typeof metadata.rows === "number") add("Baris diperiksa", String(metadata.rows));
       if (typeof metadata.inUse === "number")
@@ -291,6 +307,13 @@ export function auditDetails(
       add("Urutan", known(EXPORT_SORTS, metadata.sort));
       if (typeof metadata.singlePage === "boolean")
         add("Pengiriman", metadata.singlePage ? "Satu halaman" : "Beberapa halaman");
+      break;
+    case "master-option.import-checked":
+      if (typeof metadata.rows === "number") add("Baris diperiksa", String(metadata.rows));
+      if (typeof metadata.inUse === "number") add("Sudah ada", String(metadata.inUse));
+      break;
+    case "master-option.imported":
+      if (typeof metadata.created === "number") add("Pilihan dibuat", String(metadata.created));
       break;
     case "master-option.created":
       add("Kelompok", known(OPTION_SETS, metadata.set));

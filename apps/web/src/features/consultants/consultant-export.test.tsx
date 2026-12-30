@@ -55,7 +55,7 @@ function open(pages: (n: number) => Answer) {
         Response.json({
           data: {
             status: "ok",
-            environment: "development",
+            environment: "local",
             version: "test",
             checks: { database: "ok" },
           },

@@ -4,7 +4,10 @@ import {
   type MoveOption,
   moveOptionSchema,
   type Option,
+  type OptionImportRequest,
+  type OptionImportResult,
   type OptionListQuery,
+  optionImportRequestSchema,
   optionListQuerySchema,
   type Page,
   type UpdateOption,
@@ -14,10 +17,12 @@ import { Hono } from "hono";
 import type { Actor } from "../../../kernel/actor";
 import { requires } from "../../../platform/http/authenticate";
 import type { HttpEnv } from "../../../platform/http/http-env";
+import { requireBulkData } from "../../../platform/http/require-bulk-data";
 import { sameActor } from "../../../platform/http/same-actor";
 import { validate } from "../../../platform/http/validate";
 
 export type MasterDataServices = {
+  importOptions: (actor: Actor, request: OptionImportRequest) => Promise<OptionImportResult[]>;
   moveOption: (actor: Actor, id: string, input: MoveOption) => Promise<Option>;
   listOptions: (query: OptionListQuery) => Promise<Page<Option>>;
   createOption: (actor: Actor, input: CreateOption) => Promise<Option>;
@@ -36,6 +41,15 @@ export function createMasterDataRoutes(services: (env: Env) => MasterDataService
         { data: await services(c.env).createOption(c.get("actor"), c.req.valid("json")) },
         201,
       ),
+    )
+    .post(
+      "/options/import",
+      canManage,
+      sameActor,
+      requireBulkData("import", "kategori"),
+      validate("json", optionImportRequestSchema),
+      async (c) =>
+        c.json({ data: await services(c.env).importOptions(c.get("actor"), c.req.valid("json")) }),
     )
     .post(
       "/options/:id/move",

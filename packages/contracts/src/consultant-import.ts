@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { createConsultantSchema } from "./consultants";
-import { REQUEST_MAX_BYTES } from "./request-limits";
+import {
+  IMPORT_CHUNK,
+  IMPORT_MAX_BYTES,
+  type ImportRequest,
+  type ImportResult,
+  importRequestSchema,
+  importResultSchema,
+} from "./import";
 
 /**
  * Kolom template impor konsultan (Q-35, CONSULTANT_MODULE_DESIGN bagian 11). Nama kolomnya sama
@@ -57,40 +64,14 @@ export const consultantImportRowSchema = z.strictObject({
 }) satisfies z.ZodType<Record<ConsultantImportKey, unknown>>;
 export type ConsultantImportRow = z.infer<typeof consultantImportRowSchema>;
 
-/** Dikecilkan dari 20 berdasarkan pengukuran CPU lokal (CONSULTANT_MODULE_DESIGN bagian 11). */
-export const CONSULTANT_IMPORT_CHUNK = 10;
+/** Potongan sah terbesar, dengan huruf tiga byte, sekitar 150 KB (diuji); potongan biasa sekitar 5 KB. */
+export const CONSULTANT_IMPORT_CHUNK = IMPORT_CHUNK;
+export const CONSULTANT_IMPORT_MAX_BYTES = IMPORT_MAX_BYTES;
 
-/**
- * Batas ukuran satu permintaan, sama dengan endpoint lain. Potongan sah terbesar, dengan setiap
- * isian sepanjang batasnya dan hurufnya tiga byte, sekitar 150 KB (diuji); potongan biasa sekitar 5 KB.
- */
-export const CONSULTANT_IMPORT_MAX_BYTES = REQUEST_MAX_BYTES;
-
-/** `dryRun` memeriksa semuanya tanpa menulis apa pun. */
-export const consultantImportRequestSchema = z.strictObject({
-  dryRun: z.boolean(),
-  rows: z.array(consultantImportRowSchema).min(1).max(CONSULTANT_IMPORT_CHUNK),
-});
-export type ConsultantImportRequest = z.infer<typeof consultantImportRequestSchema>;
-
-/**
- * Hasil per baris, dengan urutan yang sama seperti permintaan.
- * - `ready`: lolos pemeriksaan. Saat menyimpan, berarti belum tersimpan karena baris lain gagal.
- * - `imported`: tersimpan.
- * - `exists`: sudah menjadi konsultan dengan data yang sama; dilewati.
- * - `archived`: sama seperti `exists`, tetapi profilnya terarsip. Tidak pernah dipulihkan di sini.
- */
-export const consultantImportResultSchema = z.strictObject({
-  status: z.enum(["ready", "imported", "exists", "archived", "failed"]),
-  code: z.string().nullable(),
-  issues: z.array(
-    z.strictObject({
-      field: z.enum(CONSULTANT_IMPORT_COLUMNS.map(({ key }) => key)),
-      message: z.string(),
-    }),
-  ),
-});
-export type ConsultantImportResult = z.infer<typeof consultantImportResultSchema>;
+export const consultantImportRequestSchema = importRequestSchema(consultantImportRowSchema);
+export type ConsultantImportRequest = ImportRequest<ConsultantImportRow>;
+export const consultantImportResultSchema = importResultSchema(CONSULTANT_IMPORT_COLUMNS);
+export type ConsultantImportResult = ImportResult<ConsultantImportKey>;
 export const consultantImportResponseSchema = z.strictObject({
   data: z.array(consultantImportResultSchema),
 });

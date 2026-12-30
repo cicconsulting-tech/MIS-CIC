@@ -8,8 +8,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/atoms/Button";
 import { Dialog } from "@/components/organisms/Dialog";
 import { ApiError, apiSend } from "@/lib/api-client";
+import { downloadCsv } from "@/lib/csv/csv-download";
 import { useGuardedWrite } from "@/session/private-data";
-import { downloadCsv } from "../../csv-download";
 import { CSV_BOM, csvHeader, csvRows } from "./csv";
 
 type Result = { message: string; error?: boolean };

@@ -14,6 +14,10 @@ import { requireCompleteMemberProfile } from "../src/modules/identity/applicatio
 import { createMemberRegistration } from "../src/modules/identity/application/member-registration";
 import type { GoogleProfile } from "../src/modules/identity/application/ports";
 import { D1MemberRegistration } from "../src/modules/identity/infrastructure/d1-member-registration";
+import {
+  newMemberAccount,
+  PENDING_MEMBER_CONSENT,
+} from "../src/modules/identity/infrastructure/member-account-statements";
 import { addUser, clearIdentity } from "./fixtures";
 
 let approved: boolean;
@@ -110,6 +114,20 @@ const counts = () =>
   (SELECT count(*) FROM audit_logs WHERE action='member.registered') AS audits`).first();
 const empty = { members: 0, accounts: 0, consents: 0, sessions: 0, roles: 0, audits: 0 };
 
+async function pendingMember(email = profile.email) {
+  const id = uuidV7();
+  const userId = uuidV7();
+  await addUser({ id: "onboarding-admin" });
+  await env.DB.batch(
+    newMemberAccount(
+      env.DB,
+      { id, userId, email, name: "Nama dari Tim Pusat", at: clock },
+      { grantedBy: "onboarding-admin" },
+    ),
+  );
+  return { id, userId };
+}
+
 beforeEach(async () => {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM members"),
@@ -131,7 +149,93 @@ beforeEach(async () => {
   challenge = async () => true;
 });
 
+describe("aktivasi Member yang dibuat Tim Pusat", () => {
+  it("mengaktifkan akun yang sama hanya setelah Google dan persetujuan pemilik, tepat sekali", async () => {
+    await enable();
+    const { id, userId } = await pendingMember();
+    const cookie = await proof();
+    expect((await call("/api/v1/me", { headers: { Cookie: cookie } })).status).toBe(401);
+    expect((await send(cookie, { ...input, consent: false })).status).toBe(400);
+    expect(await counts()).toMatchObject({ accounts: 1, consents: 0, sessions: 0 });
+
+    const responses = await Promise.all([send(cookie), send(cookie)]);
+    expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+    const success = responses.find(({ status }) => status === 201);
+    expect(await success?.json()).toEqual({ data: { id } });
+    expect(await counts()).toMatchObject({
+      accounts: 1,
+      members: 1,
+      roles: 1,
+      consents: 1,
+      sessions: 1,
+    });
+    expect(
+      await env.DB.prepare(
+        "SELECT status, google_sub, disabled_reason, full_name FROM users WHERE id = ?",
+      )
+        .bind(userId)
+        .first(),
+    ).toEqual({
+      status: "active",
+      google_sub: profile.sub,
+      disabled_reason: null,
+      full_name: "Nama dari Tim Pusat",
+    });
+    expect(
+      await env.DB.prepare("SELECT purpose, policy_version FROM consent_records WHERE user_id = ?")
+        .bind(userId)
+        .first(),
+    ).toEqual({ purpose: "service_processing", policy_version: input.consentVersion });
+    const session = fromCookie(success as Response, "__Host-cic_session=");
+    expect(session).toBeTruthy();
+    expect((await call("/api/v1/me", { headers: { Cookie: session } })).status).toBe(200);
+  });
+
+  it("tidak membuat bukti bila gate tertutup atau Google tidak menjamin email", async () => {
+    await pendingMember();
+    expect((await oauth()).headers.get("Location")).toBe("/portal/masuk?gagal=akun-nonaktif");
+    await enable();
+    profile = { ...profile, hostedDomain: null };
+    expect((await oauth()).headers.get("Location")).toBe(
+      "/portal/masuk?gagal=email-tidak-didukung",
+    );
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM member_onboarding").first("n")).toBe(0);
+    expect(await counts()).toMatchObject({ accounts: 1, consents: 0, sessions: 0 });
+  });
+
+  it("menolak bukti yang diubah dan membatalkan aktivasi jika status pending hilang", async () => {
+    await enable();
+    const { userId } = await pendingMember();
+    const cookie = await proof();
+    const context = contexts.get(cookie);
+    expect((await send(cookie.slice(0, cookie.lastIndexOf(".")), input, context)).status).toBe(401);
+    await env.DB.prepare(
+      "UPDATE users SET disabled_reason = 'ditahan-admin' WHERE id = ? AND disabled_reason = ?",
+    )
+      .bind(userId, PENDING_MEMBER_CONSENT)
+      .run();
+    expect((await send(cookie)).status).toBe(409);
+    expect((await oauth()).headers.get("Location")).toBe("/portal/masuk?gagal=akun-nonaktif");
+    expect(await counts()).toMatchObject({ accounts: 1, consents: 0, sessions: 0 });
+    expect(await env.DB.prepare("SELECT used_at FROM member_onboarding").first()).toEqual({
+      used_at: null,
+    });
+  });
+});
+
 describe("pendaftaran publik Member", () => {
+  it("menolak email salah format walau domain Google tampak sah", async () => {
+    await enable();
+    profile = { sub: "google-fixture", email: "bad address@gmail.com", hostedDomain: null };
+    const response = await oauth();
+    expect(response.headers.get("Location")).toBe("/portal/masuk?gagal=email-tidak-didukung");
+    expect(fromCookie(response, "__Host-cic_member_onboarding=")).toBe(
+      "__Host-cic_member_onboarding=",
+    );
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM member_onboarding").first("n")).toBe(0);
+    expect(await counts()).toEqual(empty);
+  });
+
   it("tertutup tanpa persetujuan peluncuran, walau flag D1 terbuka", async () => {
     await enable();
     approved = false;

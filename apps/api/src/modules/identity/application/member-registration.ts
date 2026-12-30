@@ -1,14 +1,18 @@
 import {
+  type ChangeRegistrationPolicy,
   type MemberDoorFailure,
+  memberEmailSchema,
   memberNameSchema,
   type PublicRegistration,
   type RegisterMember,
 } from "@cic/contracts";
+import type { Actor } from "../../../kernel/actor";
 import {
   ConflictError,
   ExternalServiceError,
   ForbiddenError,
   RateLimitedError,
+  StaleVersionError,
   UnauthenticatedError,
   ValidationError,
 } from "../../../kernel/app-error";
@@ -38,6 +42,7 @@ export type Onboarding = {
 type Submission = {
   proof: Onboarding & { sub: string; email: string };
   policy: RegistrationPolicy;
+  pendingUserId: string | null;
   name: string;
   consentVersion: string;
   at: number;
@@ -51,15 +56,23 @@ type Submission = {
 
 export interface RegistrationStore {
   policy(): Promise<RegistrationPolicy>;
+  changePolicy(
+    actor: Actor,
+    policy: RegistrationPolicy,
+    expectedVersion: number,
+    at: number,
+  ): Promise<void>;
+  findPendingUser(email: string): Promise<string | null>;
   issue(
     profile: GoogleProfile,
     hash: string,
     at: number,
     policy: RegistrationPolicy,
+    pendingUserId: string | null,
   ): Promise<boolean>;
   proof(hash: string): Promise<Onboarding | null>;
   countAttempt(subHash: string, day: string): Promise<boolean>;
-  register(input: Submission): Promise<void>;
+  register(input: Submission): Promise<string>;
 }
 
 type Dependencies = {
@@ -79,6 +92,12 @@ const closed = () => new ForbiddenError("Pendaftaran Member sedang ditutup.");
 
 export function createMemberRegistration(deps: Dependencies) {
   const { store, now, verify } = deps;
+  const allowedConsentVersions = () =>
+    deps.approved && verify ? deps.consents.map(({ version }) => version) : [];
+  const assertCanManage = (actor: Actor) => {
+    if (actor.permissions.get("registration.manage") !== "all")
+      throw new ForbiddenError("Anda tidak punya izin mengelola pendaftaran.");
+  };
   const policyOf = async () => {
     if (!deps.approved || !verify || deps.consents.length === 0) return null;
     const policy = await store.policy();
@@ -88,21 +107,49 @@ export function createMemberRegistration(deps: Dependencies) {
   /** Mengapa orang ini tidak mendapat bukti pendaftaran, sebelum database ditanya. */
   const blocked = (settings: unknown, profile: GoogleProfile): MemberDoorFailure | null => {
     if (!settings) return "pendaftaran-ditutup";
-    return isGoogleAuthoritative(profile.email, profile.hostedDomain)
+    return memberEmailSchema.safeParse(profile.email).success &&
+      isGoogleAuthoritative(profile.email, profile.hostedDomain)
       ? null
       : "email-tidak-didukung";
   };
   const read = async (token: string | undefined) =>
-    token && token.length === 43 ? store.proof(await hashToken(token)) : null;
+    token && /^[A-Za-z0-9_-]{43}(?:\.[a-f0-9-]{36})?$/.test(token)
+      ? store.proof(await hashToken(token))
+      : null;
 
   return {
+    async readPolicy(actor: Actor) {
+      assertCanManage(actor);
+      return { ...(await store.policy()), allowedConsentVersions: allowedConsentVersions() };
+    },
+
+    async changePolicy(actor: Actor, input: ChangeRegistrationPolicy) {
+      assertCanManage(actor);
+      const current = await store.policy();
+      if (current.version !== input.version) throw new StaleVersionError();
+      if (input.isOpen && !allowedConsentVersions().includes(input.consentVersion))
+        throw new ForbiddenError(
+          "Pendaftaran belum bisa dibuka tanpa persetujuan resmi dan Turnstile.",
+        );
+      const consentVersion = input.isOpen ? input.consentVersion : current.consentVersion;
+      const next = { isOpen: input.isOpen, consentVersion, version: current.version + 1 };
+      await store.changePolicy(actor, next, current.version, now());
+      return next;
+    },
+
     async begin(
       profile: GoogleProfile,
+      intent: "register" | "activate" = "register",
     ): Promise<{ token: string } | { reason: MemberDoorFailure }> {
       const settings = await policyOf();
       const reason = blocked(settings, profile);
       if (reason || !settings) return { reason: reason ?? "pendaftaran-ditutup" };
-      const token = randomToken();
+      const pendingUserId =
+        intent === "activate" ? await store.findPendingUser(profile.email) : null;
+      if (intent === "activate" && !pendingUserId) return { reason: "akun-nonaktif" };
+      // The hash covers the account ID, so the proof cannot be retargeted or used for signup.
+      const secret = randomToken();
+      const token = pendingUserId ? `${secret}.${pendingUserId}` : secret;
       const { name: googleName, ...identity } = profile;
       const name = memberNameSchema.safeParse(googleName).data;
       const issued = await store.issue(
@@ -110,6 +157,7 @@ export function createMemberRegistration(deps: Dependencies) {
         await hashToken(token),
         now(),
         settings.policy,
+        pendingUserId,
       );
       return issued ? { token } : { reason: "pendaftaran-ditutup" };
     },
@@ -174,9 +222,10 @@ export function createMemberRegistration(deps: Dependencies) {
         const session = randomToken();
         const memberId = deps.newId();
         const savedAt = now();
-        await store.register({
+        const id = await store.register({
           proof: identity,
           policy: settings.policy,
+          pendingUserId: token?.split(".")[1] ?? null,
           name,
           consentVersion: fields.consentVersion,
           at: savedAt,
@@ -187,7 +236,7 @@ export function createMemberRegistration(deps: Dependencies) {
           sessionHash: await hashToken(session),
           sessionExpiresAt: savedAt + SESSION_MAX_MS,
         });
-        return { id: memberId, session };
+        return { id, session };
       };
     },
   };

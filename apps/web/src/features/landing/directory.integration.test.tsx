@@ -1,22 +1,23 @@
-﻿import { act, render, screen, within } from "@testing-library/react";
+import type { PublicConsultantsResponse } from "@cic/contracts";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import svg from "./assets/indonesia-provinces.svg?raw";
-import { type DirectoryResponseDraft, loadPublicDirectory } from "./directory-api";
+import { loadPublicDirectory } from "./directory-api";
 import { LandingPage } from "./LandingPage";
 
-const body: DirectoryResponseDraft = {
+const body: PublicConsultantsResponse = {
   data: {
     profiles: [
       {
-        publicId: "example-west",
+        publicId: "00000000000000000000000000000001",
         displayName: "Profil Contoh Barat",
         province: { code: "32", name: "Jabar" },
         city: "Bandung",
         expertise: ["SDM"],
       },
       {
-        publicId: "example-east",
+        publicId: "00000000000000000000000000000002",
         displayName: "Profil Contoh Timur",
         province: { code: "35", name: "Jawa Timur" },
         expertise: ["Strategi Bisnis"],
@@ -49,12 +50,15 @@ describe("integrasi direktori landing", () => {
 
     await screen.findByText("Memuat direktori konsultan…");
     expect(screen.getAllByRole("link", { name: "Kontak" }).length).toBeGreaterThan(0);
-    expect(transport).toHaveBeenCalledWith("/api/v1/public/landing/consultants", {
-      method: "GET",
-      credentials: "omit",
-      headers: { Accept: "application/json" },
-      signal: expect.any(AbortSignal),
-    });
+    // Teksnya digambar lebih dulu; permintaannya baru dikirim oleh efek sesudahnya.
+    await vi.waitFor(() =>
+      expect(transport).toHaveBeenCalledWith("/api/v1/public/landing/consultants", {
+        method: "GET",
+        credentials: "omit",
+        headers: { Accept: "application/json" },
+        signal: expect.any(AbortSignal),
+      }),
+    );
 
     await act(async () => pending.resolve(Response.json(body)));
     const directory = screen.getByRole("region", {
@@ -92,7 +96,10 @@ describe("integrasi direktori landing", () => {
 
   it.each([
     () => new Response("private upstream error", { status: 503 }),
-    () => Response.json({ data: { profiles: [{ email: "private@example.test" }] } }),
+    () =>
+      Response.json({
+        data: { profiles: [{ ...body.data.profiles[0], email: "private@example.test" }] },
+      }),
   ])(
     "menampilkan galat lokal dan mencoba ulang tanpa menyebarkan payload upstream",
     async (failure) => {
@@ -118,6 +125,7 @@ describe("integrasi direktori landing", () => {
     const transport = mockDirectory(() => pending.promise);
     const page = renderDirectory();
     await screen.findByText("Memuat direktori konsultan…");
+    await vi.waitFor(() => expect(transport).toHaveBeenCalled());
     const signal = transport.mock.calls[0]?.[1]?.signal;
     page.unmount();
     expect(signal?.aborted).toBe(true);

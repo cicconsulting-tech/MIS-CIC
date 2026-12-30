@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { guardFormulas, unguardFormulas } from "@/lib/csv/csv-guard";
 import { csvRows } from "./components/ConsultantExport/csv";
-import { guardFormulas, unguardFormulas } from "./csv-guard";
 
 const CONTROL = "\\u0000-\\u001f\\u007f";
 const FORMULA_START = new RegExp(

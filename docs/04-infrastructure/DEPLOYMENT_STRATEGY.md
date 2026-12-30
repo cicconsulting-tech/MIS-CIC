@@ -36,7 +36,7 @@ Hanya lewat workflow **Rilis production** (`.github/workflows/deploy-production.
 2. **Actions → Rilis production → Run workflow**, dari branch `main`. Isi commit lengkap (40 karakter) dan ketik `coreisecconsulting.my.id`.
 3. Workflow menolak bila salah satu syarat tidak terpenuhi: commit ada di `main` dan CI-nya di sana lulus; `wrangler.jsonc` di commit itu memisahkan kedua lingkungan; setiap lingkungan memakai ID database-nya sendiri; dan Environment `production` ada serta dibatasi hanya untuk branch `main`.
 4. **Rilis langsung berjalan sesudah itu, tanpa jeda.** Semua syarat diperiksa sekali lagi sebelum database disentuh. Untuk membatalkan, segera **batalkan run-nya** di tab Actions; mengubah sakelar saja belum tentu cukup. Sesudah langkah migration dimulai, ikuti bagian 3.
-5. Build, catat titik pemulihan D1, migration, pasang Worker, lalu smoke test yang memastikan `production` yang menjawab.
+5. Build, catat titik pemulihan D1, migration, pasang Worker, periksa readiness publik, lalu jalankan smoke test production.
 6. Kembalikan `DEPLOY_PRODUCTION` menjadi `false`.
 
 Rilis production pertama tetap menunggu Phase R. Boleh tidaknya rilis dicatat di [PRODUCTION_READINESS](PRODUCTION_READINESS.md); langkah lengkap, login, dan penanganan gagalnya di [PRODUCTION_RUNBOOK](PRODUCTION_RUNBOOK.md).
@@ -65,6 +65,7 @@ Mengembalikan **aplikasi** dan memulihkan **database** adalah dua tindakan terpi
 | Kode salah | Rollback Worker; tersedia 100 versi terbaru |
 | Migration gagal di tengah | Jangan memulihkan. File yang gagal dibatalkan utuh dan Worker tidak dipasang; perbaiki dengan file migration baru. *Terbukti di D1 lokal, belum di Cloudflare* |
 | Migration berhasil, pemasangan Worker gagal | Database lebih baru daripada aplikasi. Aman bila mengikuti pola expand lalu contract; perbaiki lalu pasang lagi |
+| Wrangler melaporkan pemasangan berhasil, readiness gagal | Kandidat terpasang menurut Wrangler dan **belum tervalidasi**. Workflow gagal tanpa rollback otomatis. Migration yang sudah berhasil tetap berlaku. Ikuti pemeriksaan di bawah sebelum memilih tindakan pemulihan |
 | Uji otomatis gagal | Versi baru **tetap berjalan**; tidak ada rollback otomatis |
 | Migration salah, sudah ada data baru | Perbaiki dengan migration maju |
 | Data rusak atau terhapus | Pemulihan D1, bila kehilangan data sesudah titik itu bisa diterima |
@@ -94,6 +95,12 @@ dengan build yang dipasang, dan setiap aset harus menjawab 200 dengan MIME yang 
 memeriksa landing dan kedua pintu masuk. Production memeriksa landing sesuai cakupan containment.
 Dua putaran berturut-turut harus lulus dalam 120 detik. Hasil ini mengukur jalur publik yang dilihat
 runner. Jika waktu habis, job gagal dengan alasan terakhir.
+
+Jika readiness gagal, cocokkan SHA kandidat dan versi Worker di **Deployments** dengan catatan run.
+Periksa hasil migration dari log, lalu periksa ulang health, referensi HTML, serta status dan MIME
+aset publik dari build kandidat. Bila sudah stabil, jalankan smoke yang sesuai dengan lingkungan
+secara terpisah dan catat hasilnya. Bila kegagalan menetap, pemilik proyek menentukan perbaikan
+maju atau rollback Worker setelah memastikan kompatibilitas dengan migration yang berlaku.
 
 ### Memulihkan D1
 

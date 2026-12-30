@@ -1,3 +1,4 @@
+import type { Actor } from "../../../kernel/actor";
 import { ConflictError, StaleVersionError, UnauthenticatedError } from "../../../kernel/app-error";
 import { auditLog } from "../../../platform/database/audit-log";
 import { D1UnitOfWork } from "../../../platform/database/d1-unit-of-work";
@@ -12,6 +13,7 @@ import {
 } from "../application/member-registration";
 import type { GoogleProfile } from "../application/ports";
 import { normalizeEmail } from "../domain/email";
+import { newMemberAccount } from "./member-account-statements";
 
 export class D1MemberRegistration implements RegistrationStore {
   constructor(private readonly db: D1Database) {}
@@ -27,6 +29,41 @@ export class D1MemberRegistration implements RegistrationStore {
       consentVersion: row?.consentVersion ?? null,
       version: row?.version ?? 0,
     };
+  }
+
+  async changePolicy(
+    actor: Actor,
+    policy: RegistrationPolicy,
+    expectedVersion: number,
+    at: number,
+  ): Promise<void> {
+    await new D1UnitOfWork(this.db)
+      .addVersioned(
+        this.db
+          .prepare(
+            `UPDATE member_registration SET is_open = ?, consent_version = ?, version = ?,
+               updated_at = ?, updated_by = ? WHERE id = 1 AND version = ?`,
+          )
+          .bind(
+            Number(policy.isOpen),
+            policy.consentVersion,
+            policy.version,
+            at,
+            actor.userId,
+            expectedVersion,
+          ),
+      )
+      .add(
+        auditLog(this.db, {
+          actor,
+          action: "member.registration_changed",
+          entityType: "member_registration",
+          entityId: "1",
+          metadata: { isOpen: policy.isOpen, consentVersion: policy.consentVersion },
+          at,
+        }),
+      )
+      .commit();
   }
 
   async issue(profile: GoogleProfile, hash: string, at: number, policy: RegistrationPolicy) {
@@ -118,28 +155,14 @@ export class D1MemberRegistration implements RegistrationStore {
          WHERE id = 1 AND is_open = 1 AND version = ? AND consent_version = ?`,
           )
           .bind(policy.version, consentVersion),
-      )
-      .add(
-        this.db
-          .prepare(
-            `INSERT INTO users (id, realm, email, email_normalized, google_sub, full_name,
-           status, last_login_at, created_at, updated_at)
-         VALUES (?, 'member', ?, ?, ?, ?, 'active', ?, ?, ?)`,
-          )
-          .bind(userId, proof.email, normalizeEmail(proof.email), proof.sub, name, at, at, at),
-      )
-      .add(
-        this.db
-          .prepare(
-            "INSERT INTO user_roles (user_id, role_id, granted_at) VALUES (?, 'role-member', ?)",
-          )
-          .bind(userId, at),
-      )
-      .add(
-        this.db
-          .prepare("INSERT INTO members (id, user_id, created_at, updated_at) VALUES (?, ?, ?, ?)")
-          .bind(memberId, userId, at, at),
-      )
+      );
+    for (const statement of newMemberAccount(
+      this.db,
+      { id: memberId, userId, email: proof.email, name, at },
+      { googleSub: proof.sub },
+    ))
+      batch.add(statement);
+    batch
       .add(
         this.db
           .prepare(

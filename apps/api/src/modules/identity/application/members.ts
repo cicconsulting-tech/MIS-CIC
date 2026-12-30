@@ -1,6 +1,7 @@
 import type {
   FullMember,
   LimitedMember,
+  ManualMemberInput,
   MemberFilterOptions,
   MemberPage,
   MemberSearch,
@@ -14,6 +15,7 @@ import {
 } from "../../../kernel/app-error";
 
 export type MemberStatus = "active" | "disabled";
+export type NewManualMember = ManualMemberInput & { id: string; userId: string; at: number };
 export type StatusChange = {
   memberId: string;
   userId: string;
@@ -27,16 +29,38 @@ export interface MemberDirectory {
   full(search: MemberSearch): Promise<{ data: FullMember[]; total: number }>;
   limited(search: MemberSearch): Promise<{ data: LimitedMember[]; total: number }>;
   filterOptions(): Promise<MemberFilterOptions>;
-  findAccount(
-    memberId: string,
-  ): Promise<{ userId: string; status: MemberStatus; version: number } | null>;
+  findAccount(memberId: string): Promise<{
+    userId: string;
+    status: MemberStatus;
+    version: number;
+    awaitingConsent: boolean;
+  } | null>;
   /** Status, pencabutan semua sesi, dan auditnya tersimpan bersama atau tidak sama sekali. */
   changeStatus(change: StatusChange, actor: Actor): Promise<void>;
+  createManual(member: NewManualMember, actor: Actor): Promise<void>;
 }
 
 function assertReads(actor: Actor): void {
   if (actor.permissions.get("members.read") !== "all")
     throw new ForbiddenError("Anda tidak punya izin melihat member.");
+}
+
+export function createManualMember({
+  members,
+  now,
+  newId,
+}: {
+  members: Pick<MemberDirectory, "createManual">;
+  now: () => number;
+  newId: () => string;
+}) {
+  return async (actor: Actor, input: ManualMemberInput): Promise<{ id: string }> => {
+    if (actor.permissions.get("members.manage") !== "all")
+      throw new ForbiddenError("Anda tidak punya izin mengelola member.");
+    const id = newId();
+    await members.createManual({ ...input, id, userId: newId(), at: now() }, actor);
+    return { id };
+  };
 }
 
 export function createSearchMembers({ members }: { members: MemberDirectory }) {
@@ -80,6 +104,10 @@ export function createChangeMemberStatus({
     const account = await members.findAccount(memberId);
     if (!account) throw new NotFoundError("Member ini tidak ditemukan.");
     if (account.version !== version) throw new StaleVersionError();
+    if (to === "active" && account.awaitingConsent)
+      throw new BusinessRuleError(
+        "Member harus memberikan persetujuan pemrosesan data sebelum akunnya aktif.",
+      );
     if (account.status === to)
       throw new BusinessRuleError(
         to === "disabled" ? "Member ini sudah nonaktif." : "Member ini sudah aktif.",

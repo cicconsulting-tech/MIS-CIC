@@ -6,9 +6,17 @@ import {
   phoneSearchDigits,
 } from "@cic/contracts";
 import type { Actor } from "../../../kernel/actor";
+import { ConflictError } from "../../../kernel/app-error";
 import { auditLog } from "../../../platform/database/audit-log";
 import { D1UnitOfWork } from "../../../platform/database/d1-unit-of-work";
-import type { MemberDirectory, MemberStatus, StatusChange } from "../application/members";
+import type {
+  MemberDirectory,
+  MemberStatus,
+  NewManualMember,
+  StatusChange,
+} from "../application/members";
+import { accountConflictFields } from "./account-statements";
+import { newMemberAccount, PENDING_MEMBER_CONSENT } from "./member-account-statements";
 
 /**
  * Urutan kedua selalu `list_key`: acak dan tetap. ID adalah UUIDv7 yang memuat waktu daftar, jadi
@@ -85,6 +93,31 @@ export function memberStatements(
 export class D1MemberDirectory implements MemberDirectory {
   constructor(private readonly db: D1Database) {}
 
+  async createManual(member: NewManualMember, actor: Actor): Promise<void> {
+    const work = new D1UnitOfWork(this.db);
+    for (const statement of newMemberAccount(this.db, member, { grantedBy: actor.userId })) {
+      work.add(statement);
+    }
+    try {
+      await work
+        .add(
+          auditLog(this.db, {
+            actor,
+            action: "member.created",
+            entityType: "member",
+            entityId: member.id,
+            at: member.at,
+          }),
+        )
+        .commit();
+    } catch (error) {
+      if (accountConflictFields(error)?.email) {
+        throw new ConflictError("Email ini sudah dipakai akun lain.");
+      }
+      throw error;
+    }
+  }
+
   full(search: MemberSearch) {
     return this.#search<FullMember>(search, "full");
   }
@@ -114,11 +147,16 @@ export class D1MemberDirectory implements MemberDirectory {
     return { sectors: results };
   }
 
-  findAccount(memberId: string) {
-    return this.db
-      .prepare(`SELECT u.id AS userId, u.status, u.version FROM ${MEMBERS} WHERE m.id = ? LIMIT 1`)
-      .bind(memberId)
-      .first<{ userId: string; status: MemberStatus; version: number }>();
+  async findAccount(memberId: string) {
+    const row = await this.db
+      .prepare(
+        `SELECT u.id AS userId, u.status, u.version,
+           CASE WHEN u.disabled_reason = ? THEN 1 ELSE 0 END AS awaitingConsent
+         FROM ${MEMBERS} WHERE m.id = ? LIMIT 1`,
+      )
+      .bind(PENDING_MEMBER_CONSENT, memberId)
+      .first<{ userId: string; status: MemberStatus; version: number; awaitingConsent: number }>();
+    return row && { ...row, awaitingConsent: row.awaitingConsent === 1 };
   }
 
   async changeStatus(
@@ -130,9 +168,10 @@ export class D1MemberDirectory implements MemberDirectory {
         this.db
           .prepare(
             `UPDATE users SET status = ?, updated_at = ?, version = version + 1
-             WHERE id = ? AND realm = 'member' AND version = ? AND status <> ?`,
+             WHERE id = ? AND realm = 'member' AND version = ? AND status <> ?
+               AND (? <> 'active' OR disabled_reason IS NOT ?)`,
           )
-          .bind(to, at, userId, version, to),
+          .bind(to, at, userId, version, to, to, PENDING_MEMBER_CONSENT),
       )
       // Juga saat mengaktifkan: sesi yang masih tertinggal tidak boleh ikut hidup lagi.
       .add(

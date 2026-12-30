@@ -23,6 +23,7 @@ export * from "./members";
 export * from "./permissions";
 export * from "./phone";
 export * from "./projects";
+export * from "./public-consultants";
 export * from "./realm";
 export * from "./regions";
 export * from "./request-limits";

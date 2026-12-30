@@ -14,25 +14,33 @@ import { HIDDEN, HIDDEN_IN_PARAGRAPH, HIDDEN_MESSAGE, visibleText } from "./text
 export const memberConsentTexts: readonly { version: string; body: string }[] = [
   {
     version: "pilot-1",
-    body: `Persetujuan pemrosesan data pribadi, uji coba terbatas Member CORe ISEC Consulting
+    body: `Persetujuan pemrosesan data pribadi
+Uji coba terbatas Member CORe ISEC Consulting
 
 Data yang kami simpan
-Nama, email, dan ID akun Google Anda; nomor WhatsApp, lokasi, dan informasi usaha yang Anda isi di portal; isian pengajuan konsultasi Anda; serta waktu masuk dan ringkasan perangkat untuk keamanan akun.
+- Nama, email, dan ID akun Google Anda.
+- Nomor WhatsApp, lokasi, dan informasi usaha yang Anda isi di portal.
+- Isian pengajuan konsultasi Anda, termasuk informasi keuangan dan akad bila Anda mengisinya.
+- Waktu masuk, jenis browser dan perangkat, serta catatan aktivitas akun.
 
 Untuk apa
-Membuat dan mengamankan akun Anda, menghubungi Anda, menilai kebutuhan usaha Anda, dan menyempurnakan aplikasi selama uji coba. Data Anda tidak dijual dan tidak dipakai untuk iklan pihak lain.
+Membuat dan mengamankan akun Anda, menghubungi Anda, menilai kebutuhan usaha Anda, dan memperbaiki aplikasi selama uji coba. Data Anda tidak dijual dan tidak dipakai untuk iklan pihak lain.
 
-Siapa yang melihat
-Staf CORe ISEC Consulting yang membutuhkannya untuk bekerja, dibatasi menurut perannya. Member lain tidak bisa melihat data Anda.
+Siapa yang bisa melihat
+Staf CORe ISEC Consulting menurut perannya. Pengelola teknis bisa membuka database untuk pemeliharaan dan untuk mengerjakan permintaan Anda. Member lain tidak bisa melihat data Anda di aplikasi.
 
-Penyimpanan
-Data disimpan di layanan Cloudflare, yang dapat berada di luar Indonesia. Masuk ke aplikasi memakai akun Google, dan pemeriksaan keamanan formulir memakai Cloudflare Turnstile.
+Tempat dan masa simpan
+Data disimpan di layanan Cloudflare, yang dapat berada di luar Indonesia. Masuk ke aplikasi memakai Google, dan pemeriksaan keamanan formulir memakai Cloudflare Turnstile. Kami juga membuat salinan cadangan. Belum ada penghapusan otomatis: data disimpan sampai Anda meminta penghapusan.
 
 Hak Anda
-Ikut serta bersifat sukarela. Kapan saja Anda bisa meminta melihat, memperbaiki, atau menghapus data Anda, atau menarik persetujuan ini, lewat pihak CORe ISEC Consulting yang mengundang Anda ke uji coba ini. Sesudah persetujuan ditarik, akun Member Anda dinonaktifkan.
+Ikut serta bersifat sukarela. Anda bisa melihat dan memperbaiki profil Anda di portal. Untuk menarik persetujuan ini, atau meminta data lain diperbaiki atau dihapus, hubungi pihak CORe ISEC Consulting yang mengundang Anda. Permintaan dikerjakan secara manual oleh tim kami.
+
+Bila persetujuan ditarik, akun Anda dinonaktifkan dan Anda dikeluarkan dari semua perangkat. Data yang sudah tersimpan tidak terhapus kecuali Anda juga memintanya.
+
+Bila Anda meminta penghapusan, identitas, kontak, profil usaha, dan isian pengajuan Anda dihapus atau diganti sehingga tidak lagi menunjukkan Anda. Yang tetap disimpan: bukti persetujuan, catatan aktivitas, dan riwayat layanan, tanpa nama dan kontak Anda. Salinan cadangan yang sudah dibuat masih bisa memuat data lama sampai salinan itu dihapus.
 
 Saran
-Selama uji coba, jangan mengisi data yang sangat rahasia, seperti nomor identitas, nomor rekening, atau kata sandi.`,
+Selama uji coba, jangan mengisi nomor identitas, nomor rekening, atau kata sandi.`,
   },
 ];
 

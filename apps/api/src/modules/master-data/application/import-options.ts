@@ -11,7 +11,7 @@ import {
   createImportRows,
   type ImportStore,
 } from "../../../kernel/import-rows";
-import { optionCode } from "../domain/option-code";
+import { NO_CODE, optionCode } from "../domain/option-code";
 import type { NewOption } from "./ports";
 
 export type ExistingOption = Pick<Option, "set" | "code" | "label" | "isActive">;
@@ -39,6 +39,7 @@ export function createImportOptions({ store, newId, now }: Dependencies) {
         entry: null,
         inUse,
       });
+      if (!row.code) return failed(NO_CODE, false);
       const key = `${row.set}:${row.code}`;
       if (earlier.has(key)) return failed("Pilihan ini berulang di dalam berkas.", false);
       earlier.add(key);

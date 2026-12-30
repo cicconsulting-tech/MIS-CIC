@@ -108,6 +108,38 @@ describe("impor kategori & pilihan", () => {
     expect(await audits("master-option.import-checked")).toBe(2);
   });
 
+  it.each([true, false])("nama tanpa kode ditolak sebelum menulis, dryRun=%s", async (dryRun) => {
+    // Lolos pemeriksaan isian karena termasuk huruf, tetapi habis saat dijadikan kode.
+    const results = await send([row("\uFF9E\uFF9F"), row("Pajak")], dryRun);
+    expect(summary(results)).toEqual([
+      ["failed", null],
+      ["ready", null],
+    ]);
+    expect(results[0]?.issues).toEqual([
+      { field: "label", message: expect.stringContaining("tidak bisa dijadikan kode") },
+    ]);
+    expect(await saved()).toEqual([]);
+    expect(await audits("master-option.imported")).toBe(0);
+  });
+
+  it("menambah lewat layar juga menolak nama tanpa kode", async () => {
+    const response = await createApp({ resolveActor: async () => admin }).request(
+      "/api/v1/admin/options",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Sec-Fetch-Site": "same-origin",
+          [EXPECTED_ACTOR_HEADER]: admin.userId,
+        },
+        body: JSON.stringify(row("\uFF9E\uFF9F")),
+      },
+      env,
+    );
+    expect(response.status).toBe(400);
+    expect(await saved()).toEqual([]);
+  });
+
   it("dua impor bersamaan menghasilkan satu pilihan", async () => {
     const store = new D1OptionImportStore(env.DB, new D1OptionRepository(env.DB));
     const save = store.createMany.bind(store);

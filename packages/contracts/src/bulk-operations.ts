@@ -6,12 +6,12 @@ export type BulkOpening = Readonly<Record<BulkOperation, readonly Environment[]>
 
 /**
  * Lingkungan tempat operasi massal terbuka. Impor dan ekspor diatur terpisah: membuka yang satu tidak
- * pernah membuka yang lain. Menambah `production` butuh persetujuan pemilik proyek; ekspor production
- * tetap tertutup selama INC-01 terbuka.
+ * pernah membuka yang lain. Menambah lingkungan butuh persetujuan pemilik proyek; ekspor tetap tertutup
+ * di development dan production selama INC-01 terbuka.
  */
 export const BULK_OPEN_IN: BulkOpening = {
   import: ["local", "development"],
-  export: ["local", "development"],
+  export: ["local"],
 };
 
 /** Lingkungan yang tidak dikenal dianggap tertutup. Dipakai server dan layar. */

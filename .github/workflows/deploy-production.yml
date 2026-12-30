@@ -86,9 +86,15 @@ jobs:
           node-version-file: .node-version
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      # Pemeriksa terakhir selalu dari revisi workflow ini, bukan dari commit yang dirilis: commit lama
+      # membawa pemeriksa lama. Diambil sesudah build, supaya build itu tidak bisa mengubahnya.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .release-check
       # Klaim bisa dilepas selama build. Sesudah langkah ini database disentuh.
       - name: Pastikan izin dan klaim masih aktif
-        run: node scripts/deploy-permit.mjs production
+        run: node .release-check/scripts/deploy-permit.mjs production
         env:
           COMMIT: ${{ inputs.commit }}
           REQUEST: ${{ inputs.request }}

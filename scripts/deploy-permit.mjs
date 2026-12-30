@@ -2,7 +2,8 @@
 // `pnpm release run` ataupun dengan tangan, dan diperiksa GitHub Actions, bukan komputer penulisnya.
 //
 //   Izin, di sakelar deploy:         permit:<SHA>:<permintaan>:<kedaluwarsa, detik epoch>
-//   Klaim, tag deploy-claim/<env>:   tag beranotasi ke <SHA>, pesannya "<permintaan> <waktu ISO>"
+//   Klaim, tag deploy-claim/<env>:   tag beranotasi ke <SHA>, pesannya "<permintaan> <waktu ISO>",
+//                                    boleh diikuti nomor acak supaya setiap klaim pasti berbeda
 //
 // Bila komputer penulisnya mati, izin yang tertinggal tidak berlaku untuk commit lain, run lain,
 // sesudah waktunya, atau tanpa klaimnya.
@@ -13,6 +14,11 @@ import { TARGETS } from "./deploy-config.mjs";
 export const LIFETIME = 10 * 60;
 /** Selisih jam yang wajar antara komputer penulis dan runner. */
 export const CLOCK_SLACK = 5 * 60;
+/**
+ * Klaim yang lebih tua tidak bisa lagi memulai pemasangan. `recover` baru menganggap run yang tidak ada
+ * sebagai tidak pernah mulai sesudah dua kali waktu ini, jadi keduanya tidak pernah bertemu.
+ */
+export const CLAIM_LIFETIME = LIFETIME + CLOCK_SLACK;
 const PERMIT = /^permit:([0-9a-f]{40}):([0-9a-f-]{3,64}):(\d{10})$/;
 
 const seconds = () => Math.floor(Date.now() / 1000);
@@ -64,17 +70,20 @@ export function readClaim(api, environment) {
   if (!tag || tag === "none") return tag ? { tag } : null;
   const text = api(`git/tags/${tag}`, '.object.type + " " + .object.sha + " " + .message');
   const [, sha, request, time] =
-    /^commit ([0-9a-f]{40}) ([0-9a-f-]{3,64}) (\d{4}-\S+Z)$/.exec(text?.trim() ?? "") ?? [];
+    /^commit ([0-9a-f]{40}) ([0-9a-f-]{3,64}) (\d{4}-\S+Z)(?: [0-9a-f]{32})?$/.exec(
+      text?.trim() ?? "",
+    ) ?? [];
   const takenAt = Date.parse(time ?? "");
   return Number.isNaN(takenAt) ? null : { tag, sha, request, takenAt };
 }
 
 /** Alasan klaim yang aktif bukan milik pemasangan ini, atau null bila cocok. */
-export function claimProblem(claim, sha, request) {
+export function claimProblem(claim, sha, request, now = seconds()) {
   if (!claim) return "Klaim rilis tidak terbaca.";
   if (claim.tag === "none") return "Tidak ada klaim rilis yang aktif.";
   if (claim.sha !== sha) return "Klaim rilis yang aktif untuk commit lain.";
-  return claim.request === request ? null : "Klaim rilis yang aktif untuk permintaan lain.";
+  if (claim.request !== request) return "Klaim rilis yang aktif untuk permintaan lain.";
+  return now - claim.takenAt / 1000 > CLAIM_LIFETIME ? "Klaim rilis sudah terlalu lama." : null;
 }
 
 /** Versi yang sedang melayani lingkungan itu, atau null bila tidak bisa dipastikan. */

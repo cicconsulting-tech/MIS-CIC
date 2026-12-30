@@ -170,17 +170,27 @@ test("Ctrl+C mematikan sakelar sebelum keluar", async (t) => {
   assert.equal(process.listenerCount("SIGINT"), before);
 });
 
-test("klaim: dari dua komputer hanya satu yang berhasil, dan hanya pemiliknya yang bisa melepas", async () => {
+test("klaim: dari dua komputer hanya satu yang berhasil, dan hanya pemiliknya yang bisa melepas", () => {
   const { client, run, state } = fake();
   const other = createClient(run);
   const mine = takeClaim(client, "production", SHA, "aaa");
   assert.ok(mine);
   assert.equal(takeClaim(other, "production", SHA, "bbb"), null);
-  assert.equal(await dropClaim(other, "production", "tag2", noWait), false);
+  dropClaim(other, "production", "tag2");
   assert.equal(state.refs[CLAIM], mine);
   assert.ok(takeClaim(other, "development", SHA, "ccc"));
-  assert.equal(await dropClaim(client, "production", mine, noWait), true);
+  assert.equal(dropClaim(client, "production", mine), null);
   assert.ok(takeClaim(other, "production", SHA, "ddd"));
+});
+
+test("klaim: dua klaim untuk permintaan yang sama pada saat yang sama tetap berbeda", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const { client, state } = fake();
+  takeClaim(client, "development", SHA, "10-2");
+  takeClaim(client, "development", SHA, "10-2");
+  const notes = Object.values(state.tags);
+  assert.equal(new Set(notes).size, 2);
+  assert.equal(client.readClaim("development").request, "10-2");
 });
 
 test("klaim: jawaban yang hilang di jalan tetap dikenali sebagai milik sendiri", () => {
@@ -422,7 +432,7 @@ test("sesudah klaim: versi yang berubah atau tak terbaca membatalkan permintaan 
     const change = { version: () => versions.shift() };
     const { code, calls, output, state } = await command(t, RUN, change);
     assert.equal(code, 1);
-    assert.deepEqual(calls, ["klaim", "DEPLOY_PRODUCTION=false", "lepas"]);
+    assert.deepEqual(calls, ["klaim", "lepas"]);
     assert.match(output, message);
     assert.deepEqual(state.refs, {});
   }
@@ -456,7 +466,7 @@ test("perintah recover: tidak pernah memasang, dan butuh SHA serta alamat yang t
   const done = await held([SHA, domain("production")]);
   assert.equal(done.code, 0);
   assert.match(done.output, /validasi yang gagal/);
-  assert.deepEqual([...new Set(done.calls)], ["DEPLOY_PRODUCTION=false", "lepas"]);
+  assert.deepEqual(done.calls, ["lepas"]);
   for (const args of [
     [SHA],
     [SHA, domain("development")],

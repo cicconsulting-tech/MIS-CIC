@@ -1,13 +1,12 @@
 // Keadaan satu pemasangan menurut GitHub: run, percobaan, dan job yang diizinkan, lalu apakah klaimnya
 // boleh dilepas. Yang tidak terbaca atau tidak cocok selalu berarti klaim tetap dipegang.
 import { setTimeout as sleep } from "node:timers/promises";
-import { RELEASE_RUNS, runsOf } from "./check-release.mjs";
+import { requestRuns } from "./check-release.mjs";
 import {
-  CLOCK_SLACK,
+  CLAIM_LIFETIME,
   claimHolder,
   claimRef,
   installedVersion,
-  LIFETIME,
   readClaim,
   runCommand,
 } from "./deploy-permit.mjs";
@@ -30,8 +29,17 @@ export const PLANS = {
 };
 /** Semua status sebelum selesai, urut maju: run yang berpindah status tetap tertangkap sesudahnya. */
 const ACTIVE = ["requested", "pending", "waiting", "queued", "in_progress"];
-/** Permintaan yang tidak punya run baru dianggap tidak pernah mulai sesudah izinnya pasti mati. */
-const NEVER_STARTED = 2 * (LIFETIME + CLOCK_SLACK) * 1000;
+/** Permintaan tanpa run baru dianggap tidak pernah mulai sesudah klaimnya pasti tidak berlaku lagi. */
+const NEVER_STARTED = 2 * CLAIM_LIFETIME * 1000;
+/**
+ * Menghapus ref hanya bila isinya masih `tag`. GitHub memeriksa dan menghapus dalam satu operasi, jadi
+ * klaim rilis lain tidak bisa ikut terhapus. DELETE di REST tidak punya syarat itu.
+ */
+const RELEASE_CLAIM = `mutation($repo: ID!, $ref: GitRefname!, $tag: GitObjectID!) {
+  updateRefs(input: {repositoryId: $repo, refUpdates: [
+    {name: $ref, beforeOid: $tag, afterOid: "${"0".repeat(40)}"}
+  ]}) { clientMutationId }
+}`;
 
 /** Pembaca GitHub dan Git. Yang tidak terbaca menjadi null, dan dianggap belum terpenuhi. */
 export function createClient(run = runCommand) {
@@ -99,8 +107,7 @@ export function createClient(run = runCommand) {
         ["run", "view", String(id), "-R", name, "--attempt", String(attempt), "--log"],
         180_000,
       ) ?? "",
-    /** ID semua run milik permintaan itu, atau null bila tidak terbaca. */
-    requestRuns: (request) => json(RELEASE_RUNS, `[${runsOf(request)}]`),
+    requestRuns: (request) => requestRuns(run, name, request),
     claimHolder: (environment) => claimHolder(api, environment),
     readClaim: (environment) => readClaim(api, environment),
     createClaim: (environment, sha, note) => {
@@ -113,8 +120,13 @@ export function createClient(run = runCommand) {
       if (tag) post("git/refs", ".ref", { ref: `refs/${claimRef(environment)}`, sha: tag });
       return tag;
     },
-    deleteClaim: (environment) =>
-      gh("api", "-X", "DELETE", `repos/${name}/git/refs/${claimRef(environment)}`),
+    /** Melepas klaim itu saja. Klaim lain yang sudah menggantikannya tidak tersentuh. */
+    releaseClaim: (environment, tag) => {
+      const id = gh("repo", "view", name, "--json", "id", "--jq", ".id");
+      const fields = { query: RELEASE_CLAIM, repo: id, ref: `refs/${claimRef(environment)}`, tag };
+      const args = Object.entries(fields).flatMap(([key, value]) => ["-f", `${key}=${value}`]);
+      return id ? gh("api", "graphql", ...args) : null;
+    },
     git: (...args) => run("git", args)?.trim() ?? null,
   };
 }
@@ -173,7 +185,7 @@ function claimedRun(client, environment, { request, takenAt }, now) {
       : { problem: "Run-nya belum terlihat. Coba lagi 30 menit sesudah klaim diambil." };
   if (environment === "production") {
     const runs = client.requestRuns(request);
-    if (!runs) return { problem: "Daftar run tidak terbaca." };
+    if (!runs) return { problem: "Daftar run tidak terbaca lengkap." };
     if (runs.length > 1) return { problem: `Ada ${runs.length} run untuk satu permintaan.` };
     return runs.length === 0 ? never : { id: runs[0], attempt: 1 };
   }
@@ -227,28 +239,27 @@ export async function closeGate(client, gate, wait = sleep) {
   return false;
 }
 
-/** Hanya klaim sendiri yang dilepas, dan hanya sesudah izinnya terbukti tertutup. */
-export async function dropClaim(client, environment, tag, wait = sleep) {
-  // Diperiksa sebelum sakelar disentuh: isinya bisa izin milik pemegang klaim yang lain.
-  if (client.claimHolder(environment) !== tag) return false;
-  if (!(await closeGate(client, PLANS[environment].gate, wait))) return false;
-  client.deleteClaim(environment);
-  return client.claimHolder(environment) === "none";
+/**
+ * Melepas klaim `tag`, atau alasan belum terlepas. Sakelar hanya dibaca: GitHub tidak bisa menulisnya
+ * dengan syarat pemegang klaim, jadi menulis dari sini bisa menimpa izin rilis berikutnya.
+ */
+export function dropClaim(client, environment, tag) {
+  const { gate } = PLANS[environment];
+  if (client.gate(gate) !== "false")
+    return `${gate} belum false. Pastikan tidak ada rilis lain, ubah ke false di GitHub, lalu ulangi.`;
+  client.releaseClaim(environment, tag);
+  // Jawaban yang hilang di jalan tidak dianggap gagal ataupun berhasil, jadi pemegangnya dibaca ulang.
+  const holder = client.claimHolder(environment);
+  return holder === null || holder === tag ? "Klaim rilis belum terlepas." : null;
 }
 
 /**
- * Satu-satunya cara melepas klaim yang pemasangannya mungkin sudah mulai. Diperiksa lagi sesudah
- * izinnya ditutup, karena run bisa mulai di antara pemeriksaan pertama dan penutupan itu.
+ * Satu-satunya cara melepas klaim yang pemasangannya mungkin sudah mulai. Putusannya tidak bisa basi:
+ * run yang sudah selesai tidak boleh diulang, dan klaim setua NEVER_STARTED ditolak workflow.
  */
-export async function settleClaim(client, environment, sha, { fetchHealth, wait = sleep } = {}) {
-  const before = await claimVerdict(client, environment, sha, fetchHealth);
-  if (before.problem) return before;
-  if (!(await closeGate(client, PLANS[environment].gate, wait)))
-    return { problem: `${PLANS[environment].gate} belum kembali false.` };
-  const after = await claimVerdict(client, environment, sha, fetchHealth);
-  if (after.problem) return after;
-  if (after.claim.tag !== before.claim.tag) return { problem: "Klaimnya berganti pemegang." };
-  if (!(await dropClaim(client, environment, after.claim.tag, wait)))
-    return { problem: "Klaim rilis belum terlepas." };
-  return { state: after.state };
+export async function settleClaim(client, environment, sha, { fetchHealth } = {}) {
+  const { problem, claim, state } = await claimVerdict(client, environment, sha, fetchHealth);
+  if (problem) return { problem };
+  const kept = dropClaim(client, environment, claim.tag);
+  return kept ? { problem: kept } : { state };
 }

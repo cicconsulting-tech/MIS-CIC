@@ -88,7 +88,16 @@ export function fake(change = {}) {
     const own = { id: Number(id) * 100 + Number(number), run_attempt: Number(number) };
     return JSON.stringify([{ ...own, head_sha: run.sha, ...job }]);
   };
-  const read = (path, filter) => {
+  /** Seperti GitHub: 100 run per halaman, dan halaman berikutnya hanya dengan --paginate. */
+  const releaseRuns = (paginate) => {
+    const runs = state.runs.filter(({ file }) => file === "deploy-production.yml");
+    if (state.unreadable === "runs") return null;
+    const seen = paginate ? runs.slice(0, state.visibleRuns) : runs.slice(0, 100);
+    return [runs.length, ...seen.map(({ id, title }) => [id, title])]
+      .map((row) => JSON.stringify(row))
+      .join("\n");
+  };
+  const read = (path, filter, paginate) => {
     if (path.includes("matching-refs"))
       return state.refs[path.replace("git/matching-refs/", "refs/")] ?? "none";
     if (path.startsWith("git/tags/")) return state.tags[path.split("/").at(-1)] ?? null;
@@ -98,6 +107,7 @@ export function fake(change = {}) {
     if (one) return readRun(one[1], one[2], one[3], filter);
     const file = path.match(/workflows\/([\w.-]+)\/runs/)?.[1];
     if (!file) throw new Error(`Tidak dikenal: ${path}`);
+    if (filter.startsWith(".total_count")) return releaseRuns(paginate);
     const runs = state.runs.filter((run) => run.file === file);
     if (path.includes("branch=main&event=push")) return state.mainCi;
     const status = path.match(/&status=(\w+)/)?.[1];
@@ -106,9 +116,6 @@ export function fake(change = {}) {
       const found = runs.filter((run) => view(run).status === status);
       return found.map(({ id }) => `${id}\n`).join("");
     }
-    const wanted = filter.match(/endswith\("(.+?)"\)/)?.[1];
-    if (wanted)
-      return JSON.stringify(runs.filter(({ title }) => title.endsWith(wanted)).map(({ id }) => id));
     return JSON.stringify(view(runs[0]));
   };
   const git = (args) => {
@@ -120,7 +127,8 @@ export function fake(change = {}) {
   const run = (command, args) => {
     if (command === "git") return git(args);
     const text = args.join(" ");
-    if (text.startsWith("repo view")) return "pemilik/repo\n";
+    if (text.startsWith("repo view"))
+      return text.includes("--json id") ? "R_1\n" : "pemilik/repo\n";
     if (text.startsWith("variable get")) return `${state.gates[args[2]]}\n`;
     if (text.startsWith("variable set")) {
       const value = args.at(-1);
@@ -134,7 +142,16 @@ export function fake(change = {}) {
       return write(`rerun ${args.at(-1)}`, () => state.onStart(state));
     if (text.startsWith("run view"))
       return state.log?.[args[args.indexOf("--attempt") + 1]] ?? "log percobaan lain";
-    if (args[1] !== "-X") return read(args[1].replace("repos/pemilik/repo/", ""), args[3]);
+    if (args[1] === "graphql")
+      // Seperti updateRefs: syarat beforeOid diperiksa saat menghapus, bukan sebelumnya.
+      return write("lepas", () => {
+        const ref = field(args, "ref");
+        if (!field(args, "query").includes("beforeOid: $tag")) throw new Error("Tanpa syarat");
+        if (state.refs[ref] !== field(args, "tag")) return null;
+        delete state.refs[ref];
+      });
+    if (args[1] !== "-X")
+      return read(args[1].replace("repos/pemilik/repo/", ""), args[3], args.includes("--paginate"));
     const path = args[3].replace("repos/pemilik/repo/git/", "");
     if (path === "tags") {
       const tag = `tag${Object.keys(state.tags).length + 1}`;
@@ -149,9 +166,7 @@ export function fake(change = {}) {
         state.refs[ref] = field(args, "sha");
         return ref;
       });
-    return write("lepas", () => {
-      delete state.refs[path];
-    });
+    throw new Error(`Tidak dikenal: ${text}`);
   };
   const fetchHealth = (environment) => async () => {
     const version = typeof state.version === "function" ? state.version() : state.version;

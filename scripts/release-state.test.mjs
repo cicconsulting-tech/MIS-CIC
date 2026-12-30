@@ -1,14 +1,22 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { installedVersion } from "./deploy-permit.mjs";
+import { takeClaim } from "./release.mjs";
 import { attemptOf, ciRun, fake, hold, releaseRun, SHA, SKIPPED, steps } from "./release-fake.mjs";
-import { deploymentState, dropClaim, observe, PLANS, settleClaim } from "./release-state.mjs";
+import {
+  createClient,
+  deploymentState,
+  dropClaim,
+  observe,
+  PLANS,
+  settleClaim,
+} from "./release-state.mjs";
 
 const REQUEST = "0123456789abcdef0123456789abcdef";
 const LIVE = SHA.slice(0, 7);
 const MIGRATION = " d1 migrations ";
 const WORKER = "jsonc deploy --env ";
-const noWait = async () => {};
+const CLAIM = "refs/tags/deploy-claim/production";
 const passed = (environment) => attemptOf("success", steps(environment));
 const dev = { environment: "development", sha: SHA, request: "10-2", id: 10, attempt: 2 };
 const prod = { environment: "production", sha: SHA, request: REQUEST, id: 21, attempt: 1 };
@@ -18,7 +26,7 @@ async function settle(environment, change, claim = {}) {
   const github = fake(change);
   const request = environment === "production" ? REQUEST : "10-2";
   if (claim) hold(github.state, environment, claim.request ?? request, claim);
-  const options = { fetchHealth: github.fetchHealth(environment), wait: noWait };
+  const options = { fetchHealth: github.fetchHealth(environment) };
   const result = await settleClaim(github.client, environment, SHA, options);
   return {
     ...result,
@@ -96,7 +104,7 @@ for (const [environment, run] of [
   ["development", (attempt) => ciRun(SKIPPED, attempt)],
   ["production", (attempt) => releaseRun(21, REQUEST, attempt)],
 ]) {
-  test(`${environment}: klaim dilepas bila hasilnya pasti, dan izinnya ditutup lebih dulu`, async () => {
+  test(`${environment}: klaim dilepas bila hasilnya pasti, tanpa menulis sakelar`, async () => {
     for (const [failed, version, expected] of [
       ["", LIVE, "installed"],
       ["smoke:web", LIVE, "installed"],
@@ -108,9 +116,7 @@ for (const [environment, run] of [
       assert.equal(problem, undefined);
       assert.equal(outcome, expected);
       assert.equal(client.claimHolder(environment), "none");
-      const gate = environment === "production" ? "DEPLOY_PRODUCTION" : "DEPLOY_STAGING";
-      assert.equal(calls.at(-1), "lepas");
-      assert.deepEqual([...new Set(calls.slice(0, -1))], [`${gate}=false`]);
+      assert.deepEqual(calls, ["lepas"]);
     }
   });
 
@@ -148,37 +154,93 @@ for (const [environment, run] of [
   });
 }
 
-test("klaim tidak dilepas bila izinnya tidak bisa ditutup", async () => {
+test("klaim tidak dilepas selama sakelarnya belum false, dan sakelarnya tidak ditimpa", async () => {
   const { problem, calls, isHeld } = await settle("production", {
     runs: [releaseRun(21, REQUEST, passed("production"))],
     version: LIVE,
     gates: { DEPLOY_STAGING: "false", DEPLOY_PRODUCTION: `permit:${SHA}:${REQUEST}:1` },
-    refuse: (label) => label === "DEPLOY_PRODUCTION=false",
   });
-  assert.match(problem, /belum kembali false/);
+  assert.match(problem, /DEPLOY_PRODUCTION belum false/);
   assert.equal(isHeld, true);
-  assert.equal(calls.includes("lepas"), false);
+  assert.deepEqual(calls, []);
 });
 
-test("run yang muncul saat izinnya sedang ditutup membuat klaim tetap dipegang", async () => {
-  const github = fake({ runs: [ciRun(SKIPPED)] });
-  hold(github.state, "production", REQUEST, { minutes: 31 });
-  github.state.refuse = (label) => {
-    if (label === "DEPLOY_PRODUCTION=false" && github.state.runs.length === 1)
-      github.state.runs.unshift(releaseRun(21, REQUEST, attemptOf(null, [], "in_progress")));
-    return false;
-  };
-  const options = { fetchHealth: github.fetchHealth("production"), wait: noWait };
-  const { problem } = await settleClaim(github.client, "production", SHA, options);
-  assert.match(problem, /masih berjalan/);
-  assert.equal(github.calls.includes("lepas"), false);
-});
-
-test("klaim dan sakelar milik pemegang lain tidak disentuh", async () => {
+test("klaim dan sakelar milik pemegang lain tidak disentuh", () => {
   const { client, state, calls } = fake();
   hold(state, "production", REQUEST);
-  assert.equal(await dropClaim(client, "production", "tag-lain", noWait), false);
+  dropClaim(client, "production", "tag-lain");
+  assert.deepEqual(state.refs, { [CLAIM]: "klaim" });
+  assert.deepEqual(calls, ["lepas"]);
+});
+
+test("dua recover dan satu rilis baru: yang tertunda tidak menghapus klaim atau izin barunya", async () => {
+  const attempt = passed("production");
+  const github = fake({ runs: [releaseRun(21, REQUEST, attempt)], version: LIVE });
+  hold(github.state, "production", REQUEST);
+  const { state } = github;
+  const permit = `permit:${SHA}:${"f".repeat(32)}:1`;
+  let fresh = "";
+  let first;
+  state.refuse = (label) => {
+    if (label !== "lepas" || fresh) return false;
+    // Proses ini sudah lolos semua pemeriksaan dan tertunda tepat sebelum menghapus. Sementara itu
+    // proses lain melepas klaim yang sama, lalu rilis berikutnya mengambilnya dan mengisi izinnya.
+    fresh = "sedang";
+    first = dropClaim(createClient(github.run), "production", "klaim");
+    fresh = takeClaim(createClient(github.run), "production", SHA, "f".repeat(32));
+    state.gates.DEPLOY_PRODUCTION = permit;
+    return false;
+  };
+  const options = { fetchHealth: github.fetchHealth("production") };
+  await settleClaim(github.client, "production", SHA, options);
+  assert.equal(first, null);
+  assert.ok(fresh);
+  assert.deepEqual(state.refs, { [CLAIM]: fresh });
+  assert.equal(state.gates.DEPLOY_PRODUCTION, permit);
+  assert.equal(
+    github.calls.some((call) => call.startsWith("DEPLOY_")),
+    false,
+  );
+});
+
+test("pelepasan yang ditolak atau tidak terbaca hasilnya tetap dianggap memegang klaim", () => {
+  const refused = fake({ refuse: (label) => label === "lepas" });
+  hold(refused.state, "production", REQUEST);
+  assert.match(dropClaim(refused.client, "production", "klaim"), /belum terlepas/);
+  assert.ok(refused.state.refs[CLAIM]);
+  const lost = fake();
+  hold(lost.state, "production", REQUEST);
+  const blind = createClient((command, args) =>
+    args.join(" ").includes("matching-refs") ? null : lost.run(command, args),
+  );
+  assert.match(dropClaim(blind, "production", "klaim"), /belum terlepas/);
+});
+
+test("run production di luar 100 run pertama tetap ditemukan, jadi klaimnya tidak dilepas", async () => {
+  const newer = Array.from({ length: 250 }, (_, index) =>
+    releaseRun(500 - index, "lain", passed("production")),
+  );
+  // Migration sempat berjalan, tetapi Worker lama masih melayani: health saja tidak membuktikan apa pun.
+  const broken = attemptOf("failure", steps("production", WORKER));
+  const runs = [...newer, releaseRun(21, REQUEST, broken)];
+  const { problem, isHeld, client, calls } = await settle("production", { runs }, { minutes: 90 });
+  assert.deepEqual(client.requestRuns(REQUEST), [21]);
+  assert.match(problem, /Run 21 percobaan 1 berhenti di tengah/);
+  assert.equal(isHeld, true);
   assert.deepEqual(calls, []);
+});
+
+test("daftar run yang gagal dibaca atau tidak lengkap menahan klaim, walau sudah lama", async () => {
+  const newer = Array.from({ length: 250 }, (_, index) =>
+    releaseRun(500 - index, "lain", passed("production")),
+  );
+  const runs = [...newer, releaseRun(21, REQUEST, passed("production"))];
+  for (const change of [{ unreadable: "runs" }, { visibleRuns: 100 }, { visibleRuns: 250 }]) {
+    const result = await settle("production", { runs, ...change }, { minutes: 90 });
+    assert.match(result.problem, /tidak terbaca lengkap/);
+    assert.equal(result.isHeld, true);
+    assert.deepEqual(result.calls, []);
+  }
 });
 
 test("versi terpasang hanya dipercaya bila lingkungannya benar dan bentuknya commit", async () => {

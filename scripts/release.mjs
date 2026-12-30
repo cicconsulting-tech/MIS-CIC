@@ -34,6 +34,7 @@ const START_LIMIT = 10 * 60_000;
 const UNSURE_LIMIT = 30_000;
 const FINISH_LIMIT = 20 * 60_000;
 
+const nonce = () => randomUUID().replaceAll("-", "");
 const recoverHelp = (environment, sha) =>
   `Sesudah run-nya selesai: pnpm release recover ${environment} ${sha} ${TARGETS[environment].domain}`;
 
@@ -121,7 +122,9 @@ export function installedProblem({ version, migrations }, sha) {
  * ulang: jawaban yang hilang di jalan tidak boleh dianggap gagal ataupun berhasil.
  */
 export function takeClaim(client, environment, sha, request) {
-  const tag = client.createClaim(environment, sha, `${request} ${new Date().toISOString()}`);
+  // Nomor acak membuat dua klaim tidak pernah berisi sama, jadi tag-nya membuktikan pemiliknya.
+  const note = `${request} ${new Date().toISOString()} ${nonce()}`;
+  const tag = client.createClaim(environment, sha, note);
   return tag && client.claimHolder(environment) === tag ? tag : null;
 }
 
@@ -224,9 +227,7 @@ export const evidence = (log) =>
 /** Memasang satu kali dan melaporkan hasilnya apa adanya. `true` bila berhasil dan klaimnya terlepas. */
 async function install(client, environment, sha, { source, wanted, fetchHealth, wait }) {
   const request =
-    environment === "production"
-      ? randomUUID().replaceAll("-", "")
-      : attemptRequest(source.runId, source.attempt + 1);
+    environment === "production" ? nonce() : attemptRequest(source.runId, source.attempt + 1);
   const claim = takeClaim(client, environment, sha, request);
   if (!claim) {
     console.log(
@@ -267,7 +268,7 @@ async function install(client, environment, sha, { source, wanted, fetchHealth, 
       );
       return false;
     }
-    const settled = await settleClaim(client, environment, sha, { fetchHealth, wait });
+    const settled = await settleClaim(client, environment, sha, { fetchHealth });
     if (settled.problem) {
       console.log(`Pemasangan berhasil, tetapi klaimnya belum dilepas: ${settled.problem}`);
       return false;
@@ -278,8 +279,8 @@ async function install(client, environment, sha, { source, wanted, fetchHealth, 
     // Yang gagal atau tidak diketahui hasilnya tetap memegang klaim, supaya tidak diulang begitu saja.
     if (stage === "started")
       console.log(`Klaim rilis tetap dipegang. ${recoverHelp(environment, sha)}`);
-    if (stage === "claimed" && !(await dropClaim(client, environment, claim, wait)))
-      console.log(`Klaim rilis belum terlepas. ${recoverHelp(environment, sha)}`);
+    const kept = stage === "claimed" && dropClaim(client, environment, claim);
+    if (kept) console.log(`${kept} ${recoverHelp(environment, sha)}`);
   }
 }
 
@@ -312,8 +313,7 @@ export async function main(
     );
     return 1;
   }
-  if (action === "recover")
-    return recover(client, environment, sha, confirmation, { fetchHealth, wait });
+  if (action === "recover") return recover(client, environment, sha, confirmation, { fetchHealth });
   client.git("fetch", "--quiet", "origin");
   const wanted = action === "check" ? TARGETS[environment].domain : confirmation;
   const { problems, source } = readiness(client, environment, sha, wanted);

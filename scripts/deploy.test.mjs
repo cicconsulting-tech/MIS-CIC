@@ -2,8 +2,18 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { readdirSync, readFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { CONFIRMATION, readRelease, releaseProblems } from "./check-release.mjs";
 import {
@@ -17,6 +27,7 @@ import {
 import {
   attemptRequest,
   authorizationProblem,
+  CLAIM_LIFETIME,
   claimProblem,
   createPermit,
   permitProblem,
@@ -190,6 +201,7 @@ test("smoke test: development dan production harus noindex, lingkungan lain tida
 });
 
 const REQUEST = "0123456789abcdef0123456789abcdef";
+const NOW = new Date().toISOString();
 const release = (change = {}) => ({
   sha: "a".repeat(40),
   ref: "refs/heads/main",
@@ -197,7 +209,7 @@ const release = (change = {}) => ({
   request: REQUEST,
   attempt: "1",
   isFirstRun: true,
-  claim: { tag: "t1", sha: "a".repeat(40), request: REQUEST, takenAt: 0 },
+  claim: { tag: "t1", sha: "a".repeat(40), request: REQUEST, takenAt: Date.now() },
   confirmation: CONFIRMATION,
   isOnMain: true,
   hasPassedCi: true,
@@ -247,6 +259,9 @@ test("rilis: tidak ada jalur tanpa izin sekali pakai dan klaim yang cocok", () =
     "klaim tidak terbaca": { claim: null },
     "klaim commit lain": { claim: { ...claim, sha: "b".repeat(40) } },
     "klaim permintaan lain": { claim: { ...claim, request: "f".repeat(32) } },
+    "klaim terlalu lama": {
+      claim: { ...claim, takenAt: Date.now() - (CLAIM_LIFETIME + 1) * 1000 },
+    },
   };
   for (const [name, change] of Object.entries(refused))
     assert.equal(releaseProblems(release(change)).length, 1, name);
@@ -260,8 +275,10 @@ test("klaim dibaca dari tag beranotasi; bentuk lain dianggap tidak terbaca", () 
   const read = (tag, body) =>
     readClaim((path) => (path.includes("matching-refs") ? tag : body), "production");
   const good = `commit ${sha} ${REQUEST} 2026-12-30T01:02:03.000Z\n`;
-  assert.equal(claimProblem(read("t1", good), sha, REQUEST), null);
-  assert.equal(claimProblem(read("t1", good.replace(".000Z", "Z")), sha, REQUEST), null);
+  const now = Date.parse("2026-12-30T01:02:03Z") / 1000;
+  const nonce = good.replace("Z\n", `Z ${"c".repeat(32)}\n`);
+  for (const body of [good, good.replace(".000Z", "Z"), nonce])
+    assert.equal(claimProblem(read("t1", body), sha, REQUEST, now), null, body);
   assert.match(claimProblem(read("none"), sha, REQUEST) ?? "", /Tidak ada klaim/);
   assert.equal(read(null), null);
   // Tag ringan tidak punya objek tag, jadi pembacaannya gagal.
@@ -324,7 +341,7 @@ test("rilis darurat ikut berhenti di workflow bila versi terpasang tidak diketah
   };
   for (const [environment, { request, env }] of Object.entries(cases)) {
     const api = (path) =>
-      path.includes("matching-refs") ? "t1" : `commit ${sha} ${request} 2026-12-30T01:02:03Z`;
+      path.includes("matching-refs") ? "t1" : `commit ${sha} ${request} ${NOW}`;
     const check = (answer) =>
       authorizationProblem(
         environment,
@@ -348,12 +365,17 @@ test("rilis darurat ikut berhenti di workflow bila versi terpasang tidak diketah
 
 /** Git dan GitHub palsu. `answers` mengganti jawaban untuk perintah yang memuat kuncinya. */
 const SHA = "b".repeat(40);
+/** Jawaban daftar run: jumlah menurut GitHub, lalu run yang benar-benar terbaca. */
+const runList = (total, ...runs) =>
+  [total, ...runs.map(([id, request]) => [id, `Rilis production ${SHA} [${request}]`])]
+    .map((row) => `${JSON.stringify(row)}\n`)
+    .join("");
 const readWith = (answers = {}, env = {}) => {
   const calls = [];
   const replies = {
-    "deploy-production.yml/runs": "21\n",
+    "deploy-production.yml/runs": runList(1, [21, REQUEST]),
     "matching-refs": "t1\n",
-    "git/tags/t1": `commit ${SHA} ${REQUEST} 2026-12-30T01:02:03Z\n`,
+    "git/tags/t1": `commit ${SHA} ${REQUEST} ${NOW}\n`,
     "git show": JSON.stringify(current()),
     "git merge-base": "",
     "git ls-tree": "apps/api/package.json\napps/api/wrangler.jsonc\n",
@@ -396,16 +418,27 @@ test("syarat rilis dibaca dari commit yang diminta, main, CI main, dan Environme
 });
 
 test("rilis otomatis: run ini harus yang pertama memakai nomor permintaannya", () => {
-  const first = (id) => readWith({ "deploy-production.yml/runs": id }).problems;
-  assert.deepEqual(first("21\n"), []);
-  for (const id of ["20\n", "null\n", null]) assert.notDeepEqual(first(id), [], String(id));
+  const first = (text) => readWith({ "deploy-production.yml/runs": text });
+  const other = [22, "f".repeat(32)];
+  const accepted = first(runList(2, other, [21, REQUEST]));
+  assert.deepEqual(accepted.problems, []);
+  assert.match(
+    accepted.calls.find((call) => call.includes("deploy-production.yml/runs")),
+    /per_page=100 .*--paginate$/,
+  );
+  // Run pertama yang terdorong ke halaman berikutnya tetap terlihat.
+  const more = Array.from({ length: 120 }, (_, index) => [200 - index, "f".repeat(32)]);
+  assert.notDeepEqual(first(runList(122, [21, REQUEST], ...more, [20, REQUEST])).problems, []);
+  // Tidak ada, tidak terbaca, atau terbaca sebagian.
+  for (const text of [runList(1, other), "", null, runList(3, other, [21, REQUEST])])
+    assert.notDeepEqual(first(text).problems, [], String(text));
   assert.notDeepEqual(readWith({}, { REQUEST: 'x") | "1' }).problems, []);
 });
 
 const unreadable = {
   "klaim tidak ada": { "matching-refs": "none\n" },
   "klaim tidak terbaca": { "matching-refs": null },
-  "klaim permintaan lain": { "git/tags/t1": `commit ${SHA} 10-2 2026-12-30T01:02:03Z\n` },
+  "klaim permintaan lain": { "git/tags/t1": `commit ${SHA} 10-2 ${NOW}\n` },
   "commit di luar main": { "git merge-base": null },
   "CI gagal": { "/runs?": "failure\n" },
   "CI tidak pernah berjalan": { "/runs?": "null\n" },
@@ -659,8 +692,12 @@ test("rilis production: diperiksa, diperiksa lagi, titik pemulihan, migration, a
     ...SETUP,
     "      - run: pnpm install --frozen-lockfile",
     "      - run: pnpm build",
+    CHECKOUT,
+    "        with:",
+    "          ref: ${{ github.workflow_sha }}",
+    "          path: .release-check",
     "      - name: Pastikan izin dan klaim masih aktif",
-    "        run: node scripts/deploy-permit.mjs production",
+    "        run: node .release-check/scripts/deploy-permit.mjs production",
     "        env:",
     "          COMMIT: ${{ inputs.commit }}",
     "          REQUEST: ${{ inputs.request }}",
@@ -686,4 +723,34 @@ test("rilis production: diperiksa, diperiksa lagi, titik pemulihan, migration, a
     "          APP_URL: ${{ vars.PRODUCTION_URL }}",
     "          COMMIT: ${{ inputs.commit }}",
   ]);
+});
+
+test("rilis production: commit lama yang pemeriksanya selalu lulus tetap ditolak", () => {
+  const steps = production.jobs.deploy;
+  const at = steps.indexOf(`      - name: ${LAST_GATED_STEP}`);
+  const command = steps[at + 1].match(/run: node (\S+) production$/)?.[1] ?? "";
+  const checkout = steps.lastIndexOf("          ref: ${{ github.workflow_sha }}");
+  // Sesudah pemeriksanya diambil, tidak ada lagi perintah milik commit yang dirilis.
+  assert.ok(checkout > steps.lastIndexOf("      - run: pnpm build"));
+  assert.equal(steps.slice(checkout, at).join().includes("run:"), false);
+  const path = steps[checkout + 1].match(/path: (\S+)$/)?.[1] ?? "";
+
+  // Folder kerja seperti di runner: isi commit lama di akar, revisi workflow di folder sendiri.
+  const root = mkdtempSync(join(tmpdir(), "rilis-"));
+  try {
+    mkdirSync(join(root, "scripts"));
+    writeFileSync(join(root, "scripts/deploy-permit.mjs"), "process.exit(0);");
+    cpSync(new URL(".", import.meta.url), join(root, path, "scripts"), { recursive: true });
+    // Tanpa PATH, jadi gh tidak pernah dipanggil dan klaimnya tidak terbaca.
+    const sha = "a".repeat(40);
+    const env = { GATE: createPermit(sha, REQUEST), COMMIT: sha, REQUEST, GITHUB_RUN_ATTEMPT: "1" };
+    const run = (script) =>
+      spawnSync(process.execPath, [script, "production"], { cwd: root, env, encoding: "utf8" });
+    assert.equal(run("scripts/deploy-permit.mjs").status, 0);
+    const trusted = run(command);
+    assert.equal(trusted.status, 1);
+    assert.match(trusted.stdout, /Klaim rilis tidak terbaca/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

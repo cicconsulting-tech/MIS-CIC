@@ -34,7 +34,7 @@ Hanya lewat workflow **Rilis production** (`.github/workflows/deploy-production.
 
 1. Jalankan `pnpm release run` ([di bawah](#satu-perintah-untuk-langkah-yang-berulang)). Perintah itu mengambil klaim, mengisi izin sekali pakai, dan memulai workflow. Bila perintahnya tidak bisa dipakai, ikuti [rilis darurat dengan tangan](#rilis-darurat-dengan-tangan).
 2. Workflow menolak bila salah satu syarat tidak terpenuhi: izin sekali pakai dan klaim yang cocok masih berlaku; commit ada di `main` dan CI-nya di sana lulus; `wrangler.jsonc` di commit itu memisahkan kedua lingkungan; setiap lingkungan memakai ID database-nya sendiri; dan Environment `production` ada serta dibatasi hanya untuk branch `main`.
-3. **Rilis langsung berjalan sesudah itu, tanpa jeda.** Semua syarat diperiksa sekali lagi di awal job pemasangan, lalu izin dan klaimnya diperiksa untuk terakhir kali tepat sebelum database disentuh. Untuk membatalkan, segera **batalkan run-nya** di tab Actions; mengubah sakelar saja belum tentu cukup. Sesudah langkah migration dimulai, ikuti bagian 3.
+3. **Rilis langsung berjalan sesudah itu, tanpa jeda.** Semua syarat diperiksa sekali lagi di awal job pemasangan, lalu izin dan klaimnya diperiksa untuk terakhir kali tepat sebelum database disentuh. Pemeriksanya selalu dari revisi workflow di `main`, bukan dari commit yang dirilis. Untuk membatalkan, segera **batalkan run-nya** di tab Actions; mengubah sakelar saja belum tentu cukup. Sesudah langkah migration dimulai, ikuti bagian 3.
 4. Build, catat titik pemulihan D1, migration, pasang Worker, periksa readiness publik, lalu jalankan smoke test production.
 5. Sakelar kembali `false`, dan klaim dilepas hanya bila hasilnya terbukti.
 
@@ -63,7 +63,7 @@ pnpm release recover production <SHA lengkap> coreisecconsulting.my.id # melepas
 Pengamannya tidak bergantung pada komputer yang menjalankannya:
 
 - **Izin sekali pakai.** Sakelar tidak pernah diisi `true`, melainkan izin untuk satu commit dan satu percobaan run, yang mati sendiri dalam 10 menit.
-- **Klaim eksklusif.** Tag `deploy-claim/<lingkungan>` hanya bisa dibuat satu orang, dan mencatat commit serta nomor permintaannya. GitHub Actions memeriksa izin **dan** klaim itu sebelum kredensial dibuka, lalu sekali lagi tepat sebelum database disentuh. Jalur manual melewati pemeriksaan yang sama. Workflow lama yang belum memeriksanya ditutup lewat [peralihan secret](#peralihan-ke-secret-baru).
+- **Klaim eksklusif.** Tag `deploy-claim/<lingkungan>` hanya bisa dibuat satu orang, dan mencatat commit serta nomor permintaannya. Klaim hanya bisa memulai pemasangan dalam 15 menit sejak diambil. GitHub Actions memeriksa izin **dan** klaim itu sebelum kredensial dibuka, lalu sekali lagi tepat sebelum database disentuh. Jalur manual melewati pemeriksaan yang sama. Workflow lama yang belum memeriksanya ditutup lewat [peralihan secret](#peralihan-ke-secret-baru).
 - **Satu percobaan.** Hasil hanya dibaca dari run dan percobaan yang diizinkan. Bila run itu diulang siapa pun, pemantauan berhenti dan klaim tetap dipegang.
 - **Versi terpasang wajib terbaca.** Bila `/api/v1/health` tidak bisa memastikan versinya, atau versinya bukan commit yang dikenal, pemasangan dihentikan.
 
@@ -73,14 +73,16 @@ Ini tidak menggantikan izin tertulis, pembekuan, backup, latihan migration, peme
 
 ### Klaim yang tertinggal
 
-Rilis yang gagal, terputus, atau tidak diketahui hasilnya tetap memegang klaim, supaya tidak diulang begitu saja. Sesudah run-nya selesai, jalankan `pnpm release recover`. Perintah itu tidak pernah memasang apa pun. Ia mencocokkan klaim, commit, run, percobaan, langkah yang sudah berjalan, dan versi yang melayani, menutup izinnya, memeriksa semuanya sekali lagi, baru melepas klaim.
+Rilis yang gagal, terputus, atau tidak diketahui hasilnya tetap memegang klaim, supaya tidak diulang begitu saja. Sesudah run-nya selesai, jalankan `pnpm release recover`. Perintah itu tidak pernah memasang apa pun. Ia mencocokkan klaim, commit, run, percobaan, langkah yang sudah berjalan, dan versi yang melayani, baru melepas klaim. GitHub menghapus klaim itu hanya bila pemegangnya masih sama, jadi klaim rilis berikutnya tidak bisa ikut terhapus.
+
+`recover` tidak mengubah sakelar. Bila sakelarnya belum `false`, ia berhenti: pastikan tidak ada rilis lain yang berjalan, ubah ke `false` di GitHub, lalu ulangi.
 
 | Hasil | Klaim |
 |---|---|
 | Migration dan pemasangan sama-sama belum mulai, dan versi terpasang bukan commit ini | Dilepas |
 | Keduanya berhasil dan versi terpasang adalah commit ini, walau smoke test-nya gagal | Dilepas; validasinya tetap harus diselesaikan |
 | Run-nya tidak pernah muncul, dan sudah lewat 30 menit sejak klaim diambil | Dilepas |
-| Masih berjalan, terputus di tengah migration atau pemasangan, pernah diulang, sudah di-rollback, atau versi tidak terbaca | **Tetap dipegang** |
+| Masih berjalan, terputus di tengah migration atau pemasangan, pernah diulang, sudah di-rollback, atau versi maupun daftar run tidak terbaca lengkap | **Tetap dipegang** |
 
 Untuk baris terakhir, klaim hanya dilepas dengan tangan sesudah **semua** ini terpenuhi dan ditulis di catatan rilis:
 
@@ -89,9 +91,16 @@ Untuk baris terakhir, klaim hanya dilepas dengan tangan sesudah **semua** ini te
 3. 🟦 Versi yang melayani pasti: **Deployments** di Worker, lihat nilai `APP_VERSION`.
 4. 🟩 Pemilik proyek menyetujui secara tertulis.
 
+Baca klaimnya, pastikan isinya commit dan permintaan yang diperiksa di atas, baru jalankan baris terakhir. GitHub menolaknya bila klaim itu sudah berganti pemegang.
+
 ```powershell
-gh api repos/coreisecconsulting/MIS-CIC/git/matching-refs/tags/deploy-claim   # pastikan klaim yang benar
-gh api -X DELETE repos/coreisecconsulting/MIS-CIC/git/refs/tags/deploy-claim/production
+$repo = "coreisecconsulting/MIS-CIC"
+$ref = "refs/tags/deploy-claim/production"
+$tag = gh api "repos/$repo/git/ref/tags/deploy-claim/production" --jq .object.sha
+gh api "repos/$repo/git/tags/$tag" --jq '.object.sha, .message'
+$id = gh repo view $repo --json id --jq .id
+$hapus = 'mutation($repo: ID!, $ref: GitRefname!, $tag: GitObjectID!, $nol: GitObjectID!) { updateRefs(input: {repositoryId: $repo, refUpdates: [{name: $ref, beforeOid: $tag, afterOid: $nol}]}) { clientMutationId } }'
+gh api graphql -f "query=$hapus" -f "repo=$id" -f "ref=$ref" -f "tag=$tag" -f "nol=$('0' * 40)"
 ```
 
 ### Rilis darurat dengan tangan
@@ -112,7 +121,7 @@ Hanya bila `pnpm release run` tidak bisa dipakai, misalnya karena komputernya be
    gh api -X POST "repos/$repo/git/refs" -f ref=refs/tags/deploy-claim/production -f "sha=$tag"
    ```
 
-5. 🟦 Isi izinnya, lalu mulai **satu kali**. Izin mati sendiri dalam 10 menit.
+5. 🟦 Isi izinnya, lalu mulai **satu kali**. Izin mati sendiri dalam 10 menit, dan klaimnya hanya berlaku 15 menit sejak langkah 4.
 
    ```powershell
    $batas = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + 600

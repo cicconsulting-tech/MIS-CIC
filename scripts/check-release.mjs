@@ -42,11 +42,23 @@ export function conditionProblems(release) {
   return problems;
 }
 
-export const RELEASE_RUNS =
-  "actions/workflows/deploy-production.yml/runs?event=workflow_dispatch&per_page=100";
-/** Filter jq: ID run yang judulnya memuat nomor permintaan itu. */
-export const runsOf = (request) =>
-  `.workflow_runs[] | select(.display_title | endswith("[${request}]")) | .id`;
+/**
+ * ID semua run production yang judulnya memuat nomor permintaan itu, atau null bila daftarnya tidak
+ * terbukti lengkap. Tanpa saringan `event`, karena GitHub memotong hasil yang disaring di 1.000 run.
+ */
+export function requestRuns(run, repository, request) {
+  const path = `repos/${repository}/actions/workflows/deploy-production.yml/runs?per_page=100`;
+  const filter = ".total_count, (.workflow_runs[] | [.id, .display_title] | @json)";
+  const text = run("gh", ["api", path, "--jq", filter, "--paginate"]);
+  const rows = (text ?? "")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+  const totals = rows.filter(Number.isInteger);
+  const titles = new Map(rows.filter(Array.isArray));
+  if (totals.length === 0 || titles.size < Math.max(...totals)) return null;
+  return [...titles].filter(([, title]) => title.endsWith(`[${request}]`)).map(([id]) => id);
+}
 
 /** `run` menjalankan perintah dan mengembalikan keluarannya, atau null bila gagal. */
 export function readRelease(
@@ -77,7 +89,7 @@ export function readRelease(
     // Permintaan yang sama terkirim dua kali: hanya run pertama yang boleh memasang.
     isFirstRun:
       /^[0-9a-f]{32}$/.test(request) &&
-      api(RELEASE_RUNS, `[${runsOf(request)}] | min`) === GITHUB_RUN_ID,
+      String(Math.min(...(requestRuns(run, GITHUB_REPOSITORY, request) ?? []))) === GITHUB_RUN_ID,
     claim: readClaim(api, "production"),
     confirmation: typed.trim(),
     isOnMain: known && run("git", ["merge-base", "--is-ancestor", sha, "origin/main"]) !== null,

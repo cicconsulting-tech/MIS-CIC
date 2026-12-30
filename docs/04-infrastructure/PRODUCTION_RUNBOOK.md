@@ -91,8 +91,8 @@ Sumber lain: [daftar izin token](https://developers.cloudflare.com/fundamentals/
 Worker **tidak dibuat di dashboard**; langkah pemasangan membuatnya. Database tidak dibuat otomatis dan harus sudah ada.
 
 1. 🟨 Sebutkan commit lengkap (40 karakter) di `main` yang memenuhi syarat 10 dan 11.
-2. 🟦 Ubah `DEPLOY_PRODUCTION` di tingkat repository menjadi `true`.
-3. 🟩 **Actions → Rilis production → Run workflow**, dari branch `main`. Isi commit itu dan ketik `coreisecconsulting.my.id`. **Tidak ada jeda persetujuan sesudah ini.** Untuk membatalkan, segera batalkan run-nya.
+2. 🟦 `pnpm release check production <SHA lengkap>` sampai tidak ada baris `KURANG`. Sakelar **tidak** diubah menjadi `true`.
+3. 🟩 `pnpm release run production <SHA lengkap> coreisecconsulting.my.id`. **Tidak ada jeda persetujuan sesudah ini.** Untuk membatalkan, segera batalkan run-nya. Bila perintah ini tidak bisa dipakai, ikuti [rilis darurat dengan tangan](DEPLOYMENT_STRATEGY.md#rilis-darurat-dengan-tangan).
 4. 🟨 Ikuti run itu. Urutannya:
 
    | Langkah | Yang berubah |
@@ -105,7 +105,7 @@ Worker **tidak dibuat di dashboard**; langkah pemasangan membuatnya. Database ti
    | Smoke test | Tidak ada |
 
 5. 🟨 Salin *bookmark* dari langkah **Catat titik pemulihan D1** ke catatan rilis, beserta commit, waktu (WIB), dan nomor run.
-6. 🟦 Kembalikan `DEPLOY_PRODUCTION` menjadi `false` sesudah pemeriksaan syarat di job **Rilis ke production** lulus, atau paling lambat saat run selesai, berhasil ataupun gagal.
+6. 🟦 Pastikan `DEPLOY_PRODUCTION` sudah kembali `false`. Bila perintahnya menyebut klaim masih dipegang, ikuti [Klaim yang tertinggal](DEPLOYMENT_STRATEGY.md#klaim-yang-tertinggal).
 7. 🟨 Lanjutkan ke bagian 5. Hasil smoke test yang merah pada rilis pertama **belum** berarti pemasangan gagal.
 
 **Sesudah langkah 4, halaman depan bisa dibuka siapa pun yang tahu alamatnya.** Selama rilis terbatas, production memakai `noindex` seperti development, jadi mesin pencari diminta tidak menampilkannya. Itu bukan pembatas akses. Membukanya lagi: ubah `indexed` production di `scripts/deploy-config.mjs`, hapus aturannya di `apps/web/public/_headers`, dan sesuaikan kedua test-nya, lewat Pull Request yang disetujui pemilik proyek. Semua subdomain juga diminta selalu memakai HTTPS selama setahun oleh browser yang pernah berkunjung (HSTS `includeSubDomains`).
@@ -183,14 +183,14 @@ Uji hak akses lengkap dilakukan di development, bukan dengan membuat data uji di
 
 **Tiga aturan:**
 
-1. Matikan `DEPLOY_PRODUCTION`, lalu baca langkah mana yang gagal. **Jangan mengulang sebelum penyebabnya diketahui.**
+1. Pastikan `DEPLOY_PRODUCTION` bernilai `false`, lalu baca langkah mana yang gagal. Klaimnya sengaja tetap dipegang; lepaskan sesuai [Klaim yang tertinggal](DEPLOYMENT_STRATEGY.md#klaim-yang-tertinggal) sebelum run baru. **Jangan mengulang sebelum penyebabnya diketahui.**
 2. **Jangan memakai Re-run** pada run rilis. GitHub memakai commit dan konfirmasi lama tanpa bertanya. Sesudah penyebabnya diperbaiki, mulai run baru lewat bagian 4.
 3. Jangan mengubah tabel di Console, menghapus database, atau menghapus Worker.
 
 | Langkah yang gagal | Keadaan | Tindakan |
 |---|---|---|
 | Periksa syarat rilis | Belum ada yang berubah | Pesannya menyebut semua syarat yang kurang. Lengkapi, lalu run baru |
-| Kedua job *Skipped* | Belum ada yang berubah | Sakelar belum `true`, atau bukan dari `main` |
+| Kedua job *Skipped* | Belum ada yang berubah | Sakelar tidak berisi izin sekali pakai untuk commit itu, atau bukan dari `main` |
 | Install atau build | Belum ada yang berubah | 🟨 Perbaiki lewat Pull Request; commit rilisnya ikut berganti |
 | Catat titik pemulihan | Belum ada yang berubah. Langkah ini **belum pernah dijalankan** di Cloudflare | 🟦 Periksa izin D1 dan ID akun di token. Jangan melewati langkah ini |
 | Migration, karena izin | Belum ada yang berubah | 🟦 Lengkapi izin D1, lalu run baru |

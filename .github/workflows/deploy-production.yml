@@ -1,6 +1,6 @@
 name: Rilis production
 # Nomor permintaan di judul membuat `pnpm release run` mengenali run miliknya sendiri.
-run-name: Rilis production ${{ inputs.commit }} [${{ inputs.request || 'manual' }}]
+run-name: Rilis production ${{ inputs.commit }} [${{ inputs.request }}]
 
 # Tidak pernah berjalan sendiri: hanya dijalankan pemilik proyek dari tab Actions, untuk satu commit di
 # main yang CI-nya sudah lulus. Syaratnya di scripts/check-release.mjs, langkahnya di
@@ -17,8 +17,8 @@ on:
         required: true
         type: string
       request:
-        description: Kosongkan. Diisi otomatis oleh pnpm release run
-        required: false
+        description: Nomor permintaan di izin dan klaim. Diisi otomatis oleh pnpm release run
+        required: true
         type: string
 
 permissions:
@@ -31,8 +31,9 @@ concurrency:
 jobs:
   verify:
     name: Periksa syarat rilis
-    # Sakelar dibaca dari variable tingkat repository, sebelum job dimulai.
-    if: (vars.DEPLOY_PRODUCTION == 'true' || startsWith(vars.DEPLOY_PRODUCTION, format('permit:{0}:', inputs.commit))) && github.ref == 'refs/heads/main'
+    # Sakelar dibaca dari variable tingkat repository, sebelum job dimulai. Isinya izin sekali pakai;
+    # nilai "true" tidak berlaku. Klaimnya diperiksa di dalam job.
+    if: startsWith(vars.DEPLOY_PRODUCTION, format('permit:{0}:', inputs.commit)) && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -53,7 +54,7 @@ jobs:
   deploy:
     name: Rilis ke production
     needs: verify
-    if: (vars.DEPLOY_PRODUCTION == 'true' || startsWith(vars.DEPLOY_PRODUCTION, format('permit:{0}:', inputs.commit))) && github.ref == 'refs/heads/main'
+    if: startsWith(vars.DEPLOY_PRODUCTION, format('permit:{0}:', inputs.commit)) && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Tanpa Required reviewers, job ini langsung berjalan sesudah `verify`: menjalankan workflow dan
@@ -85,6 +86,14 @@ jobs:
           node-version-file: .node-version
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      # Klaim bisa dilepas selama build. Sesudah langkah ini database disentuh.
+      - name: Pastikan izin dan klaim masih aktif
+        run: node scripts/deploy-permit.mjs production
+        env:
+          COMMIT: ${{ inputs.commit }}
+          REQUEST: ${{ inputs.request }}
+          GATE: ${{ vars.DEPLOY_PRODUCTION }}
+          GH_TOKEN: ${{ github.token }}
       # Titik pemulihan sebelum migration. Rilis berhenti bila titiknya tidak bisa dicatat.
       # --config: tanpa ini Wrangler mendahulukan wrangler.json di folder mana pun di atasnya.
       - name: Catat titik pemulihan D1

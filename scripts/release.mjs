@@ -1,106 +1,42 @@
 // Satu perintah untuk langkah pemasangan yang berulang. Dijalankan pemilik proyek dari komputernya:
 //
-//   pnpm release check <development|production> <SHA 40 huruf>
-//   pnpm release run   <development|production> <SHA 40 huruf> <alamat lingkungan itu>
+//   pnpm release check   <development|production> <SHA 40 huruf>
+//   pnpm release run     <development|production> <SHA 40 huruf> <alamat lingkungan itu>
+//   pnpm release recover <development|production> <SHA 40 huruf> <alamat lingkungan itu>
 //
 // `check` hanya membaca. `run` memeriksa hal yang sama, mengambil klaim eksklusif, mengisi sakelar
 // dengan izin sekali pakai (deploy-permit.mjs), memulai pemasangan satu kali, lalu mengembalikan
-// sakelar ke `false`. Bila proses ini mati, izinnya kedaluwarsa sendiri dan klaimnya menahan percobaan
-// berikutnya. Syaratnya tetap diperiksa workflow, dan backup, latihan migration, serta izin tertulis
-// tetap di PRODUCTION_RUNBOOK.
+// sakelar ke `false`. `recover` melepas klaim yang tertinggal, hanya bila hasil pemasangannya pasti
+// (release-state.mjs); ia tidak pernah memasang. Syaratnya tetap diperiksa workflow, dan backup,
+// latihan migration, serta izin tertulis tetap di PRODUCTION_RUNBOOK.
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
-import {
-  CONFIRMATION,
-  RELEASE_RUNS,
-  readRelease,
-  releaseProblems,
-  runCommand,
-  runsOf,
-} from "./check-release.mjs";
+import { CONFIRMATION, conditionProblems, readRelease } from "./check-release.mjs";
 import { parseConfig, TARGETS, targetProblems } from "./deploy-config.mjs";
 import { attemptRequest, createPermit } from "./deploy-permit.mjs";
+import {
+  closeGate,
+  createClient,
+  dropClaim,
+  installedVersion,
+  observe,
+  PLANS,
+  settleClaim,
+} from "./release-state.mjs";
 
-const PLANS = {
-  development: { gate: "DEPLOY_STAGING", workflow: "ci.yml", branch: "development" },
-  production: { gate: "DEPLOY_PRODUCTION", workflow: "deploy-production.yml", branch: "main" },
-};
 const GATES = Object.values(PLANS).map(({ gate }) => gate);
-const DEPLOY_JOB = { development: "Deploy ke development", production: "Rilis ke production" };
-/** Langkah terakhir yang masih membaca sakelar. Sesudahnya sakelar aman dimatikan. */
-const LAST_GATED_STEP = { development: "check-target.mjs", production: "check-release.mjs" };
+/** Langkah terakhir yang memeriksa izin. Ada di kedua workflow; sesudahnya sakelar aman dimatikan. */
+export const LAST_GATED_STEP = "Pastikan izin dan klaim masih aktif";
 
 const SIGNALS = ["SIGINT", "SIGTERM", "SIGBREAK", "SIGHUP"];
-/** Tag penanda klaim. Membuat ref adalah satu operasi di GitHub: hanya satu pemanggil yang berhasil. */
-const claimRef = (environment) => `tags/deploy-claim/${environment}`;
 const POLL = 3_000;
-const START_LIMIT = 5 * 60_000;
+const START_LIMIT = 10 * 60_000;
 const UNSURE_LIMIT = 30_000;
 const FINISH_LIMIT = 20 * 60_000;
 
-/** Pembaca GitHub dan Git. Yang tidak terbaca menjadi null, dan dianggap belum terpenuhi. */
-export function createClient(run = runCommand) {
-  const repo = run("gh", ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]);
-  const name = repo?.trim() ?? "";
-  const gh = (...args) => run("gh", args)?.trim() ?? null;
-  const api = (path, filter) => gh("api", `repos/${name}/${path}`, "--jq", filter);
-  const post = (path, filter, fields) =>
-    gh(
-      ...["api", "-X", "POST", `repos/${name}/${path}`, "--jq", filter],
-      ...Object.entries(fields).flatMap(([key, value]) => ["-f", `${key}=${value}`]),
-    );
-  const json = (path, filter) => {
-    const text = api(path, filter);
-    return text ? JSON.parse(text) : null;
-  };
-  return {
-    name,
-    run,
-    gate: (gate) => gh("variable", "get", gate, "-R", name),
-    setGate: (gate, value) => gh("variable", "set", gate, "-R", name, "--body", value) !== null,
-    head: (branch) => api(`branches/${branch}`, ".commit.sha"),
-    latestRun: (workflow, query = "") =>
-      json(
-        `actions/workflows/${workflow}/runs?per_page=1${query}`,
-        ".workflow_runs[0] // empty | {id, status, conclusion, run_attempt}",
-      ),
-    runState: (id) => json(`actions/runs/${id}`, "{id, status, conclusion, run_attempt}"),
-    job: (id, title) =>
-      json(
-        `actions/runs/${id}/jobs?filter=latest`,
-        `.jobs[] | select(.name == "${title}") | {id, status, conclusion, steps: [.steps[] | {name, conclusion}]}`,
-      ),
-    dispatch: (workflow, ...fields) =>
-      gh("workflow", "run", workflow, "-R", name, "--ref", "main", ...fields) !== null,
-    rerunJob: (id) => gh("run", "rerun", "-R", name, "--job", String(id)) !== null,
-    log: (id) => run("gh", ["run", "view", String(id), "-R", name, "--log"], 180_000) ?? "",
-    /** ID semua run milik permintaan itu, atau null bila tidak terbaca. */
-    requestRuns: (request) => json(RELEASE_RUNS, `[${runsOf(request)}]`),
-    /** Pemegang klaim, "none" bila bebas, atau null bila tidak terbaca. */
-    claimHolder: (environment) =>
-      api(
-        `git/matching-refs/${claimRef(environment)}`,
-        `[.[] | select(.ref == "refs/${claimRef(environment)}") | .object.sha] | first // "none"`,
-      ),
-    createClaim: (environment, sha, note) => {
-      const tag = post("git/tags", ".sha", {
-        tag: claimRef(environment).replace("tags/", ""),
-        message: note,
-        object: sha,
-        type: "commit",
-      });
-      if (tag) post("git/refs", ".ref", { ref: `refs/${claimRef(environment)}`, sha: tag });
-      return tag;
-    },
-    deleteClaim: (environment) =>
-      gh("api", "-X", "DELETE", `repos/${name}/git/refs/${claimRef(environment)}`),
-    git: (...args) => run("git", args)?.trim() ?? null,
-  };
-}
-
-const CLAIM_HELP = (client, environment) =>
-  `Periksa run terakhirnya dulu. Bila sudah pasti berhenti: gh api -X DELETE repos/${client.name}/git/refs/${claimRef(environment)}`;
+const recoverHelp = (environment, sha) =>
+  `Sesudah run-nya selesai: pnpm release recover ${environment} ${sha} ${TARGETS[environment].domain}`;
 
 /**
  * Semua yang kurang, disebut sekaligus. Kosong berarti boleh dipasang. `claim` diisi klaim sendiri saat
@@ -124,43 +60,39 @@ export function readiness(client, environment, sha, confirmation, claim = "none"
     problems.push(
       holder === null || holder === "none"
         ? "Klaim rilis tidak terbaca."
-        : `Rilis lain memegang klaim, atau terputus sebelum selesai. ${CLAIM_HELP(client, environment)}`,
+        : "Rilis lain memegang klaim, atau terputus sebelum selesai. Lihat DEPLOYMENT_STRATEGY bagian 2.",
     );
-  // Tanpa ini sakelarnya tidak dikenali dan job pasangnya terlewat.
-  if (!client.git("show", `${sha}:.github/workflows/${plan.workflow}`)?.includes("'permit:{0}:'"))
-    problems.push("Workflow di commit ini belum mengenal izin sekali pakai. Pakai langkah manual.");
+  // Workflow yang lebih lama tidak memeriksa klaim.
+  if (!client.git("show", `${sha}:.github/workflows/${plan.workflow}`)?.includes(LAST_GATED_STEP))
+    problems.push("Workflow di commit ini belum memeriksa izin dan klaim.");
   // Commit lama tidak boleh dipasang di atas database yang mungkin sudah lebih baru.
   const head = client.head(plan.branch);
   if (head !== sha)
     problems.push(`Ujung ${plan.branch} adalah ${head ?? "tak terbaca"}, bukan commit ini.`);
   if (confirmation !== TARGETS[environment].domain)
     problems.push(`Konfirmasi harus persis ${TARGETS[environment].domain}.`);
+  if (client.activeRuns(plan)?.length !== 0)
+    problems.push("Ada run lain yang berjalan, atau daftarnya tidak terbaca.");
 
   if (environment === "production") {
-    const latest = client.latestRun(plan.workflow);
-    if (latest && latest.status !== "completed") problems.push("Ada rilis lain yang berjalan.");
-    // Pemeriksaan yang sama dengan workflow. Sakelarnya diperiksa di atas, dalam keadaan mati.
-    problems.push(
-      ...releaseProblems(
-        readRelease(
-          {
-            COMMIT: sha,
-            CONFIRMATION,
-            GATE: "true",
-            GITHUB_REF: "refs/heads/main",
-            GITHUB_REPOSITORY: client.name,
-          },
-          client.run,
-        ),
-      ),
+    // Pemeriksaan yang sama dengan workflow, kecuali izin dan klaim yang memang belum dibuat.
+    const release = readRelease(
+      {
+        COMMIT: sha,
+        CONFIRMATION,
+        GITHUB_REF: "refs/heads/main",
+        GITHUB_REPOSITORY: client.name,
+      },
+      client.run,
     );
+    problems.push(...conditionProblems(release));
     return { problems };
   }
 
   const ci = client.latestRun(plan.workflow, `&head_sha=${sha}&branch=development&event=push`);
   if (ci?.status !== "completed" || ci.conclusion !== "success")
     problems.push("CI commit itu di development belum lulus.");
-  const job = ci && client.job(ci.id, DEPLOY_JOB.development);
+  const job = ci && client.job(ci.id, ci.run_attempt, plan.job);
   if (ci && job?.conclusion !== "skipped")
     problems.push("Commit itu sudah pernah dipasang atau sedang dipasang. Jangan diulang.");
   const text = client.git("show", `${sha}:apps/api/wrangler.jsonc`);
@@ -170,21 +102,19 @@ export function readiness(client, environment, sha, confirmation, claim = "none"
   return { problems, source: ci && job ? { runId: ci.id, attempt: ci.run_attempt, job } : null };
 }
 
-export const liveProblem = (version, sha) =>
-  version !== null && sha.startsWith(version)
-    ? "Commit ini sudah terpasang. Jangan diulang."
-    : null;
-
 /** Versi yang sedang melayani, dan migration yang akan ditambahkan di atasnya. */
 export async function pendingChanges(client, environment, sha, request = fetch) {
-  const url = `https://${TARGETS[environment].domain}/api/v1/health`;
-  const version = await request(url, { signal: AbortSignal.timeout(10_000) })
-    .then((response) => response.json())
-    .then(({ data }) => data.version)
-    .catch(() => null);
-  if (!/^[0-9a-f]{7}$/.test(version ?? "")) return { version: null, migrations: null };
+  const version = await installedVersion(environment, request);
+  if (!version) return { version: null, migrations: null };
   const added = client.git("diff", "--name-only", version, sha, "--", "database/migrations");
   return { version, migrations: added === null ? null : added.split("\n").filter(Boolean) };
+}
+
+/** Tanpa versi yang pasti, tidak ada yang tahu apakah commit ini sudah terpasang. */
+export function installedProblem({ version, migrations }, sha) {
+  if (!version) return "Versi terpasang tidak bisa dipastikan. Pemasangan dihentikan.";
+  if (sha.startsWith(version)) return "Commit ini sudah terpasang. Jangan diulang.";
+  return migrations ? null : `Versi terpasang ${version} bukan commit yang dikenal di sini.`;
 }
 
 /**
@@ -196,26 +126,12 @@ export function takeClaim(client, environment, sha, request) {
   return tag && client.claimHolder(environment) === tag ? tag : null;
 }
 
-/** Hanya klaim sendiri yang dilepas. */
-export function dropClaim(client, environment, claim) {
-  if (client.claimHolder(environment) === claim) client.deleteClaim(environment);
-  return client.claimHolder(environment) === "none";
-}
-
 /**
  * Sakelar berisi izin sekali pakai selama `work` berjalan, lalu dikembalikan ke `false`. Keamanannya
  * tidak bergantung pada pengembalian itu: izin yang tertinggal ditolak GitHub Actions untuk commit lain,
- * run lain, atau sesudah kedaluwarsa.
+ * run lain, sesudah kedaluwarsa, atau tanpa klaimnya.
  */
 export async function withPermit(client, gate, permit, work, wait = sleep) {
-  const off = async () => {
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      client.setGate(gate, "false");
-      if (client.gate(gate) === "false") return true;
-      await wait(2_000);
-    }
-    return false;
-  };
   // Ctrl+C tidak menjalankan `finally`, jadi sakelarnya dimatikan di sini sebelum keluar.
   const interrupted = () => {
     client.setGate(gate, "false");
@@ -230,7 +146,7 @@ export async function withPermit(client, gate, permit, work, wait = sleep) {
       throw new Error(`${gate} tidak bisa diisi izin sekali pakai.`);
     return await work();
   } finally {
-    if (!(await off()))
+    if (!(await closeGate(client, gate, wait)))
       console.log(
         `PERHATIAN: ${gate} belum kembali false. Izinnya hanya untuk run ini dan mati sendiri dalam 10 menit. Ubah ke false di GitHub.`,
       );
@@ -238,7 +154,10 @@ export async function withPermit(client, gate, permit, work, wait = sleep) {
   }
 }
 
-/** Memulai tepat satu pemasangan, lalu menunggu sampai sakelar tidak dibaca lagi. */
+/**
+ * Memulai tepat satu pemasangan, lalu menunggu sampai sakelar tidak dibaca lagi. Mengembalikan tiket
+ * yang mengikat commit, permintaan, run, dan percobaannya.
+ */
 export async function start(client, environment, sha, { request, source }, wait = sleep) {
   const plan = PLANS[environment];
   const started =
@@ -250,41 +169,40 @@ export async function start(client, environment, sha, { request, source }, wait 
         )
       : client.rerunJob(source.job.id);
 
+  const ticket = { environment, sha, request, id: source?.runId ?? null };
+  ticket.attempt = source ? source.attempt + 1 : 1;
   // Jawaban yang gagal belum tentu berarti tidak mulai, jadi run-nya tetap dicari.
-  const limit = started ? START_LIMIT : UNSURE_LIMIT;
-  let id = source?.runId ?? null;
+  let limit = started ? START_LIMIT : UNSURE_LIMIT;
   for (let waited = 0; waited < limit; waited += POLL) {
     await wait(POLL);
-    if (id === null) {
+    if (ticket.id === null) {
       // Hanya run dengan nomor permintaan ini. Run terbaru bisa milik orang lain.
       const runs = client.requestRuns(request) ?? [];
       if (runs.length > 1)
         throw new Error(`Ada ${runs.length} run untuk satu permintaan. Periksa.`);
       if (runs.length === 0) continue;
-      id = runs[0];
+      ticket.id = runs[0];
     }
-    const state = client.runState(id);
-    // Sebelum percobaan barunya tercatat, GitHub masih menjawab hasil percobaan lama.
-    if (!state || (source && state.run_attempt <= source.attempt)) continue;
-    const step = client
-      .job(id, DEPLOY_JOB[environment])
-      ?.steps.find(({ name }) => name.includes(LAST_GATED_STEP[environment]));
-    if (step?.conclusion === "success" || state.status === "completed") return id;
+    const seen = observe(client, ticket);
+    if (!seen) continue;
+    limit = START_LIMIT;
+    const step = seen.job?.steps.find(({ name }) => name === LAST_GATED_STEP);
+    if (step?.conclusion === "success" || seen.run.status === "completed") return ticket;
   }
   throw new Error(
-    started
-      ? `Pemasangan belum berjalan dalam 5 menit. Periksa run ${id ?? "di tab Actions"}.`
+    limit === START_LIMIT
+      ? `Pemasangan belum berjalan dalam 10 menit. Periksa run ${ticket.id ?? "di tab Actions"}.`
       : "GitHub menolak memulai pemasangan, dan tidak ada run miliknya. Periksa tab Actions.",
   );
 }
 
 /** Hasil job pemasangannya. Run yang lulus karena job itu terlewat bukan pemasangan yang berhasil. */
-export async function finish(client, environment, id, wait = sleep) {
+export async function finish(client, ticket, wait = sleep) {
   for (let waited = 0; waited < FINISH_LIMIT; waited += POLL) {
-    const state = client.runState(id);
-    if (state?.status === "completed") {
-      const job = client.job(id, DEPLOY_JOB[environment])?.conclusion ?? "tidak terbaca";
-      return state.conclusion === "success" || job !== "success" ? job : state.conclusion;
+    const seen = observe(client, ticket);
+    if (seen?.run.status === "completed") {
+      const job = seen.job?.conclusion ?? "tidak terbaca";
+      return seen.run.conclusion === "success" || job !== "success" ? job : seen.run.conclusion;
     }
     await wait(POLL);
   }
@@ -304,22 +222,107 @@ export const evidence = (log) =>
     return found.filter(Boolean).map((match) => `${label}: ${match[1].trim()}`);
   });
 
-/** `client`, `request`, dan `wait` hanya diganti di test. */
+/** Memasang satu kali dan melaporkan hasilnya apa adanya. `true` bila berhasil dan klaimnya terlepas. */
+async function install(client, environment, sha, { source, wanted, fetchHealth, wait }) {
+  const request =
+    environment === "production"
+      ? randomUUID().replaceAll("-", "")
+      : attemptRequest(source.runId, source.attempt + 1);
+  const claim = takeClaim(client, environment, sha, request);
+  if (!claim) {
+    console.log(
+      "KURANG Rilis lain baru saja mengambil klaim, atau klaimnya tidak terbaca. Tidak ada yang dipasang.",
+    );
+    return false;
+  }
+  /** "claimed" belum memasang apa pun, "started" mungkin sudah, "released" klaimnya sudah lepas. */
+  let stage = "claimed";
+  try {
+    // Rilis lain bisa selesai di antara pemeriksaan pertama dan klaim ini.
+    const again = readiness(client, environment, sha, wanted, claim).problems;
+    const changes = await pendingChanges(client, environment, sha, fetchHealth);
+    const problem = installedProblem(changes, sha);
+    if (problem) again.push(problem);
+    for (const text of again) console.log(`KURANG ${text}`);
+    if (again.length > 0) return false;
+    const ticket = await withPermit(
+      client,
+      PLANS[environment].gate,
+      createPermit(sha, request),
+      () => {
+        stage = "started";
+        return start(client, environment, sha, { request, source }, wait);
+      },
+      wait,
+    );
+    const { id, attempt } = ticket;
+    console.log(
+      `Berjalan: https://github.com/${client.name}/actions/runs/${id}/attempts/${attempt}`,
+    );
+    const conclusion = await finish(client, ticket, wait);
+    for (const line of evidence(client.log(id, attempt))) console.log(line);
+    console.log(`Hasil: ${conclusion}`);
+    if (conclusion !== "success") {
+      console.log(
+        "Jangan Re-run. Bila Versi Worker tertulis di atas, kandidat sudah terpasang tetapi belum tervalidasi.",
+      );
+      return false;
+    }
+    const settled = await settleClaim(client, environment, sha, { fetchHealth, wait });
+    if (settled.problem) {
+      console.log(`Pemasangan berhasil, tetapi klaimnya belum dilepas: ${settled.problem}`);
+      return false;
+    }
+    stage = "released";
+    return true;
+  } finally {
+    // Yang gagal atau tidak diketahui hasilnya tetap memegang klaim, supaya tidak diulang begitu saja.
+    if (stage === "started")
+      console.log(`Klaim rilis tetap dipegang. ${recoverHelp(environment, sha)}`);
+    if (stage === "claimed" && !(await dropClaim(client, environment, claim, wait)))
+      console.log(`Klaim rilis belum terlepas. ${recoverHelp(environment, sha)}`);
+  }
+}
+
+async function recover(client, environment, sha, confirmation, options) {
+  if (!/^[0-9a-f]{40}$/.test(sha ?? "") || confirmation !== TARGETS[environment].domain) {
+    console.log(`KURANG SHA 40 karakter dan alamat persis ${TARGETS[environment].domain}.`);
+    return 1;
+  }
+  const { problem, state } = await settleClaim(client, environment, sha, options);
+  if (problem) {
+    console.log(`Klaim TIDAK dilepas. ${problem} Lihat DEPLOYMENT_STRATEGY bagian 2.`);
+    return 1;
+  }
+  console.log(
+    state === "installed"
+      ? "Klaim dilepas. Commit itu terpasang; validasi yang gagal tetap harus diselesaikan."
+      : "Klaim dilepas. Pemasangan itu tidak pernah menyentuh database atau aplikasi.",
+  );
+  return 0;
+}
+
+/** `client`, `fetchHealth`, dan `wait` hanya diganti di test. */
 export async function main(
   [action, environment, sha, confirmation],
   { client = createClient(), fetchHealth = fetch, wait = sleep } = {},
 ) {
-  if (!["check", "run"].includes(action) || !Object.hasOwn(PLANS, environment ?? "")) {
-    console.log("Pemakaian: pnpm release <check|run> <development|production> <SHA> [alamat]");
+  if (!["check", "run", "recover"].includes(action) || !Object.hasOwn(PLANS, environment ?? "")) {
+    console.log(
+      "Pemakaian: pnpm release <check|run|recover> <development|production> <SHA> [alamat]",
+    );
     return 1;
   }
+  if (action === "recover")
+    return recover(client, environment, sha, confirmation, { fetchHealth, wait });
   client.git("fetch", "--quiet", "origin");
   const wanted = action === "check" ? TARGETS[environment].domain : confirmation;
   const { problems, source } = readiness(client, environment, sha, wanted);
   if (/^[0-9a-f]{40}$/.test(sha ?? "")) {
-    const { version, migrations } = await pendingChanges(client, environment, sha, fetchHealth);
-    const live = liveProblem(version, sha);
-    if (live) problems.push(live);
+    const changes = await pendingChanges(client, environment, sha, fetchHealth);
+    const { version, migrations } = changes;
+    const problem = installedProblem(changes, sha);
+    if (problem) problems.push(problem);
     console.log(`Terpasang sekarang: ${version ?? "tidak terbaca"}`);
     if (migrations === null) console.log("Migration baru: tidak terbaca; anggap ada.");
     else console.log(`Migration baru: ${migrations.join(", ") || "tidak ada"}`);
@@ -330,57 +333,8 @@ export async function main(
   if (problems.length > 0) return 1;
   console.log("Syarat yang bisa diperiksa dari sini terpenuhi.");
   if (action === "check") return 0;
-
-  const request =
-    environment === "production"
-      ? randomUUID().replaceAll("-", "")
-      : attemptRequest(source.runId, source.attempt + 1);
-  const claim = takeClaim(client, environment, sha, request);
-  if (!claim) {
-    console.log(
-      `KURANG Rilis lain baru saja mengambil klaim, atau klaimnya tidak terbaca. Tidak ada yang dipasang. ${CLAIM_HELP(client, environment)}`,
-    );
-    return 1;
-  }
-  let keepClaim = false;
-  try {
-    // Rilis lain bisa selesai di antara pemeriksaan pertama dan klaim ini.
-    const again = readiness(client, environment, sha, wanted, claim).problems;
-    const { version } = await pendingChanges(client, environment, sha, fetchHealth);
-    const live = liveProblem(version, sha);
-    if (live) again.push(live);
-    if (again.length > 0) {
-      for (const problem of again) console.log(`KURANG ${problem}`);
-      return 1;
-    }
-    const id = await withPermit(
-      client,
-      PLANS[environment].gate,
-      createPermit(sha, request),
-      () => {
-        keepClaim = true;
-        return start(client, environment, sha, { request, source }, wait);
-      },
-      wait,
-    );
-    console.log(`Berjalan: https://github.com/${client.name}/actions/runs/${id}.`);
-    const conclusion = await finish(client, environment, id, wait);
-    for (const line of evidence(client.log(id))) console.log(line);
-    console.log(`Hasil: ${conclusion}`);
-    if (conclusion === "success") {
-      keepClaim = false;
-      return 0;
-    }
-  } finally {
-    // Yang gagal atau tidak diketahui hasilnya tetap memegang klaim, supaya tidak diulang begitu saja.
-    if (keepClaim) console.log(`Klaim rilis tetap dipegang. ${CLAIM_HELP(client, environment)}`);
-    else if (!dropClaim(client, environment, claim))
-      console.log(`Klaim rilis belum terlepas. ${CLAIM_HELP(client, environment)}`);
-  }
-  console.log(
-    "Jangan Re-run. Bila Versi Worker tertulis di atas, kandidat sudah terpasang tetapi belum tervalidasi.",
-  );
-  return 1;
+  const options = { source, wanted, fetchHealth, wait };
+  return (await install(client, environment, sha, options)) ? 0 : 1;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

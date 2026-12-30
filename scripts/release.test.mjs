@@ -1,14 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { TARGETS } from "./deploy-config.mjs";
 import { attemptRequest, permitProblem } from "./deploy-permit.mjs";
 import {
-  createClient,
-  dropClaim,
   evidence,
   finish,
-  liveProblem,
+  installedProblem,
   main,
   pendingChanges,
   readiness,
@@ -16,120 +13,20 @@ import {
   takeClaim,
   withPermit,
 } from "./release.mjs";
+import { attemptOf, ciRun, fake, hold, releaseRun, SHA, SKIPPED, steps } from "./release-fake.mjs";
+import { createClient, dropClaim } from "./release-state.mjs";
 
-const SHA = "a".repeat(40);
-const config = readFileSync(new URL("../apps/api/wrangler.jsonc", import.meta.url), "utf8");
 const noWait = async () => {};
 const domain = (name) => TARGETS[name].domain;
-const TITLE = (request) => `Rilis production ${SHA} [${request}]`;
-
-/**
- * GitHub dan Git palsu. `calls` mencatat hanya perintah yang mengubah sesuatu. Beberapa klien bisa
- * memakai satu `state`, seperti dua komputer di satu repository.
- */
-function fake(change = {}) {
-  const state = {
-    gates: { DEPLOY_STAGING: "false", DEPLOY_PRODUCTION: "false" },
-    heads: { main: SHA, development: SHA },
-    ci: { id: 10, status: "completed", conclusion: "success", run_attempt: 1 },
-    /** Run rilis production, terbaru dulu. */
-    releases: [
-      { id: 20, title: "Rilis lama", status: "completed", conclusion: "success", run_attempt: 1 },
-    ],
-    deployJob: { id: 30, status: "completed", conclusion: "skipped", steps: [] },
-    environment: "branch:main",
-    workflow: "startsWith(vars.X, format('permit:{0}:', sha))",
-    refs: {},
-    tags: 0,
-    refuse: () => false,
-    onStart: () => {},
-    ...change,
-  };
-  const calls = [];
-  const write = (label, action) => {
-    calls.push(label);
-    if (state.refuse(label)) return null;
-    return action() ?? "";
-  };
-  const field = (args, name) =>
-    args.find((arg) => arg.startsWith(`${name}=`))?.slice(name.length + 1);
-  const run = (command, args) => {
-    const text = args.join(" ");
-    if (command === "git") {
-      if (args[0] === "show") return args[1].includes(".github/") ? state.workflow : config;
-      if (args[0] === "ls-tree") return "apps/api/wrangler.jsonc\napps/api/src";
-      if (args[0] === "diff") return state.diff ?? "";
-      return "";
-    }
-    if (text.startsWith("repo view")) return "pemilik/repo\n";
-    if (text.startsWith("variable get")) return `${state.gates[args[2]]}\n`;
-    if (text.startsWith("variable set")) {
-      const value = args.at(-1);
-      return write(`${args[2]}=${value.startsWith("permit:") ? "izin" : value}`, () => {
-        state.gates[args[2]] = value;
-      });
-    }
-    if (text.startsWith("workflow run"))
-      return write("dispatch", () => state.onStart(state, field(args, "request")));
-    if (text.startsWith("run rerun"))
-      return write(`rerun ${args.at(-1)}`, () => state.onStart(state));
-    if (text.startsWith("run view")) return state.log ?? "";
-    if (args[1] === "-X") {
-      const path = args[3];
-      if (path.endsWith("git/tags")) {
-        state.tags += 1;
-        return `tag${state.tags}\n`;
-      }
-      if (args[2] === "POST")
-        // Seperti GitHub: ref yang sudah ada ditolak, dan yang berhasil hanya satu.
-        return write("klaim", () => {
-          const ref = field(args, "ref");
-          if (state.refs[ref]) return null;
-          state.refs[ref] = field(args, "sha");
-          return ref;
-        });
-      return write("lepas", () => {
-        delete state.refs[path.replace("repos/pemilik/repo/git/", "")];
-      });
-    }
-    const [, path, , filter] = args;
-    if (path.includes("matching-refs"))
-      return state.refs[path.replace("repos/pemilik/repo/git/matching-refs/", "refs/")] ?? "none";
-    if (path.includes("deployment-branch-policies")) return state.environment;
-    if (path.includes("/branches/")) return state.heads[path.split("/").at(-1)];
-    if (path.includes("/jobs")) return JSON.stringify(state.deployJob);
-    const found = path.match(/actions\/runs\/(\d+)$/);
-    if (found)
-      return JSON.stringify(
-        [state.ci, ...state.releases].find(({ id }) => id === Number(found[1])) ?? null,
-      );
-    if (path.includes("deploy-production.yml")) {
-      const wanted = filter.match(/endswith\("(.+?)"\)/)?.[1];
-      if (!wanted) return JSON.stringify(state.releases[0]);
-      return JSON.stringify(
-        state.releases.filter(({ title }) => title.endsWith(wanted)).map(({ id }) => id),
-      );
-    }
-    if (path.includes("ci.yml"))
-      return filter.includes("{id") ? JSON.stringify(state.ci) : state.ci.conclusion;
-    throw new Error(`Tidak dikenal: ${text}`);
-  };
-  return { client: createClient(run), run, state, calls };
-}
-const PASSED = [{ name: "Run node scripts/check-release.mjs", conclusion: "success" }];
 const CLAIM = "refs/tags/deploy-claim/production";
+const LIVE = SHA.slice(0, 7);
 /** Run milik permintaan itu muncul dan selesai dengan hasil tertentu. */
 const releasing =
   (conclusion, id = 21) =>
-  (current, request) => {
-    current.releases.unshift({
-      id,
-      title: TITLE(request),
-      status: "completed",
-      conclusion,
-      run_attempt: 1,
-    });
-    current.deployJob = { id: 31, status: "completed", conclusion, steps: PASSED };
+  (state, request) => {
+    const failed = conclusion === "success" ? "" : "smoke:web";
+    state.runs.unshift(releaseRun(id, request, attemptOf(conclusion, steps("production", failed))));
+    state.version = LIVE;
   };
 const problemsOf = (change, environment, sha = SHA, confirmation = domain(environment)) =>
   readiness(fake(change).client, environment, sha, confirmation).problems;
@@ -158,51 +55,70 @@ for (const environment of ["development", "production"]) {
   });
 }
 
-test("ditolak bila klaim dipegang orang lain, atau workflow-nya belum mengenal izin", () => {
+test("ditolak bila klaim dipegang orang lain, atau workflow-nya belum memeriksa klaim", () => {
   for (const environment of ["development", "production"]) {
     const refs = { [`refs/tags/deploy-claim/${environment}`]: "tag9" };
     assert.match(problemsOf({ refs }, environment).join(), /memegang klaim/);
-    assert.match(
-      problemsOf({ workflow: "vars.X == 'true'" }, environment).join(),
-      /langkah manual/,
-    );
+    const workflow = "vars.X == 'true' || startsWith(vars.X, format('permit:{0}:', sha))";
+    assert.match(problemsOf({ workflow }, environment).join(), /belum memeriksa/);
   }
 });
 
 test("production: ditolak bila ada rilis berjalan, CI gagal, atau Environment terbuka", () => {
-  const releases = [{ id: 20, title: "", status: "in_progress", conclusion: null, run_attempt: 1 }];
-  assert.match(problemsOf({ releases }, "production").join(), /Ada rilis lain/);
-  const ci = { id: 10, status: "completed", conclusion: "failure", run_attempt: 1 };
-  assert.match(problemsOf({ ci }, "production").join(), /CI commit itu di main/);
+  const running = attemptOf(null, [], "in_progress");
+  const done = attemptOf("success", steps("production"));
+  // Run lama yang diulang tidak menjadi run terbaru, tetapi tetap sedang berjalan.
+  for (const runs of [
+    [releaseRun(20, "lama", running)],
+    [releaseRun(20, "baru", done), releaseRun(19, "lama", done, running)],
+  ])
+    assert.match(problemsOf({ runs }, "production").join(), /Ada run lain/);
+  assert.match(problemsOf({ mainCi: "failure" }, "production").join(), /CI commit itu di main/);
   assert.match(problemsOf({ environment: "" }, "production").join(), /Environment production/);
 });
 
 test("development: ditolak bila CI belum lulus atau commit itu sudah dipasang", () => {
-  const ci = { id: 10, status: "in_progress", conclusion: null, run_attempt: 1 };
-  assert.match(problemsOf({ ci }, "development").join(), /belum lulus/);
+  const running = [ciRun(attemptOf(null, [], "in_progress"))];
+  assert.match(problemsOf({ runs: running }, "development").join(), /belum lulus/);
   for (const conclusion of ["success", "failure", null]) {
-    const deployJob = { id: 30, status: "completed", conclusion, steps: [] };
-    assert.match(problemsOf({ deployJob }, "development").join(), /Jangan diulang/);
+    const runs = [ciRun(attemptOf(conclusion, steps("development")))];
+    assert.match(problemsOf({ runs }, "development").join(), /Jangan diulang/);
   }
 });
 
 test("development: hanya job yang terlewat, dan hasil percobaan lama tidak dianggap baru", async () => {
-  const { client, state, calls } = fake({
-    onStart: (current) => {
-      current.deployJob.steps = [
-        { name: "Run node scripts/check-target.mjs development", conclusion: "success" },
-      ];
-    },
-  });
+  const { client, state, calls } = fake({ runs: [ciRun(SKIPPED)] });
   const { source } = readiness(client, "development", SHA, domain("development"));
+  const request = attemptRequest(10, 2);
+  const running = attemptOf(null, steps("development", "pnpm build", null), "in_progress");
   let polls = 0;
   const wait = async () => {
     polls += 1;
-    if (polls === 3) state.ci = { ...state.ci, status: "in_progress", run_attempt: 2 };
+    if (polls === 3) state.runs[0].attempts.push(running);
+    if (polls === 5) running.job.steps = steps("development", " d1 migrations ", null);
   };
-  assert.equal(await start(client, "development", SHA, { source }, wait), 10);
-  assert.equal(polls, 3);
-  assert.deepEqual(calls, ["rerun 30"]);
+  const ticket = await start(client, "development", SHA, { request, source }, wait);
+  assert.deepEqual([ticket.id, ticket.attempt, ticket.sha, ticket.request], [10, 2, SHA, request]);
+  assert.equal(polls, 5);
+  assert.deepEqual(calls, ["rerun 1001"]);
+});
+
+test("rerun saat dipantau: hasil percobaan lain tidak pernah dilaporkan", async () => {
+  const running = attemptOf(null, [], "in_progress");
+  const { client, state } = fake({ runs: [ciRun(SKIPPED, running)] });
+  const request = attemptRequest(10, 2);
+  const ticket = { environment: "development", sha: SHA, request, id: 10, attempt: 2 };
+  const rerun = async () => {
+    const success = attemptOf("success", steps("development"));
+    state.runs[0].attempts = [SKIPPED, attemptOf("cancelled", []), success];
+  };
+  await assert.rejects(finish(client, ticket, rerun), /sudah diulang/);
+  // Rerun orang lain sudah menghabiskan nomor percobaan sebelum permintaan ini tercatat.
+  const source = { runId: 10, attempt: 1, job: { id: 1001 } };
+  await assert.rejects(
+    start(client, "development", SHA, { request, source }, noWait),
+    /sudah diulang/,
+  );
 });
 
 test("proses mati paksa: izin yang tertinggal tidak bisa memasang commit, run, atau waktu lain", async () => {
@@ -254,17 +170,17 @@ test("Ctrl+C mematikan sakelar sebelum keluar", async (t) => {
   assert.equal(process.listenerCount("SIGINT"), before);
 });
 
-test("klaim: dari dua komputer hanya satu yang berhasil, dan hanya pemiliknya yang bisa melepas", () => {
+test("klaim: dari dua komputer hanya satu yang berhasil, dan hanya pemiliknya yang bisa melepas", async () => {
   const { client, run, state } = fake();
   const other = createClient(run);
-  const mine = takeClaim(client, "production", SHA, "satu");
+  const mine = takeClaim(client, "production", SHA, "aaa");
   assert.ok(mine);
-  assert.equal(takeClaim(other, "production", SHA, "dua"), null);
-  assert.equal(dropClaim(other, "production", "tag2"), false);
+  assert.equal(takeClaim(other, "production", SHA, "bbb"), null);
+  assert.equal(await dropClaim(other, "production", "tag2", noWait), false);
   assert.equal(state.refs[CLAIM], mine);
-  assert.ok(takeClaim(other, "development", SHA, "tiga"));
-  assert.equal(dropClaim(client, "production", mine), true);
-  assert.ok(takeClaim(other, "production", SHA, "empat"));
+  assert.ok(takeClaim(other, "development", SHA, "ccc"));
+  assert.equal(await dropClaim(client, "production", mine, noWait), true);
+  assert.ok(takeClaim(other, "production", SHA, "ddd"));
 });
 
 test("klaim: jawaban yang hilang di jalan tetap dikenali sebagai milik sendiri", () => {
@@ -278,19 +194,19 @@ test("klaim: jawaban yang hilang di jalan tetap dikenali sebagai milik sendiri",
 });
 
 test("run orang lain yang lebih baru tidak pernah dianggap milik permintaan ini", async () => {
-  const foreign = { title: TITLE("manual"), status: "completed", conclusion: "success" };
   const { client, state } = fake();
+  const done = attemptOf("success", steps("production"));
   let polls = 0;
   const wait = async () => {
     polls += 1;
-    if (polls === 1) state.releases.unshift({ ...foreign, id: 98, run_attempt: 1 });
+    if (polls === 1) state.runs.unshift(releaseRun(98, "lain", done));
     if (polls === 3) {
       releasing("failure", 97)(state, "milikku");
-      state.releases.unshift({ ...foreign, id: 99, run_attempt: 1 });
+      state.runs.unshift(releaseRun(99, "lain", done));
     }
   };
-  const id = await start(client, "production", SHA, { request: "milikku" }, wait);
-  assert.deepEqual([id, polls], [97, 3]);
+  const ticket = await start(client, "production", SHA, { request: "milikku" }, wait);
+  assert.deepEqual([ticket.id, ticket.attempt, polls], [97, 1, 3]);
   await assert.rejects(
     start(client, "production", SHA, { request: "tidak-pernah-muncul" }, noWait),
     /belum berjalan/,
@@ -305,7 +221,8 @@ test("run orang lain yang lebih baru tidak pernah dianggap milik permintaan ini"
 test("dispatch yang jawabannya hilang tetap dicari run-nya, dan yang ditolak berhenti", async () => {
   const lost = fake({ refuse: (label) => label === "dispatch" });
   releasing("success")(lost.state, "satu");
-  assert.equal(await start(lost.client, "production", SHA, { request: "satu" }, noWait), 21);
+  const ticket = await start(lost.client, "production", SHA, { request: "satu" }, noWait);
+  assert.equal(ticket.id, 21);
   await assert.rejects(
     start(lost.client, "production", SHA, { request: "dua" }, noWait),
     /menolak memulai/,
@@ -313,42 +230,42 @@ test("dispatch yang jawabannya hilang tetap dicari run-nya, dan yang ditolak ber
 });
 
 test("hasil diambil dari job pemasangannya: run yang lulus karena job terlewat bukan keberhasilan", async () => {
-  const { client, state } = fake();
-  assert.equal(await finish(client, "development", 10, noWait), "skipped");
-  state.deployJob.conclusion = "success";
-  assert.equal(await finish(client, "development", 10, noWait), "success");
-  state.ci.conclusion = "failure";
-  assert.equal(await finish(client, "development", 10, noWait), "failure");
+  const ticket = { environment: "development", sha: SHA, request: "10-1", id: 10, attempt: 1 };
+  const result = (attempt) => finish(fake({ runs: [ciRun(attempt)] }).client, ticket, noWait);
+  const success = attemptOf("success", steps("development"));
+  assert.equal(await result(SKIPPED), "skipped");
+  assert.equal(await result(success), "success");
+  assert.equal(await result({ ...success, conclusion: "failure" }), "failure");
+  assert.equal(await result({ ...success, job: null }), "tidak terbaca");
 });
 
-test("commit yang sudah melayani tidak dipasang ulang", () => {
-  assert.match(liveProblem("aaaaaaa", SHA) ?? "", /sudah terpasang/);
-  assert.equal(liveProblem("bbbbbbb", SHA), null);
-  assert.equal(liveProblem(null, SHA), null);
+test("tanpa versi terpasang yang pasti, pemasangan dihentikan", () => {
+  const problem = (version, migrations = []) => installedProblem({ version, migrations }, SHA);
+  assert.equal(problem("bbbbbbb"), null);
+  assert.match(problem(LIVE), /sudah terpasang/);
+  assert.match(problem(null), /tidak bisa dipastikan/);
+  assert.match(problem("bbbbbbb", null), /bukan commit yang dikenal/);
 });
 
 test("migration baru dibaca dari versi yang sedang melayani; yang tak terbaca tidak dianggap kosong", async () => {
-  const { client } = fake({ diff: "database/migrations/0016_contoh.sql" });
-  const answer = (version) => async () => Response.json({ data: { version } });
-  assert.deepEqual(await pendingChanges(client, "production", SHA, answer("1234567")), {
-    version: "1234567",
-    migrations: ["database/migrations/0016_contoh.sql"],
-  });
-  for (const request of [answer("dev"), async () => Promise.reject(new Error("putus"))])
-    assert.deepEqual(await pendingChanges(client, "production", SHA, request), {
-      version: null,
-      migrations: null,
-    });
+  const read = (change) => {
+    const { client, fetchHealth } = fake(change);
+    return pendingChanges(client, "production", SHA, fetchHealth("production"));
+  };
+  const diff = "database/migrations/0016_contoh.sql";
+  assert.deepEqual(await read({ diff }), { version: "1234567", migrations: [diff] });
+  assert.deepEqual(await read({ diff: null }), { version: "1234567", migrations: null });
+  assert.deepEqual(await read({ version: null }), { version: null, migrations: null });
 });
 
 test("menunggu selesai, dan bukti log tidak memuat baris lain", async () => {
-  const { client, state } = fake();
-  state.releases[0].status = "in_progress";
+  const running = attemptOf(null, [], "in_progress");
+  const { client, state } = fake({ runs: [releaseRun(20, "satu", running)] });
   const wait = async () => {
-    Object.assign(state.releases[0], { status: "completed", conclusion: "failure" });
-    state.deployJob.conclusion = "failure";
+    state.runs[0].attempts[0] = attemptOf("failure", steps("production", "smoke:web"));
   };
-  assert.equal(await finish(client, "production", 20, wait), "failure");
+  const ticket = { environment: "production", sha: SHA, request: "satu", id: 20, attempt: 1 };
+  assert.equal(await finish(client, ticket, wait), "failure");
   const log = [
     "2026-01-01T00:00:00Z ⚠️ The current bookmark is '000000ab-0001'",
     "2026-01-01T00:00:01Z   `wrangler d1 time-travel restore DB --bookmark=000000ab-0001`",
@@ -368,12 +285,11 @@ test("menunggu selesai, dan bukti log tidak memuat baris lain", async () => {
 });
 
 /** Menjalankan perintah utuh terhadap GitHub palsu. Tidak ada jaringan dan tidak ada jeda. */
-async function command(t, args, change, version = "1234567", shared = fake(change)) {
+async function command(t, args, change, shared = fake(change)) {
   const lines = [];
   t.mock.method(console, "log", (line) => lines.push(line));
   const { client, state, calls } = shared;
-  const fetchHealth = async () =>
-    Response.json({ data: { version: typeof version === "function" ? version() : version } });
+  const fetchHealth = shared.fetchHealth(args[1]);
   const code = await main(args, { client, fetchHealth, wait: noWait }).finally(() =>
     t.mock.restoreAll(),
   );
@@ -383,21 +299,24 @@ for (const environment of ["development", "production"]) {
   test(`${environment}: perintah check tidak pernah mengubah apa pun`, async (t) => {
     const ready = await command(t, ["check", environment, SHA]);
     assert.deepEqual([ready.code, ready.calls], [0, []]);
-    const live = await command(t, ["check", environment, SHA], {}, "aaaaaaa");
+    const live = await command(t, ["check", environment, SHA], { version: LIVE });
     assert.deepEqual([live.code, live.calls], [1, []]);
     assert.match(live.output, /KURANG Commit ini sudah terpasang/);
   });
 
-  test(`${environment}: perintah run berhenti sebelum sakelar bila ada yang kurang`, async (t) => {
+  test(`${environment}: perintah run berhenti sebelum klaim bila ada yang kurang`, async (t) => {
     const heads = { main: "b".repeat(40), development: "b".repeat(40) };
+    const full = ["run", environment, SHA, domain(environment)];
     const cases = [
       [["run", environment, SHA], {}],
       [["run", environment, SHA, "alamat-lain"], {}],
-      [["run", environment, SHA, domain(environment)], { heads }],
-      [["run", environment, SHA, domain(environment)], {}, "aaaaaaa"],
+      [full, { heads }],
+      [full, { version: LIVE }],
+      [full, { version: null }],
+      [full, { diff: null }],
     ];
-    for (const [args, change, version] of cases) {
-      const { code, calls } = await command(t, args, change, version);
+    for (const [args, change] of cases) {
+      const { code, calls } = await command(t, args, change);
       assert.deepEqual([code, calls], [1, []]);
     }
   });
@@ -412,6 +331,7 @@ test("perintah yang tidak dikenal hanya menampilkan cara pakai", async (t) => {
 });
 
 const RUN = ["run", "production", SHA, domain("production")];
+const STEPS = ["klaim", "DEPLOY_PRODUCTION=izin", "dispatch", "DEPLOY_PRODUCTION=false"];
 
 test("perintah run production: klaim, izin, satu dispatch, sakelar mati, hasil apa adanya", async (t) => {
   for (const conclusion of ["success", "failure"]) {
@@ -420,41 +340,59 @@ test("perintah run production: klaim, izin, satu dispatch, sakelar mati, hasil a
       onStart: (current, sent) => {
         request = sent;
         assert.equal(permitProblem(current.gates.DEPLOY_PRODUCTION, SHA, sent), null);
+        assert.match(current.tags[current.refs[CLAIM]], new RegExp(`^commit ${SHA} ${sent} `));
         releasing(conclusion)(current, sent);
       },
-      log: "2026-01-01T00:00:04Z Current Version ID: 5db81f8d-497b",
+      log: { 1: "2026-01-01T00:00:04Z Current Version ID: 5db81f8d-497b" },
     });
     assert.match(request, /^[0-9a-f]{32}$/);
     assert.equal(code, conclusion === "success" ? 0 : 1);
-    const steps = ["klaim", "DEPLOY_PRODUCTION=izin", "dispatch", "DEPLOY_PRODUCTION=false"];
+    assert.deepEqual(calls.slice(0, 4), STEPS);
     // Yang gagal tetap memegang klaim, supaya tidak diulang sebelum penyebabnya diketahui.
-    assert.deepEqual(calls, conclusion === "success" ? [...steps, "lepas"] : steps);
+    assert.equal(calls.includes("lepas"), conclusion === "success");
     assert.equal(CLAIM in state.refs, conclusion === "failure");
     assert.equal(state.gates.DEPLOY_PRODUCTION, "false");
     assert.match(output, new RegExp(`Hasil: ${conclusion}`));
     assert.match(output, /Versi Worker: 5db81f8d-497b/);
-    assert.equal(/Jangan Re-run/.test(output), conclusion === "failure");
+    assert.equal(/pnpm release recover production/.test(output), conclusion === "failure");
+  }
+});
+
+test("run yang berhasil tetapi versinya tidak cocok tetap memegang klaim", async (t) => {
+  for (const version of ["1234567", null]) {
+    const { code, output, state } = await command(t, RUN, {
+      onStart: (current, sent) => {
+        releasing("success")(current, sent);
+        current.version = version;
+      },
+    });
+    assert.equal(code, 1);
+    assert.match(output, /klaimnya belum dilepas/);
+    assert.ok(state.refs[CLAIM]);
   }
 });
 
 test("perintah run development: izinnya untuk percobaan run berikutnya, lalu klaim dilepas", async (t) => {
   const args = ["run", "development", SHA, domain("development")];
-  const { code, state, calls } = await command(t, args, {
+  const { code, state, calls, output } = await command(t, args, {
     onStart: (current) => {
       const gate = current.gates.DEPLOY_STAGING;
       assert.equal(permitProblem(gate, SHA, attemptRequest(10, 2)), null);
-      current.ci = { ...current.ci, run_attempt: 2 };
-      current.deployJob = { ...current.deployJob, conclusion: "success", steps: [] };
+      current.runs[0].attempts = [SKIPPED, attemptOf("success", steps("development"))];
+      current.version = LIVE;
     },
+    log: { 2: "2026-01-01T00:00:04Z Current Version ID: 5db81f8d-497b" },
   });
   assert.equal(code, 0);
-  assert.deepEqual(calls, [
+  assert.deepEqual(calls.slice(0, 4), [
     "klaim",
     "DEPLOY_STAGING=izin",
-    "rerun 30",
+    "rerun 1001",
     "DEPLOY_STAGING=false",
-    "lepas",
   ]);
+  assert.equal(calls.at(-1), "lepas");
+  assert.match(output, /runs\/10\/attempts\/2/);
+  assert.match(output, /5db81f8d-497b/);
   assert.deepEqual(state.refs, {});
 });
 
@@ -467,7 +405,7 @@ test("dua perintah run bersamaan hanya menghasilkan satu dispatch", async (t) =>
     takeClaim(first.client, "production", SHA, "pertama");
     return original(...args);
   };
-  const rival = await command(t, RUN, {}, "1234567", second);
+  const rival = await command(t, RUN, {}, second);
   assert.equal(rival.code, 1);
   assert.match(rival.output, /baru saja mengambil klaim/);
   assert.equal(first.calls.includes("dispatch"), false);
@@ -475,18 +413,24 @@ test("dua perintah run bersamaan hanya menghasilkan satu dispatch", async (t) =>
   assert.ok(first.state.refs[CLAIM]);
 });
 
-test("rilis lain yang selesai tepat sebelum klaim membatalkan permintaan ini", async (t) => {
-  const versions = ["1234567", "aaaaaaa"];
-  const { code, calls, output, state } = await command(t, RUN, {}, () => versions.shift());
-  assert.equal(code, 1);
-  assert.deepEqual(calls, ["klaim", "lepas"]);
-  assert.match(output, /sudah terpasang/);
-  assert.deepEqual(state.refs, {});
+test("sesudah klaim: versi yang berubah atau tak terbaca membatalkan permintaan ini", async (t) => {
+  for (const [second, message] of [
+    [LIVE, /sudah terpasang/],
+    [null, /tidak bisa dipastikan/],
+  ]) {
+    const versions = ["1234567", second];
+    const change = { version: () => versions.shift() };
+    const { code, calls, output, state } = await command(t, RUN, change);
+    assert.equal(code, 1);
+    assert.deepEqual(calls, ["klaim", "DEPLOY_PRODUCTION=false", "lepas"]);
+    assert.match(output, message);
+    assert.deepEqual(state.refs, {});
+  }
 });
 
-test("sakelar yang tidak bisa diisi melepas klaim; yang tidak bisa dimatikan dilaporkan", async (t) => {
+test("sakelar yang tidak bisa diisi melepas klaim; yang tidak bisa dimatikan menahannya", async (t) => {
   const blocked = fake({ refuse: (label) => label === "DEPLOY_PRODUCTION=izin" });
-  await assert.rejects(command(t, RUN, {}, "1234567", blocked), /tidak bisa diisi/);
+  await assert.rejects(command(t, RUN, {}, blocked), /tidak bisa diisi/);
   assert.equal(blocked.calls.includes("dispatch"), false);
   assert.deepEqual(blocked.state.refs, {});
 
@@ -494,7 +438,32 @@ test("sakelar yang tidak bisa diisi melepas klaim; yang tidak bisa dimatikan dil
     onStart: releasing("success"),
     refuse: (label) => label === "DEPLOY_PRODUCTION=false",
   });
+  assert.equal(stuck.code, 1);
   assert.match(stuck.output, /PERHATIAN: DEPLOY_PRODUCTION belum kembali false/);
-  assert.equal(stuck.calls.filter((call) => call === "DEPLOY_PRODUCTION=false").length, 5);
+  assert.equal(stuck.calls.includes("lepas"), false);
+  assert.ok(stuck.state.refs[CLAIM]);
   assert.notEqual(stuck.state.gates.DEPLOY_PRODUCTION, "true");
+});
+
+test("perintah recover: tidak pernah memasang, dan butuh SHA serta alamat yang tepat", async (t) => {
+  const request = "0".repeat(32);
+  const held = (args) => {
+    const github = fake();
+    hold(github.state, "production", request);
+    releasing("failure")(github.state, request);
+    return command(t, ["recover", "production", ...args], {}, github);
+  };
+  const done = await held([SHA, domain("production")]);
+  assert.equal(done.code, 0);
+  assert.match(done.output, /validasi yang gagal/);
+  assert.deepEqual([...new Set(done.calls)], ["DEPLOY_PRODUCTION=false", "lepas"]);
+  for (const args of [
+    [SHA],
+    [SHA, domain("development")],
+    [LIVE, domain("production")],
+    ["b".repeat(40), domain("production")],
+  ]) {
+    const { code, calls } = await held(args);
+    assert.deepEqual([code, calls], [1, []]);
+  }
 });

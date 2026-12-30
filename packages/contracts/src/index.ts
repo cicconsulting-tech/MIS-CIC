@@ -3,6 +3,7 @@ import "./zod-config";
 export * from "./account-import";
 export * from "./audit";
 export * from "./auth";
+export * from "./bulk-operations";
 export * from "./client-followups";
 export * from "./client-import";
 export * from "./client-stages";

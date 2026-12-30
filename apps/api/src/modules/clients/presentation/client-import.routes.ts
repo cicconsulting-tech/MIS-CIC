@@ -22,7 +22,7 @@ export function createClientImportRoutes(
     "/",
     requires("clients.manage"),
     sameActor,
-    requireBulkData("klien"),
+    requireBulkData("import", "klien"),
     validate("json", clientImportRequestSchema),
     async (c) =>
       c.json({ data: await services(c.env).importClients(c.get("actor"), c.req.valid("json")) }),

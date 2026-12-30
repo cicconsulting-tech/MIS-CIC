@@ -3,10 +3,11 @@ import { useState } from "react";
 import { useLocation, useParams } from "react-router";
 import { Button } from "@/components/atoms/Button";
 import { PageHeader } from "@/components/molecules/PageHeader";
+import { useBulkOperation } from "@/lib/import/use-bulk-operation";
 import { useListParams } from "@/lib/list-params";
 import { useAccountNavigate, useAuthorizationKey, useRecoveryKey } from "@/session/private-data";
 import { useCan } from "@/session/session";
-import { useConsultantBulkDataEnabled, useConsultants } from "./api";
+import { useConsultants } from "./api";
 import { ConsultantDetailPanel } from "./components/ConsultantDetail";
 import { ConsultantExport } from "./components/ConsultantExport";
 import { ConsultantFilters, defaultFilters } from "./components/ConsultantFilters";
@@ -39,7 +40,8 @@ function ConsultantsScreen() {
   // Formulir berisi kontak, jadi butuh izin kolom juga. API memeriksa hal yang sama.
   const canManage = can("consultants.manage", "all");
   const canAdd = canManage && seesPrivate;
-  const canUseBulkData = useConsultantBulkDataEnabled();
+  const canImport = useBulkOperation("import");
+  const canExport = useBulkOperation("export");
   const detailOf = (target: string) => ({ pathname: `/app/konsultan/${target}`, search });
 
   return (
@@ -49,10 +51,10 @@ function ConsultantsScreen() {
         description="Alumni AKBS dan kelas CORe ISEC."
         actions={
           <>
-            {canUseBulkData && authorization && can("consultants.export", "all") && (
+            {canExport && authorization && can("consultants.export", "all") && (
               <ConsultantExport key={authorization} query={withoutEmpty(query)} />
             )}
-            {canUseBulkData && authorization && canAdd && (
+            {canImport && authorization && canAdd && (
               <ConsultantImport key={`import ${authorization}`} />
             )}
             {canAdd && (

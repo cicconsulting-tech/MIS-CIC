@@ -482,7 +482,7 @@ Berlaku untuk semua tugas: test berhasil, input salah, tanpa login, peran salah,
 - **Impor (BI-04, 30 Desember 2026):** `POST /api/v1/clients/import`, hanya local dan development. Memakai engine impor bersama. Ekspor belum dibuat.
 - **Klien ganda saat bersamaan:** batch impor hanya berjalan bila klien dengan nomor WA itu masih persis yang diperiksa (ID dan nama usahanya), jadi impor lain atau penyuntingan di sela pemeriksaan dan penyimpanan membatalkannya lalu memicu pemeriksaan ulang.
 - **Aturan sementara sampai BI-01 dijawab:** semua klien masuk di Lead masuk; baris dengan `tahap_asal` lain ditolak dan tidak pernah dipindahkan diam-diam; nomor WA dan nama usaha yang sama dilewati sebagai kemungkinan duplikat; nomor WA yang sama dengan nama berbeda butuh persetujuan per baris; tanpa data keuangan; data yang ada tidak ditimpa. Yang boleh mengimpor hanya yang punya `clients.manage` dan `clients.export`, yaitu Super Admin dan Operasional.
-- **Sebelum impor production dibuka:** gerbang impor dan ekspor wajib dipisah.
+- **Gerbang impor dan ekspor terpisah**, di `packages/contracts/src/bulk-operations.ts`. Keduanya tertutup di production; membuka impor tidak membuka ekspor.
 - **Belum diputuskan:** klien impor masih dihitung "klien baru" menurut tanggal impornya.
 
 ### P4-11 Pintu masuk member · L · **risiko tertinggi**

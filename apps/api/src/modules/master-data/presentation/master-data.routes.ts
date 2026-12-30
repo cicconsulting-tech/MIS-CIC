@@ -46,7 +46,7 @@ export function createMasterDataRoutes(services: (env: Env) => MasterDataService
       "/options/import",
       canManage,
       sameActor,
-      requireBulkData("kategori"),
+      requireBulkData("import", "kategori"),
       validate("json", optionImportRequestSchema),
       async (c) =>
         c.json({ data: await services(c.env).importOptions(c.get("actor"), c.req.valid("json")) }),

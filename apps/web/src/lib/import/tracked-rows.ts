@@ -4,6 +4,7 @@ import type { ImportRow } from "./read-import";
 /** Satu baris berkas beserta keadaannya sekarang. Hanya disimpan di memori layar impor. */
 export type TrackedRow<Row> = {
   line: number;
+  code: string | null;
   /** Null bila bentuknya sudah salah di browser, jadi tidak pernah dikirim. */
   data: Row | null;
   status: "unchecked" | ImportResult["status"];
@@ -13,8 +14,8 @@ export type TrackedRow<Row> = {
 export const trackRows = <Row>(rows: readonly ImportRow<Row>[]): TrackedRow<Row>[] =>
   rows.map((row) =>
     row.status === "ready"
-      ? { line: row.line, data: row.data, status: "unchecked", issues: [] }
-      : { line: row.line, data: null, status: "failed", issues: row.issues },
+      ? { line: row.line, code: null, data: row.data, status: "unchecked", issues: [] }
+      : { line: row.line, code: null, data: null, status: "failed", issues: row.issues },
   );
 
 /** Jawaban server berurutan sama dengan baris yang dikirim. */
@@ -33,7 +34,7 @@ export function applyResults<Row>(
       column: headerOf.get(field) ?? null,
       message,
     }));
-    return { ...row, status: result.status, issues };
+    return { ...row, status: result.status, code: result.code, issues };
   });
 }
 

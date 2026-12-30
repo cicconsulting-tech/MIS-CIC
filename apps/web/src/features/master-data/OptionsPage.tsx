@@ -9,10 +9,17 @@ import { SearchInput } from "@/components/molecules/SearchField";
 import { useToast } from "@/components/molecules/Toast";
 import { ConfirmDialog } from "@/components/organisms/Dialog";
 import { Toolbar } from "@/components/organisms/Toolbar";
+import { useBulkOperation } from "@/lib/import/use-bulk-operation";
 import { useListParams } from "@/lib/list-params";
-import { ACTOR_MISMATCH_MESSAGE, isActorMismatch } from "@/session/private-data";
+import {
+  ACTOR_MISMATCH_MESSAGE,
+  isActorMismatch,
+  useAuthorizationKey,
+} from "@/session/private-data";
+import { useCan } from "@/session/session";
 import { useMoveOption, useOptions, useUpdateOption } from "./api";
 import { OptionForm } from "./components/OptionForm";
+import { OptionImport } from "./components/OptionImport";
 import { OptionTable } from "./components/OptionTable";
 import { setLabels } from "./set-labels";
 
@@ -32,6 +39,10 @@ export default function OptionsPage() {
   const filtered = params.q.trim() !== "" || params.status !== "all";
   const toggle = useUpdateOption();
   const toast = useToast();
+  const authorization = useAuthorizationKey();
+  const can = useCan();
+  const importIsOpen = useBulkOperation("import");
+  const canImport = importIsOpen && can("master-data.manage", "all");
   const [editing, setEditing] = useState<Option | "new" | null>(null);
   const [disabling, setDisabling] = useState<Option | null>(null);
 
@@ -59,10 +70,13 @@ export default function OptionsPage() {
         title="Kategori & Pilihan"
         description="Daftar pilihan yang muncul di formulir. Pilihan lama dinonaktifkan, tidak dihapus."
         actions={
-          <Button onClick={() => setEditing("new")}>
-            <Plus aria-hidden="true" className="size-4" />
-            Tambah pilihan
-          </Button>
+          <>
+            {canImport && authorization && <OptionImport key={authorization} />}
+            <Button onClick={() => setEditing("new")}>
+              <Plus aria-hidden="true" className="size-4" />
+              Tambah pilihan
+            </Button>
+          </>
         }
       />
       <Toolbar>

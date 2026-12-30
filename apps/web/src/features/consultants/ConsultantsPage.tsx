@@ -40,7 +40,8 @@ function ConsultantsScreen() {
   // Formulir berisi kontak, jadi butuh izin kolom juga. API memeriksa hal yang sama.
   const canManage = can("consultants.manage", "all");
   const canAdd = canManage && seesPrivate;
-  const canImport = useBulkOperation("import");
+  const importIsOpen = useBulkOperation("import");
+  const canImport = importIsOpen && canManage && can("consultants.private.read", "all");
   const canExport = useBulkOperation("export");
   const detailOf = (target: string) => ({ pathname: `/app/konsultan/${target}`, search });
 
@@ -54,9 +55,7 @@ function ConsultantsScreen() {
             {canExport && authorization && can("consultants.export", "all") && (
               <ConsultantExport key={authorization} query={withoutEmpty(query)} />
             )}
-            {canImport && authorization && canAdd && (
-              <ConsultantImport key={`import ${authorization}`} />
-            )}
+            {canImport && authorization && <ConsultantImport key={`import ${authorization}`} />}
             {canAdd && (
               <Button onClick={() => setAdding(authorization)}>
                 <Plus aria-hidden="true" className="size-4" />

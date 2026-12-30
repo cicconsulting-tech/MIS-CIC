@@ -2,11 +2,14 @@ import {
   type CreateUser,
   roleListSchema,
   type UpdateUser,
+  type UserImportRow,
+  userImportResponseSchema,
   userPageSchema,
   userResponseSchema,
 } from "@cic/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiSend } from "@/lib/api-client";
+import { type ImportChunk, sendChunkWith } from "@/lib/import/import-chunk";
 import {
   PRIVATE_DATA,
   useAuthorizationKey,
@@ -63,4 +66,28 @@ export function useSaveUser(id: string | null) {
       if (error) void refresh();
     },
   });
+}
+
+export function useImportUsers() {
+  const client = useQueryClient();
+  const { mutateAsync, isCurrent } = useGuardedWrite({
+    send: async ({ dryRun, take }: ImportChunk<UserImportRow>, headers) => {
+      try {
+        const { data } = await apiSend(
+          "POST",
+          "/admin/users/import",
+          { dryRun, rows: take() },
+          userImportResponseSchema,
+          headers,
+        );
+        return data;
+      } finally {
+        // Juga sesudah gagal: jawabannya bisa hilang di jalan padahal datanya tersimpan.
+        if (!dryRun) {
+          void client.invalidateQueries({ queryKey: USERS });
+        }
+      }
+    },
+  });
+  return { isCurrent, send: sendChunkWith(mutateAsync) };
 }

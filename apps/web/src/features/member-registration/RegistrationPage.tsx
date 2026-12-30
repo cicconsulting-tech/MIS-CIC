@@ -47,7 +47,6 @@ function JoinMemberForm({
   const client = useQueryClient();
   const [token, setToken] = useState("");
   const [challenge, setChallenge] = useState(0);
-  const sitekey = import.meta.env.VITE_MEMBER_TURNSTILE_SITE_KEY as string | undefined;
   const submit = useMutation({
     mutationFn: (input: Record<string, unknown>) =>
       apiSend("POST", "/public/members", input, registerMemberResponseSchema, {
@@ -97,16 +96,12 @@ function JoinMemberForm({
           Saya setuju dengan pemrosesan data sesuai teks di atas.
         </label>
       </section>
-      {sitekey ? (
-        <TurnstileWidget
-          key={challenge}
-          sitekey={sitekey}
-          onToken={setToken}
-          onRetry={() => setChallenge((value) => value + 1)}
-        />
-      ) : (
-        <p role="status">Pemeriksaan keamanan belum tersedia.</p>
-      )}
+      <TurnstileWidget
+        key={challenge}
+        sitekey={form.turnstileSiteKey}
+        onToken={setToken}
+        onRetry={() => setChallenge((value) => value + 1)}
+      />
       {submit.isError && <ErrorNotice error={submit.error} />}
       <Button type="submit" size="lg" disabled={!token || submit.isPending || submit.isSuccess}>
         {submit.isPending ? "Mengirim\u2026" : "Daftar Member"}

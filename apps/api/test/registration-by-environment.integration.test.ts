@@ -26,7 +26,20 @@ const admin: SessionActor = {
     ["registration.manage", "all"],
   ]),
 };
-const READY = { TURNSTILE_SECRET: "rahasia-uji", MEMBER_REGISTRATION_APPROVED: "true" };
+const SITE_KEY = "0x4AAAAAAAcontohcontoh00";
+const READY = {
+  MEMBER_TURNSTILE_SITE_KEY: SITE_KEY,
+  TURNSTILE_SECRET: "rahasia-uji",
+  MEMBER_REGISTRATION_APPROVED: "true",
+};
+/** Pengaturan yang belum lengkap atau tertukar. Semuanya harus menutup gerbang. */
+const INCOMPLETE: [string, Partial<typeof READY>][] = [
+  ["tanpa site key", { MEMBER_TURNSTILE_SITE_KEY: "" }],
+  ["dengan site key uji Cloudflare", { MEMBER_TURNSTILE_SITE_KEY: "1x00000000000000000000AA" }],
+  ["dengan secret di tempat site key", { TURNSTILE_SECRET: SITE_KEY }],
+  ["tanpa secret Turnstile", { TURNSTILE_SECRET: "" }],
+  ["tanpa persetujuan peluncuran", { MEMBER_REGISTRATION_APPROVED: "" }],
+];
 
 let profile: GoogleProfile;
 let turnstile: object;
@@ -102,8 +115,9 @@ async function submit(change: object = {}, settings: Settings = READY, version =
     Cookie,
   });
   const { data } = await page.json<{
-    data: { form: { consent: { version: string; body: string } } };
+    data: { form: { consent: { version: string; body: string }; turnstileSiteKey: string } };
   }>();
+  expect(data.form.turnstileSiteKey).toBe(SITE_KEY);
   expect(data.form.consent.version).toBe(version);
   expect(data.form.consent.body.includes("BUKAN PERSETUJUAN RESMI")).toBe(version === VERSION);
   return request(
@@ -214,10 +228,52 @@ describe("development", () => {
     expect(await accounts()).toEqual([]);
   });
 
-  it.each([
-    ["tanpa secret Turnstile", { MEMBER_REGISTRATION_APPROVED: "true" }],
-    ["tanpa persetujuan peluncuran", { TURNSTILE_SECRET: "rahasia-uji" }],
-  ])("%s, Super Admin tidak bisa membuka pendaftaran", async (_, settings) => {
+  it("Member yang menarik persetujuannya tidak bisa diaktifkan tanpa persetujuan baru", async () => {
+    await openGate();
+    const saved = await submit();
+    const oldSession = { Cookie: cookieOf(saved, "__Host-cic_session=") };
+    const id = (await saved.json<{ data: { id: string } }>()).data.id;
+    const change = async (action: "disable" | "enable") => {
+      const version = await env.DB.prepare(
+        "SELECT version FROM users WHERE realm = 'member'",
+      ).first("version");
+      return (
+        await request(asAdmin, ["POST", `/api/v1/members/${id}/${action}`], READY, {}, { version })
+      ).status;
+    };
+    const me = async (headers: Record<string, string>) =>
+      (await request(asVisitor, ["GET", "/api/v1/me"], READY, headers)).status;
+
+    // Dinonaktifkan tanpa penarikan: pengelola masih boleh mengaktifkan lagi, sesinya tidak kembali.
+    expect(await change("disable")).toBe(200);
+    expect(await change("enable")).toBe(200);
+    expect(await me(oldSession)).toBe(401);
+
+    expect(await change("disable")).toBe(200);
+    // Prosedur manual W1.
+    await env.DB.prepare("UPDATE consent_records SET withdrawn_at = granted_at").run();
+    expect(await change("enable")).toBe(422);
+    expect((await google()).headers.get("Location")).toContain("gagal=akun-nonaktif");
+    // Prosedur manual W2: hanya pemilik akunnya yang bisa kembali, lewat persetujuan baru.
+    await env.DB.prepare(
+      "UPDATE users SET google_sub = NULL, disabled_reason = 'persetujuan-member-belum-ada' WHERE realm = 'member'",
+    ).run();
+    expect(await change("enable")).toBe(422);
+
+    const again = await submit();
+    expect(again.status, await again.clone().text()).toBe(201);
+    await expectPortal(again);
+    expect(await me(oldSession)).toBe(401);
+    expect(
+      await env.DB.prepare(
+        "SELECT COUNT(*) AS total, SUM(withdrawn_at IS NULL) AS berlaku FROM consent_records",
+      ).first(),
+    ).toEqual({ total: 2, berlaku: 1 });
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM members").first("n")).toBe(1);
+  });
+
+  it.each(INCOMPLETE)("%s, Super Admin tidak bisa membuka pendaftaran", async (_, change) => {
+    const settings = { ...READY, ...change };
     expect((await policy(settings)).allowedConsentVersions).toEqual([]);
     expect((await openGate(settings)).status).toBe(403);
     expect((await policy(settings)).isOpen).toBe(false);
@@ -308,12 +364,14 @@ describe("pilot production", () => {
     expect(await accounts()).toEqual([]);
   });
 
-  it.each([
-    ["TURNSTILE_SECRET", { MEMBER_REGISTRATION_APPROVED: "true" }],
-    ["MEMBER_REGISTRATION_APPROVED", { TURNSTILE_SECRET: "rahasia-uji" }],
-  ])("tanpa %s tidak bisa dibuka", async (_, secrets) => {
-    const settings = { ...secrets, APP_ENV: "production", host: PRODUCTION };
+  it.each(INCOMPLETE)("%s, gerbang yang sudah terbuka pun tertutup", async (_, change) => {
+    const settings = { ...production, ...change };
     expect((await openGate(settings, PILOT)).status).toBe(403);
-    expect((await policy(settings)).isOpen).toBe(false);
+    // Terbuka saat lengkap, lalu pengaturannya hilang pada pemasangan berikutnya.
+    expect((await openGate(production, PILOT)).status).toBe(200);
+    const page = await request(asVisitor, ["GET", "/api/v1/public/registration"], settings);
+    expect(await page.json()).toEqual({ data: { isOpen: false } });
+    expect((await google(settings)).headers.get("Location")).toContain("gagal=pendaftaran-ditutup");
+    expect(await accounts()).toEqual([]);
   });
 });

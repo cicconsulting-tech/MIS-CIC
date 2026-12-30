@@ -7,6 +7,17 @@ const resultSchema = z.object({
   "error-codes": z.array(z.string()).optional(),
 });
 
+type Settings = { siteKey: string | undefined; secret: string | undefined };
+
+/**
+ * Null bila salah satu kuncinya belum ada, bukan site key Turnstile sungguhan (kunci uji Cloudflare
+ * selalu lulus), atau secret-nya tertukar ke tempat yang publik.
+ */
+export function createTurnstile({ siteKey, secret }: Settings, hostname: string) {
+  if (!siteKey || !secret || siteKey === secret || !/^0x[\w-]{16,}$/.test(siteKey)) return null;
+  return { siteKey, verify: createTurnstileVerifier(secret, hostname) };
+}
+
 export function createTurnstileVerifier(
   secret: string,
   hostname: string,

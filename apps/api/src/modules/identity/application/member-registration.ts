@@ -78,7 +78,8 @@ export interface RegistrationStore {
 type Dependencies = {
   store: RegistrationStore;
   consents: readonly Consent[];
-  verify: ((token: string) => Promise<boolean>) | null;
+  /** Null bila site key atau secret belum lengkap; pendaftaran lalu tertutup. */
+  turnstile: { siteKey: string; verify: (token: string) => Promise<boolean> } | null;
   approved: boolean;
   now: () => number;
   newId: () => string;
@@ -91,18 +92,18 @@ const replay = () =>
 const closed = () => new ForbiddenError("Pendaftaran Member sedang ditutup.");
 
 export function createMemberRegistration(deps: Dependencies) {
-  const { store, now, verify } = deps;
+  const { store, now, turnstile } = deps;
   const allowedConsentVersions = () =>
-    deps.approved && verify ? deps.consents.map(({ version }) => version) : [];
+    deps.approved && turnstile ? deps.consents.map(({ version }) => version) : [];
   const assertCanManage = (actor: Actor) => {
     if (actor.permissions.get("registration.manage") !== "all")
       throw new ForbiddenError("Anda tidak punya izin mengelola pendaftaran.");
   };
   const policyOf = async () => {
-    if (!deps.approved || !verify || deps.consents.length === 0) return null;
+    if (!deps.approved || !turnstile || deps.consents.length === 0) return null;
     const policy = await store.policy();
     const consent = deps.consents.find(({ version }) => version === policy.consentVersion);
-    return policy.isOpen && consent ? { policy, consent } : null;
+    return policy.isOpen && consent ? { policy, consent, turnstile } : null;
   };
   /** Mengapa orang ini tidak mendapat bukti pendaftaran, sebelum database ditanya. */
   const blocked = (settings: unknown, profile: GoogleProfile): MemberDoorFailure | null => {
@@ -186,14 +187,19 @@ export function createMemberRegistration(deps: Dependencies) {
         context,
         data: {
           isOpen: true,
-          form: { email: proof.email, googleName: proof.googleName, consent: settings.consent },
+          form: {
+            email: proof.email,
+            googleName: proof.googleName,
+            consent: settings.consent,
+            turnstileSiteKey: settings.turnstile.siteKey,
+          },
         },
       };
     },
 
     async prepare(token: string | undefined, context: string | undefined) {
       const settings = await policyOf();
-      if (!settings || !verify) throw closed();
+      if (!settings) throw closed();
       const proof = await read(token);
       const at = now();
       if (proof?.usedAt != null) throw replay();
@@ -208,7 +214,7 @@ export function createMemberRegistration(deps: Dependencies) {
       return async (fields: RegisterMember) => {
         let accepted: boolean;
         try {
-          accepted = await verify(fields.turnstileToken);
+          accepted = await settings.turnstile.verify(fields.turnstileToken);
         } catch {
           throw new ExternalServiceError("Pemeriksaan keamanan tidak tersedia. Coba lagi.");
         }

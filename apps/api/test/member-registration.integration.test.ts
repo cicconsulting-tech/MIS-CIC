@@ -37,7 +37,7 @@ const app = createApp({
       store: new D1MemberRegistration(bindings.DB),
       consents: [{ version: "fixture-v1", body: "Teks persetujuan sintetis." }],
       approved,
-      verify: () => challenge(),
+      turnstile: { siteKey: "0xfixture", verify: () => challenge() },
       now: () => clock,
       newId: uuidV7,
       userAgent: null,

@@ -30,14 +30,15 @@ Siapa yang bisa melihat
 Staf CORe ISEC Consulting menurut perannya. Pengelola teknis bisa membuka database untuk pemeliharaan dan untuk mengerjakan permintaan Anda. Member lain tidak bisa melihat data Anda di aplikasi.
 
 Tempat dan masa simpan
-Data disimpan di layanan Cloudflare, yang dapat berada di luar Indonesia. Masuk ke aplikasi memakai Google, dan pemeriksaan keamanan formulir memakai Cloudflare Turnstile. Kami juga membuat salinan cadangan. Belum ada penghapusan otomatis: data disimpan sampai Anda meminta penghapusan.
+Data disimpan di layanan Cloudflare, yang dapat berada di luar Indonesia. Masuk ke aplikasi memakai Google, dan pemeriksaan keamanan formulir memakai Cloudflare Turnstile. Kami juga membuat salinan cadangan.
+Kami belum menetapkan berapa lama data dan salinan cadangan disimpan, dan belum ada penghapusan otomatis. Keduanya disimpan sampai kami menghapusnya secara manual, atas permintaan Anda atau keputusan kami.
 
 Hak Anda
-Ikut serta bersifat sukarela. Anda bisa melihat dan memperbaiki profil Anda di portal. Untuk menarik persetujuan ini, atau meminta data lain diperbaiki atau dihapus, hubungi pihak CORe ISEC Consulting yang mengundang Anda. Permintaan dikerjakan secara manual oleh tim kami.
+Ikut serta bersifat sukarela. Anda bisa melihat dan memperbaiki profil Anda di portal. Untuk menarik persetujuan ini, atau meminta data lain diperbaiki atau dihapus, hubungi pihak CORe ISEC Consulting yang mengundang Anda ke uji coba ini. Permintaan dikerjakan secara manual oleh tim kami.
 
-Bila persetujuan ditarik, akun Anda dinonaktifkan dan Anda dikeluarkan dari semua perangkat. Data yang sudah tersimpan tidak terhapus kecuali Anda juga memintanya.
+Bila persetujuan ditarik, akun Anda dinonaktifkan dan Anda dikeluarkan dari semua perangkat. Akun itu tidak bisa diaktifkan lagi tanpa persetujuan baru dari Anda. Data yang sudah tersimpan tidak terhapus kecuali Anda juga memintanya.
 
-Bila Anda meminta penghapusan, identitas, kontak, profil usaha, dan isian pengajuan Anda dihapus atau diganti sehingga tidak lagi menunjukkan Anda. Yang tetap disimpan: bukti persetujuan, catatan aktivitas, dan riwayat layanan, tanpa nama dan kontak Anda. Salinan cadangan yang sudah dibuat masih bisa memuat data lama sampai salinan itu dihapus.
+Bila Anda meminta penghapusan, identitas, kontak, profil usaha, dan isian pengajuan Anda dihapus atau diganti sehingga tidak lagi menunjukkan Anda. Yang tetap disimpan: bukti persetujuan, catatan aktivitas, dan riwayat layanan, tanpa nama dan kontak Anda. Salinan cadangan yang sudah dibuat masih bisa memuat data lama sampai salinan itu kami hapus.
 
 Saran
 Selama uji coba, jangan mengisi nomor identitas, nomor rekening, atau kata sandi.`,
@@ -57,6 +58,8 @@ const registrationForm = z.strictObject({
   email: z.string(),
   googleName: memberNameSchema.nullable(),
   consent: z.strictObject({ version: z.string(), body: z.string() }),
+  /** Kunci publik widget, dari pengaturan server yang sama dengan gerbangnya. */
+  turnstileSiteKey: z.string().min(1),
 });
 export const publicRegistrationResponseSchema = z.object({
   data: z.discriminatedUnion("isOpen", [

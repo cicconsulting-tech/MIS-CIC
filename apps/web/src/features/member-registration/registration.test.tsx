@@ -1,9 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { denied, openApp } from "../../../test/render-app";
-
-afterEach(() => vi.unstubAllEnvs());
 
 describe("pendaftaran Member", () => {
   it("menampilkan pesan memuat yang sesuai ketika kedua jawaban belum tiba", async () => {
@@ -37,9 +35,13 @@ describe("pendaftaran Member", () => {
   });
 
   it("mengirim formulir tanpa identitas Google dari browser, setelah menyetujui consent", async () => {
-    vi.stubEnv("VITE_MEMBER_TURNSTILE_SITE_KEY", "fixture-widget");
+    const sitekeys: string[] = [];
     vi.stubGlobal("turnstile", {
-      render: (_element: HTMLElement, options: { callback: (token: string) => void }) => {
+      render: (
+        _element: HTMLElement,
+        options: { sitekey: string; callback: (token: string) => void },
+      ) => {
+        sitekeys.push(options.sitekey);
         options.callback("fixture-token");
         return "fixture-id";
       },
@@ -57,6 +59,7 @@ describe("pendaftaran Member", () => {
                 email: "fixture@example.test",
                 googleName: null,
                 consent: { version: "v1", body: "Persetujuan sintetis." },
+                turnstileSiteKey: "0xkunci-dari-server",
               },
             },
           },
@@ -65,6 +68,7 @@ describe("pendaftaran Member", () => {
       "POST /api/v1/public/members": () => denied(403, "FORBIDDEN", "Pemeriksaan keamanan gagal."),
     });
     expect((await screen.findByLabelText("Email Google")).hasAttribute("readonly")).toBe(true);
+    expect(new Set(sitekeys)).toEqual(new Set(["0xkunci-dari-server"]));
     const consent = screen.getByRole("checkbox");
     expect((consent as HTMLInputElement).checked).toBe(false);
     await user.type(screen.getByLabelText("Nama lengkap"), "Gita Contoh");

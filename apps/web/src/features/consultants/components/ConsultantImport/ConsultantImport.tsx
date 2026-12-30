@@ -2,20 +2,28 @@ import {
   CONSULTANT_IMPORT_CHUNK,
   CONSULTANT_IMPORT_COLUMNS,
   type ConsultantImportRow,
+  importTemplate,
 } from "@cic/contracts";
 import { Upload } from "lucide-react";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/atoms/Button";
 import { Dialog } from "@/components/organisms/Dialog";
 import { ApiError } from "@/lib/api-client";
+import { downloadCsv } from "@/lib/csv/csv-download";
+import { MAX_IMPORT_CHARACTERS } from "@/lib/import/read-import";
+import {
+  applyResults,
+  countOf,
+  type TrackedRow as ImportedRow,
+  trackRows,
+} from "@/lib/import/tracked-rows";
 import { useImportConsultants } from "../../api";
-import { downloadCsv } from "../../csv-download";
-import { MAX_IMPORT_CHARACTERS, previewConsultantImport } from "../../import/consultant-import";
-import { applyResults, countOf, type TrackedRow, trackRows } from "./import-rows";
+import { previewConsultantImport } from "../../import/consultant-import";
 
 /** Daftar perbaikan dipotong supaya dialog tetap ringan untuk berkas yang seluruhnya salah. */
 const SHOWN_ISSUES = 100;
-const TEMPLATE = `\uFEFF${CONSULTANT_IMPORT_COLUMNS.map(({ header }) => header).join(",")}\r\n`;
+const TEMPLATE = importTemplate(CONSULTANT_IMPORT_COLUMNS);
+type TrackedRow = ImportedRow<ConsultantImportRow>;
 
 type Phase = "idle" | "reading" | "checking" | "saving";
 /** Baris yang tampil, terikat pada pemilihan berkasnya. `selection` berbeda setiap kali memilih. */
@@ -74,7 +82,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
         const data = sent.flatMap((row): ConsultantImportRow[] => (row.data ? [row.data] : []));
         const results = await write.send(dryRun, data);
         if (!isCurrent()) return;
-        current = applyResults(current, sent, results);
+        current = applyResults(current, sent, results, CONSULTANT_IMPORT_COLUMNS);
         setDataset({ selection, name, rows: current });
       }
     } catch (cause) {

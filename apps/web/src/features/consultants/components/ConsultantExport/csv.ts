@@ -1,5 +1,5 @@
 import type { ConsultantExportRow } from "@cic/contracts";
-import { guardFormulas } from "../../csv-guard";
+import { guardFormulas } from "@/lib/csv/csv-guard";
 
 export const CSV_BOM = "\uFEFF";
 

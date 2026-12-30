@@ -10,6 +10,8 @@ export const actionLabels: Record<AuditAction, string> = {
   "master-option.created": "Pilihan ditambahkan",
   "master-option.updated": "Pilihan diubah",
   "master-option.reordered": "Urutan pilihan diubah",
+  "master-option.import-checked": "Berkas impor pilihan diperiksa",
+  "master-option.imported": "Pilihan diimpor",
   "consultant.created": "Profil konsultan dibuat",
   "consultant.linked": "Profil konsultan ditautkan ke akun",
   "consultant.updated": "Profil konsultan diubah",
@@ -49,6 +51,7 @@ export const actionLabels: Record<AuditAction, string> = {
 const targetLabels: Record<string, string> = {
   user: "Pengguna",
   "master-option": "Pilihan",
+  "master-option-import": "Impor pilihan",
   consultant: "Konsultan",
   client: "Klien",
   "consultation-request": "Pengajuan konsultasi",

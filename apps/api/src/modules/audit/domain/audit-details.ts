@@ -299,6 +299,13 @@ export function auditDetails(
       if (typeof metadata.singlePage === "boolean")
         add("Pengiriman", metadata.singlePage ? "Satu halaman" : "Beberapa halaman");
       break;
+    case "master-option.import-checked":
+      if (typeof metadata.rows === "number") add("Baris diperiksa", String(metadata.rows));
+      if (typeof metadata.inUse === "number") add("Sudah ada", String(metadata.inUse));
+      break;
+    case "master-option.imported":
+      if (typeof metadata.created === "number") add("Pilihan dibuat", String(metadata.created));
+      break;
     case "master-option.created":
       add("Kelompok", known(OPTION_SETS, metadata.set));
       add("Nama", shortText(metadata.label));

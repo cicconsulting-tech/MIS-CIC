@@ -20,6 +20,7 @@ export * from "./list";
 export * from "./master-data";
 export * from "./me";
 export * from "./members";
+export * from "./option-import";
 export * from "./permissions";
 export * from "./phone";
 export * from "./projects";

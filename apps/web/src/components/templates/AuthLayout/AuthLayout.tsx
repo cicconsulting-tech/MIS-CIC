@@ -21,13 +21,23 @@ type Props = {
   children: ReactNode;
   panel: AuthPanel;
   homeHref: string;
+  compactMobile?: boolean;
 };
 
 /**
  * Kerangka halaman masuk: isi di kiri dan panel gelap di kanan, masing-masing separuh layar. Di HP
  * hanya isinya yang tampil. Tidak mengenal login, akun, atau alamat selain yang diberikan.
  */
-export function AuthLayout({ title, lead, badge, tabs, children, panel, homeHref }: Props) {
+export function AuthLayout({
+  title,
+  lead,
+  badge,
+  tabs,
+  children,
+  panel,
+  homeHref,
+  compactMobile = false,
+}: Props) {
   return (
     <div className="grid min-h-dvh desktop:grid-cols-2">
       <main className="flex min-w-0 flex-col bg-linear-to-br from-surface to-canvas max-desktop:p-5 desktop:px-[clamp(2rem,5vw,5rem)] desktop:py-8">
@@ -37,7 +47,12 @@ export function AuthLayout({ title, lead, badge, tabs, children, panel, homeHref
         >
           <ArrowLeft size={18} aria-hidden="true" /> Kembali ke Beranda
         </a>
-        <div className="flex w-full max-w-134 grow flex-col justify-center gap-6 py-8">
+        <div
+          className={
+            "flex w-full max-w-134 grow flex-col justify-center gap-6 py-8 " +
+            (compactMobile ? "max-desktop:justify-start max-desktop:gap-4 max-desktop:py-5" : "")
+          }
+        >
           <Brand variant="large" />
           <div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

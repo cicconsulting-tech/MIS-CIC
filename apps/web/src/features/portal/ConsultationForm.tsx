@@ -220,7 +220,7 @@ export function ConsultationForm({
           >
             {current?.title ?? "Pilih layanan"}
           </h2>
-          <fieldset disabled={send.isPending} className="grid min-w-0 gap-6">
+          <fieldset disabled={send.isPending} className="grid min-w-0 gap-5 wrap-anywhere sm:gap-6">
             {!current && (
               <SelectField
                 label="Layanan (wajib)"
@@ -290,11 +290,11 @@ export function ConsultationForm({
               className="h-2 w-full appearance-none overflow-hidden rounded-full bg-line [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-brand [&::-webkit-progress-bar]:bg-line [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-brand"
             />
           </div>
-          <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:gap-3">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center sm:justify-end sm:gap-3">
             <Button
               type="button"
               variant="ghost"
-              className="px-2! sm:px-4!"
+              className="justify-self-start px-2! sm:px-4!"
               disabled={send.isPending}
               onClick={requestCancel}
             >
@@ -318,7 +318,7 @@ export function ConsultationForm({
             <Button
               type="submit"
               busy={send.isPending}
-              className="bg-accent-ink! text-surface! hover:bg-accent-ink/90!"
+              className="col-span-2 bg-accent-ink! text-surface! hover:bg-accent-ink/90! sm:col-auto"
             >
               {final ? "Kirim pengajuan" : "Selanjutnya"}
               {final ? (

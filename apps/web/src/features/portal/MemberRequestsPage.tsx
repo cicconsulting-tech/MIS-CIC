@@ -1,7 +1,10 @@
-﻿import type { OwnRequests, PortalStep, RequestStatus } from "@cic/contracts";
+import type { OwnRequests, PortalStep, RequestStatus } from "@cic/contracts";
+import { ClipboardList } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
+import { StatusBadge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
+import { EmptyState } from "@/components/molecules/EmptyState";
 import { ErrorNotice } from "@/components/molecules/ErrorNotice";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { useAuthorizationKey } from "@/session/private-data";
@@ -35,7 +38,10 @@ export default function MemberRequestsPage() {
   const authorization = useAuthorizationKey();
   return (
     <>
-      <PageHeader title="Pengajuan konsultasi" />
+      <PageHeader
+        title="Pengajuan konsultasi"
+        description="Buat pengajuan dan pantau status layanan Anda."
+      />
       {authorization && <MemberRequests key={authorization} />}
     </>
   );
@@ -50,8 +56,15 @@ function MemberRequests() {
   const form = availableConsultationForm(data);
 
   return (
-    <div className={open ? "mt-4 grid gap-6" : "mt-4 grid max-w-2xl gap-6"}>
-      {saved && <p role="status">Pengajuan berhasil dikirim.</p>}
+    <div className={open ? "mt-4 grid min-w-0 gap-6" : "mt-4 grid min-w-0 max-w-2xl gap-6"}>
+      {saved && (
+        <p
+          role="status"
+          className="rounded-control border border-line bg-brand-soft p-3 font-medium text-success"
+        >
+          Pengajuan berhasil dikirim.
+        </p>
+      )}
       {requests.isPending && <p role="status">Memuat pengajuan…</p>}
       {requests.isError && (
         <ErrorNotice error={requests.error} onRetry={() => requests.refetch()} />
@@ -59,19 +72,23 @@ function MemberRequests() {
       {profile.isPending && <p role="status">Memuat profil…</p>}
       {profile.isError && <ErrorNotice error={profile.error} onRetry={() => profile.refetch()} />}
       {profile.data && !profile.data.complete && (
-        <p>
+        <p className="rounded-panel border border-line bg-accent-soft p-4 text-sm text-accent-ink">
           Lengkapi profil dasar untuk mengajukan layanan.{" "}
-          <Link to="/portal/profil" className="text-brand underline">
+          <Link
+            to="/portal/profil"
+            className="flex min-h-11 w-fit items-center font-semibold text-brand underline"
+          >
             Buka profil
           </Link>
         </p>
       )}
       {data && profile.data?.complete && !form && (
-        <p>Formulir pengajuan belum tersedia. Coba lagi nanti.</p>
+        <EmptyState title="Formulir pengajuan belum tersedia." description="Coba lagi nanti." />
       )}
       {form && profile.data?.complete && !open && (
         <div>
           <Button
+            className="w-full sm:w-auto"
             onClick={() => {
               setSaved(false);
               setOpen(true);
@@ -105,16 +122,29 @@ function RequestHistory({ data }: { data: OwnRequests }) {
       <h2 id="request-history" className="font-display text-xl font-semibold">
         Riwayat pengajuan
       </h2>
-      {data.step && <p>Tahap saat ini: {stages[data.step]}</p>}
+      {data.step && (
+        <p className="rounded-control border border-line bg-brand-soft p-3 text-sm">
+          Tahap saat ini: {stages[data.step]}
+        </p>
+      )}
       {data.requests.length === 0 ? (
-        <p>Belum ada pengajuan.</p>
+        <EmptyState title="Belum ada pengajuan." icon={ClipboardList} />
       ) : (
         <ul className="grid gap-3">
           {data.requests.map((request) => (
-            <li key={request.id} className="rounded-panel border border-line bg-surface p-4">
-              <h3 className="font-semibold">{request.programName}</h3>
-              <p>{statuses[request.status]}</p>
-              <time dateTime={request.createdAt}>{date.format(new Date(request.createdAt))}</time>
+            <li
+              key={request.id}
+              className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-2 rounded-panel border border-line bg-surface p-4 max-sm:grid-cols-1"
+            >
+              <h3 className="wrap-anywhere font-semibold">{request.programName}</h3>
+              <div>
+                <StatusBadge tone={request.status === "in_review" ? "attention" : "neutral"}>
+                  {statuses[request.status]}
+                </StatusBadge>
+              </div>
+              <time className="text-sm text-ink-soft" dateTime={request.createdAt}>
+                {date.format(new Date(request.createdAt))}
+              </time>
             </li>
           ))}
         </ul>

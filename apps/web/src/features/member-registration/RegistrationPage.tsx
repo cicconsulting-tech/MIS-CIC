@@ -12,6 +12,7 @@ import { type FormEvent, useState } from "react";
 import { useLocation, useSearchParams } from "react-router";
 import { Button } from "@/components/atoms/Button";
 import { ErrorNotice } from "@/components/molecules/ErrorNotice";
+import { TextField } from "@/components/molecules/FormField";
 import { GoogleSignInButton } from "@/components/molecules/GoogleSignInButton";
 import { LoginTabs } from "@/components/molecules/LoginTabs";
 import { TurnstileWidget } from "@/components/molecules/TurnstileWidget";
@@ -22,7 +23,6 @@ import { memberPanel } from "./content";
 
 type Form = NonNullable<Extract<PublicRegistration, { isOpen: true }>["form"]>;
 const registrationKey = ["public-member-registration"];
-const inputClass = "min-h-11 rounded-control border border-line bg-surface px-3 py-2";
 async function load(
   signal: AbortSignal,
 ): Promise<{ data: PublicRegistration; context: string | null }> {
@@ -77,23 +77,24 @@ function JoinMemberForm({
   }
 
   return (
-    <form onSubmit={send} className="grid gap-4">
-      <label className="grid gap-1">
-        Email Google
-        <input className={inputClass} type="email" value={form.email} readOnly />
-      </label>
+    <form onSubmit={send} className="grid min-w-0 gap-5">
+      <TextField label="Email Google" type="email" value={form.email} readOnly />
       {form.googleName === null ? (
-        <label className="grid gap-1">
-          Nama lengkap
-          <input className={inputClass} name="name" autoComplete="name" required maxLength={120} />
-        </label>
+        <TextField label="Nama lengkap" name="name" autoComplete="name" required maxLength={120} />
       ) : (
-        <p className="font-medium">{form.googleName}</p>
+        <p className="wrap-anywhere font-medium">{form.googleName}</p>
       )}
-      <section className="grid gap-3" aria-label="Persetujuan pemrosesan data">
-        <p className="whitespace-pre-wrap">{form.consent.body}</p>
-        <label className="flex min-h-11 items-center gap-3">
-          <input type="checkbox" name="consent" required className="size-5 shrink-0" />
+      <section className="grid min-w-0 gap-4" aria-label="Persetujuan pemrosesan data">
+        <p className="whitespace-pre-wrap wrap-anywhere rounded-panel border border-line bg-surface p-4 text-sm leading-relaxed sm:p-5">
+          {form.consent.body}
+        </p>
+        <label className="flex min-h-11 items-start gap-3 rounded-control border border-line bg-brand-soft p-3.5 text-sm leading-relaxed">
+          <input
+            type="checkbox"
+            name="consent"
+            required
+            className="mt-0.5 size-5 shrink-0 accent-brand"
+          />
           Saya setuju dengan pemrosesan data sesuai teks di atas.
         </label>
       </section>
@@ -169,12 +170,16 @@ export default function RegistrationPage() {
           />
         )
       }
+      compactMobile
       panel={memberPanel}
       homeHref="/"
     >
       {!form && <p>Untuk pemilik usaha dan klien CORe ISEC. Masuk dengan akun Google Anda.</p>}
       {message && (
-        <p role="alert" className="rounded-control border border-line p-3">
+        <p
+          role="alert"
+          className="rounded-control border border-line bg-accent-soft p-3 text-sm leading-relaxed text-accent-ink"
+        >
           {message}
         </p>
       )}

@@ -115,30 +115,44 @@ describe("direktori konsultan publik", () => {
     expect(await names(read())).toEqual(["Nama tampil"]);
   });
 
-  it.each(["production"])("kosong di %s tanpa menyentuh database atau cache", async (APP_ENV) => {
+  it("kosong di production tanpa menyentuh database", async () => {
     await addConsultant("a");
     expect(await names(read())).toEqual(["Nama a"]);
-    const response = await read({ APP_ENV, DB: untouchable });
+    const response = await read({ APP_ENV: "production", DB: untouchable });
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(await names(response)).toEqual([]);
   });
 
-  it("jawaban berikutnya dari cache, juga dengan parameter alamat yang berbeda", async () => {
+  it.each([
+    ["persetujuan ditarik", "UPDATE consent_records SET withdrawn_at = 1 WHERE user_id = 'a'"],
+    ["profil disembunyikan", "UPDATE consultants SET is_hidden_on_landing = 1 WHERE user_id = 'a'"],
+    ["akun dinonaktifkan", "UPDATE users SET status = 'disabled' WHERE id = 'a'"],
+  ])("%s langsung hilang di permintaan berikutnya", async (_, change) => {
     await addConsultant("a");
-    const first = await read();
-    expect(first.headers.get("Cache-Control")).toBe("public, max-age=60, s-maxage=300");
-    const second = await read({ DB: untouchable }, "?acak=1");
-    expect(second.headers.get("Cache-Control")).toContain("max-age=60");
-    expect(second.headers.get("X-Request-Id")).not.toBe(first.headers.get("X-Request-Id"));
-    expect(second.headers.has("Set-Cookie")).toBe(false);
-    expect(await second.json()).toEqual(await first.json());
+    await addConsultant("b");
+    expect(await names(read())).toEqual(["Nama a", "Nama b"]);
+    await env.DB.prepare(change).run();
+    const response = await read();
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await names(response)).toEqual(["Nama b"]);
   });
 
-  it("kegagalan database tidak disimpan", async () => {
+  it("tidak membaca simpanan lama dan tidak menulis yang baru", async () => {
     await addConsultant("a");
+    const old = Response.json(
+      { data: { profiles: [] } },
+      { headers: { "Cache-Control": "max-age=300" } },
+    );
+    await caches.default.put(URL_PATH, old);
+    expect(await names(read())).toEqual(["Nama a"]);
+    await caches.default.delete(URL_PATH);
+    expect(await names(read())).toEqual(["Nama a"]);
+    expect(await caches.default.match(URL_PATH)).toBeUndefined();
+  });
+
+  it("kegagalan database dijawab 500 tanpa disimpan", async () => {
     const failed = await read({ DB: untouchable });
     expect(failed.status).toBe(500);
     expect(failed.headers.get("Cache-Control")).toBe("no-store");
-    expect(await names(read())).toEqual(["Nama a"]);
   });
 });

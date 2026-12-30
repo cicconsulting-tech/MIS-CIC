@@ -1,14 +1,16 @@
+import { type BulkOpening, type BulkOperation, isBulkOpen } from "@cic/contracts";
 import { createMiddleware } from "hono/factory";
 import { ForbiddenError } from "../../kernel/app-error";
 import type { HttpEnv } from "./http-env";
 
-/** EOR: operasi massal hanya terbuka di lingkungan uji yang dikenal. */
-export const requireBulkData = (subject: string) =>
+const NAMES: Record<BulkOperation, string> = { import: "Impor", export: "Ekspor" };
+
+/** Gerbang operasi massal menurut lingkungan. Izin pengguna diperiksa terpisah oleh `requires`. */
+export const requireBulkData = (operation: BulkOperation, subject: string, openIn?: BulkOpening) =>
   createMiddleware<HttpEnv>(async (c, next) => {
-    const environment = c.env.APP_ENV;
-    if (environment !== "local" && environment !== "development")
+    if (!isBulkOpen(operation, c.env.APP_ENV, openIn))
       throw new ForbiddenError(
-        `Impor dan ekspor massal ${subject} tidak tersedia di lingkungan ini.`,
+        `${NAMES[operation]} massal ${subject} tidak tersedia di lingkungan ini.`,
       );
     await next();
   });

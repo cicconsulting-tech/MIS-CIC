@@ -27,7 +27,7 @@ export function createAccountImportRoutes(
       "/members/import",
       requires("members.manage"),
       sameActor,
-      requireBulkData("member"),
+      requireBulkData("import", "member"),
       validate("json", memberImportRequestSchema),
       async (c) =>
         c.json({ data: await services(c.env).importMembers(c.get("actor"), c.req.valid("json")) }),
@@ -36,7 +36,7 @@ export function createAccountImportRoutes(
       "/admin/users/import",
       requires("users.manage"),
       sameActor,
-      requireBulkData("pengguna"),
+      requireBulkData("import", "pengguna"),
       validate("json", userImportRequestSchema),
       async (c) =>
         c.json({ data: await services(c.env).importUsers(c.get("actor"), c.req.valid("json")) }),

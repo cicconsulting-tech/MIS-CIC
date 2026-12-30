@@ -74,7 +74,7 @@ export function createConsultantRoutes(services: (env: Env) => ConsultantService
       "/export",
       requires("consultants.export"),
       sameActor,
-      requireBulkData("konsultan"),
+      requireBulkData("export", "konsultan"),
       validate("json", consultantExportQuerySchema),
       async (c) => {
         // Ekspor terikat ke sesi. Tanpa token, tidak ada yang bisa diikat, jadi ditolak.

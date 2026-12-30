@@ -25,7 +25,7 @@ export function createConsultantImportRoutes(
     "/",
     requires("consultants.manage"),
     sameActor,
-    requireBulkData("konsultan"),
+    requireBulkData("import", "konsultan"),
     validate("json", consultantImportRequestSchema),
     async (c) =>
       c.json({

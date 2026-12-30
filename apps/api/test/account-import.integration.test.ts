@@ -197,7 +197,7 @@ describe("impor akun", () => {
         expect((await post(kind, [{ ...rows[0], ...extra }])).status).toBe(400);
       const closed = await post(kind, rows, { bindings: { APP_ENV: "production" } });
       expect(closed.status).toBe(403);
-      expect(await closed.text()).toContain("Impor dan ekspor massal");
+      expect(await closed.text()).toContain("Impor massal");
       expect(await accounts()).toEqual([]);
     },
   );

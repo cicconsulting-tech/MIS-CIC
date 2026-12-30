@@ -29,6 +29,7 @@ const EMPTY = { phoneE164: null, businessName: null, sector: null, city: null, p
 const page = (view: "full" | "limited", data: object[]) =>
   Response.json({ view, data, meta: { page: 1, pageSize: 25, total: data.length } });
 const SEARCH = "/api/v1/members/search";
+const SETTINGS = "/app/member/pendaftaran";
 const open = (permissions: string[], replies: Replies, path = "/app/member") => {
   const client = createQueryClient();
   openApp(
@@ -72,7 +73,7 @@ describe("Marketing", () => {
     expect(screen.queryByRole("combobox", { name: "Urutkan" })).toBeNull();
     expect(screen.queryByRole("button", { name: /ktifkan/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Tambah Member" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Pengaturan pendaftaran" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Pengaturan pendaftaran" })).toBeNull();
   });
 
   it("urutan waktu daftar di alamat diabaikan", async () => {
@@ -116,19 +117,136 @@ describe("Tim Pusat", () => {
 
   it("pengelola registrasi melihat gate tertutup ketika prasyarat tidak terpenuhi", async () => {
     const path = "/api/v1/members/registration-policy";
-    open([...MANAGER, "registration.manage"], {
-      [`POST ${SEARCH}`]: () => page("full", []),
-      [`GET ${path}`]: () =>
-        Response.json({
-          data: { isOpen: false, consentVersion: null, version: 1, allowedConsentVersions: [] },
-        }),
-    });
-    await userEvent.click(await screen.findByRole("button", { name: "Pengaturan pendaftaran" }));
+    open(
+      [...MANAGER, "registration.manage"],
+      {
+        [`POST ${SEARCH}`]: () => page("full", []),
+        [`GET ${path}`]: () =>
+          Response.json({
+            data: {
+              isOpen: false,
+              consentVersion: null,
+              version: 1,
+              allowedConsentVersions: [],
+              turnstileSiteKey: null,
+            },
+          }),
+      },
+      SETTINGS,
+    );
+    // Link biasa: hanya dokumen yang dimuat dari alamat ini yang boleh memuat Turnstile.
+    const link = await screen.findByRole("link", { name: "Pengaturan pendaftaran" });
+    expect(link.getAttribute("href")).toBe(SETTINGS);
     const dialog = within(await screen.findByRole("dialog"));
     const button = await dialog.findByRole("button", { name: "Buka pendaftaran" });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     expect(calls(path)).toHaveLength(1);
     expect(new Headers(calls(path)[0]?.[1]?.headers).get(EXPECTED_ACTOR_HEADER)).toBe("u1");
+  });
+
+  it("membuka pendaftaran hanya sesudah challenge, dan gagal berarti challenge baru", async () => {
+    const path = "/api/v1/members/registration-policy";
+    const rendered: { sitekey: string; action: string }[] = [];
+    /** Menyelesaikan challenge yang terakhir digambar. */
+    let pass = (_token: string) => {};
+    vi.stubGlobal("turnstile", {
+      render: (
+        _: HTMLElement,
+        options: { sitekey: string; action: string; callback: (token: string) => void },
+      ) => {
+        rendered.push({ sitekey: options.sitekey, action: options.action });
+        pass = options.callback;
+        return "widget";
+      },
+      remove: vi.fn(),
+    });
+    let isOpen = false;
+    const sent = () =>
+      calls(path)
+        .filter(([, init]) => init?.method === "PUT")
+        .map(([, init]) => JSON.parse(String(init?.body)));
+    open(
+      [...MANAGER, "registration.manage"],
+      {
+        [`POST ${SEARCH}`]: () => page("full", []),
+        [`GET ${path}`]: () =>
+          Response.json({
+            data: {
+              isOpen,
+              consentVersion: null,
+              version: isOpen ? 2 : 1,
+              allowedConsentVersions: ["v1"],
+              turnstileSiteKey: "0xkunci",
+            },
+          }),
+        [`PUT ${path}`]: () => {
+          if (sent().length === 1)
+            return denied(403, "FORBIDDEN", "Pemeriksaan keamanan tidak berhasil.");
+          isOpen = true;
+          return Response.json({ data: { isOpen, consentVersion: "v1", version: 2 } });
+        },
+      },
+      SETTINGS,
+    );
+    const button = async () =>
+      (await screen.findByRole("button", { name: "Buka pendaftaran" })) as HTMLButtonElement;
+    expect((await button()).disabled).toBe(true);
+    await userEvent.selectOptions(screen.getByLabelText(/Versi persetujuan/), "v1");
+    await waitFor(() => expect(rendered.length).toBeGreaterThan(0));
+    expect((await button()).disabled).toBe(true);
+    act(() => pass("token-pertama"));
+    expect((await button()).disabled).toBe(false);
+    expect(rendered.at(-1)).toEqual({ sitekey: "0xkunci", action: "registration-gate-open" });
+
+    const before = rendered.length;
+    await userEvent.click(await button());
+    expect(await screen.findByText("Pemeriksaan keamanan tidak berhasil.")).toBeTruthy();
+    await waitFor(() => expect(rendered.length).toBeGreaterThan(before));
+    expect((await button()).disabled).toBe(true);
+    act(() => pass("token-kedua"));
+    await userEvent.click(await button());
+    expect(await screen.findByText("Pendaftaran dibuka.")).toBeTruthy();
+    const [first, second] = sent();
+    const change = { isOpen: true, version: 1, consentVersion: "v1" };
+    expect(first).toEqual({ ...change, turnstileToken: "token-pertama" });
+    expect(second).toEqual({ ...change, turnstileToken: "token-kedua" });
+  });
+
+  it("menutup pendaftaran tidak memakai challenge", async () => {
+    const path = "/api/v1/members/registration-policy";
+    const render = vi.fn();
+    vi.stubGlobal("turnstile", { render, remove: vi.fn() });
+    open(
+      [...MANAGER, "registration.manage"],
+      {
+        [`POST ${SEARCH}`]: () => page("full", []),
+        [`GET ${path}`]: () =>
+          Response.json({
+            data: {
+              isOpen: true,
+              consentVersion: "v1",
+              version: 2,
+              allowedConsentVersions: [],
+              turnstileSiteKey: null,
+            },
+          }),
+        [`PUT ${path}`]: () =>
+          Response.json({ data: { isOpen: false, consentVersion: "v1", version: 3 } }),
+      },
+      SETTINGS,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Tutup pendaftaran" }));
+    expect(await screen.findByText("Pendaftaran ditutup.")).toBeTruthy();
+    const put = calls(path).find(([, init]) => init?.method === "PUT");
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ isOpen: false, version: 2 });
+    expect(render).not.toHaveBeenCalled();
+  });
+
+  it("alamat pengaturan ditolak tanpa izin mengelola pendaftaran", async () => {
+    open(MANAGER, { [`POST ${SEARCH}`]: () => page("full", []) }, SETTINGS);
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(calls(SEARCH)).toHaveLength(0);
   });
 
   it("melihat data lengkap dan “Belum diisi”; tanpa izin mengelola tidak ada tindakan", async () => {

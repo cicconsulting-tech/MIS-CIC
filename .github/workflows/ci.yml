@@ -91,10 +91,7 @@ jobs:
       # Berhenti sebelum database disentuh bila tujuannya belum lengkap atau tertukar.
       - run: node scripts/check-target.mjs development
       - run: pnpm install --frozen-lockfile
-      # Kunci publik widget Turnstile khusus development. Production tidak pernah mengisinya.
       - run: pnpm build --mode development-preview
-        env:
-          VITE_MEMBER_TURNSTILE_SITE_KEY: ${{ vars.MEMBER_TURNSTILE_SITE_KEY }}
       # Klaim bisa dilepas selama build. Sesudah langkah ini database disentuh.
       - name: Pastikan izin dan klaim masih aktif
         run: node scripts/deploy-permit.mjs development
@@ -106,8 +103,10 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      - run: pnpm --filter @cic/api exec wrangler --config wrangler.jsonc deploy --env development --var "APP_VERSION:${GITHUB_SHA::7}"
+      # Site key Turnstile bersifat publik. Bila kosong, Worker menutup pendaftaran.
+      - run: pnpm --filter @cic/api exec wrangler --config wrangler.jsonc deploy --env development --var "APP_VERSION:${GITHUB_SHA::7}" --var "MEMBER_TURNSTILE_SITE_KEY:$SITE_KEY"
         env:
+          SITE_KEY: ${{ vars.MEMBER_TURNSTILE_SITE_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - run: node scripts/deployment-readiness.mjs "$APP_URL" development "$GITHUB_SHA"

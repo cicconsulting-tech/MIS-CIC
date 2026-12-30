@@ -21,7 +21,12 @@ const policyPath = "/api/v1/members/registration-policy";
 const signup = "/api/v1/members";
 const publicPolicy = "/api/v1/public/registration";
 const input = { name: "Nama Contoh", email: "  MEMBER@GMAIL.COM " };
-const open = { isOpen: true, version: 1, consentVersion: "fixture-v1" };
+const open = {
+  isOpen: true,
+  version: 1,
+  consentVersion: "fixture-v1",
+  turnstileToken: "fixture",
+};
 
 function appWith({
   actor = admin,
@@ -41,7 +46,7 @@ function appWith({
         store: new D1MemberRegistration(DB),
         approved,
         consents,
-        verify: verify ? async () => true : null,
+        turnstile: verify ? { siteKey: "0xfixture", verify: async () => true } : null,
         now: Date.now,
         newId: uuidV7,
         userAgent: null,
@@ -155,6 +160,7 @@ it("membuka dan menutup gate dengan versi, audit, dan pengamanan lintas izin", a
       version: 1,
       consentVersion: null,
       allowedConsentVersions: ["fixture-v1"],
+      turnstileSiteKey: "0xfixture",
     },
   });
   const parallel = await Promise.all([

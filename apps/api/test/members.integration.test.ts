@@ -46,6 +46,13 @@ async function addMember({ n, ...sample }: Sample) {
       "INSERT INTO user_roles (user_id, role_id, granted_at) VALUES (?, 'role-member', 1)",
       userId,
     ),
+    // Seperti Member sungguhan: tanpa persetujuan, akunnya tidak boleh diaktifkan.
+    sql(
+      `INSERT INTO consent_records (id, user_id, purpose, policy_version, granted_at)
+       VALUES (?, ?, 'service_processing', 'uji', 1)`,
+      `consent-${n}`,
+      userId,
+    ),
     sql(
       `INSERT INTO members (id, user_id, list_key, city_code, district_name, business_name,
          business_sector_option_id, business_address, created_at, updated_at)
@@ -104,6 +111,7 @@ const stateOf = async (userId: string) => ({
 beforeEach(async () => {
   await env.DB.batch(
     [
+      "DELETE FROM consent_records",
       "DELETE FROM members",
       "DELETE FROM audit_logs",
       "DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE realm = 'member')",

@@ -33,7 +33,8 @@ export interface MemberDirectory {
     userId: string;
     status: MemberStatus;
     version: number;
-    awaitingConsent: boolean;
+    /** Belum pernah menyetujui, atau persetujuannya sudah ditarik. */
+    lacksConsent: boolean;
   } | null>;
   /** Status, pencabutan semua sesi, dan auditnya tersimpan bersama atau tidak sama sekali. */
   changeStatus(change: StatusChange, actor: Actor): Promise<void>;
@@ -104,7 +105,7 @@ export function createChangeMemberStatus({
     const account = await members.findAccount(memberId);
     if (!account) throw new NotFoundError("Member ini tidak ditemukan.");
     if (account.version !== version) throw new StaleVersionError();
-    if (to === "active" && account.awaitingConsent)
+    if (to === "active" && account.lacksConsent)
       throw new BusinessRuleError(
         "Member harus memberikan persetujuan pemrosesan data sebelum akunnya aktif.",
       );

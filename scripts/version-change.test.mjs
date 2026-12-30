@@ -62,6 +62,35 @@ const api = {
   "/api/v1/public/registration": json(200, { data: { isOpen: false } }),
 };
 
+/** Super Admin yang sudah masuk, untuk menguji CSP di antara halaman pengelola. */
+const permissions = [
+  "members.read",
+  "members.contact.read",
+  "members.manage",
+  "registration.manage",
+];
+const list = { data: [], meta: { page: 1, pageSize: 25, total: 0 } };
+let policy;
+const signedIn = {
+  "/api/v1/me": () => ({
+    id: "u1",
+    name: "Pengelola Uji",
+    realm: "internal",
+    roles: [],
+    permissions,
+    scopes: Object.fromEntries(permissions.map((permission) => [permission, "all"])),
+    ownPermissions: [],
+  }),
+  "/api/v1/members/filter-options": () => ({ sectors: [] }),
+  "/api/v1/regions/provinces": () => [],
+  "/api/v1/members/registration-policy": (method) => {
+    if (method === "PUT")
+      policy = { ...policy, isOpen: !policy.isOpen, version: policy.version + 1 };
+    const { isOpen, consentVersion, version } = policy;
+    return method === "PUT" ? { isOpen, consentVersion, version } : policy;
+  },
+};
+
 let temporary;
 let workers;
 let browser;
@@ -73,9 +102,17 @@ let requests;
 
 const serve = (
   html,
-  { js = html, css = js, keep404 = false, beacon = false, contained = false, unblocked } = {},
+  {
+    js = html,
+    css = js,
+    keep404 = false,
+    beacon = false,
+    contained = false,
+    unblocked,
+    manager = false,
+  } = {},
 ) => {
-  live = { html, js, css, keep404, beacon, contained, unblocked };
+  live = { html, js, css, keep404, beacon, contained, unblocked, manager };
   requests = [];
 };
 
@@ -113,6 +150,14 @@ before(
     server = createServer(async (request, response) => {
       const { pathname } = new URL(request.url, "http://uji");
       requests.push(pathname);
+      if (live.manager && pathname === "/api/v1/members/search")
+        return response
+          .writeHead(200, { "Content-Type": "application/json" })
+          .end(JSON.stringify({ view: "full", ...list }));
+      if (live.manager && signedIn[pathname])
+        return response
+          .writeHead(200, { "Content-Type": "application/json" })
+          .end(JSON.stringify({ data: signedIn[pathname](request.method) }));
       const answer =
         live.contained && pathname === "/api/v1/health"
           ? json(200, {
@@ -359,4 +404,128 @@ test("smoke:web mengabaikan beacon CSP opsional, menolak halaman kosong dan cont
   const open = await smoke("--contained-production", productionSha);
   assert.equal(open.code, 1, open.output);
   assert.match(open.output, /\/auth\/options: containment seharusnya 403/);
+});
+
+const SETTINGS = "/app/member/pendaftaran";
+const button = (text) =>
+  `[...document.querySelectorAll("button, a")].find((b) => b.textContent.trim() === "${text}")`;
+/** Widget tiruan: challenge-nya langsung selesai begitu digambar. */
+const TURNSTILE = `window.turnstile = {
+  render: (_, { action, callback }) => { setTimeout(() => callback("token-" + action)); return "w"; },
+  remove() {},
+};`;
+/** Menekan sesudah elemennya ada; data halamannya bisa belum tiba. */
+const press = async (page, find) => {
+  assert.ok(await page.waitFor(`!!${find}`), `tidak ada: ${find}`);
+  await click(page, find);
+};
+/** Apakah CSP dokumen yang sedang tampil mengizinkan skrip Turnstile. */
+const allowsTurnstile = async (page) => {
+  await page.evaluate(`
+    window.izin = undefined;
+    document.addEventListener("securitypolicyviolation", () => { window.izin = "ditolak"; }, { once: true });
+    document.head.append(Object.assign(document.createElement("script"), {
+      src: "https://challenges.cloudflare.com/turnstile/v0/api.js?periksa=" + Math.random(),
+      onload: () => { window.izin = "diizinkan"; },
+    }));
+    0;
+  `);
+  return page.waitFor("window.izin");
+};
+/** Sampai di alamat itu dalam dokumen yang selesai dimuat dan tergambar. */
+const arrives = async (page, path) => {
+  const isThere = `location.pathname === "${path}" && document.readyState === "complete" &&
+    !document.querySelector("#root").hidden && !!document.querySelector("#root h1")`;
+  assert.ok(
+    await page.waitFor(isThere),
+    `tidak sampai di ${path}: ${await page.evaluate('location.pathname + " " + document.readyState + " tersembunyi=" + document.querySelector("#root")?.hidden + " " + document.body.innerText.slice(0, 200)')}`,
+  );
+};
+const openManager = async (path, isOpen = false) => {
+  policy = {
+    isOpen,
+    consentVersion: isOpen ? "v1" : null,
+    version: 1,
+    allowedConsentVersions: ["v1"],
+    turnstileSiteKey: "0xuji",
+  };
+  serve("a", { manager: true });
+  const page = await newPage();
+  await page.stubScript("https://challenges.cloudflare.com/*", TURNSTILE);
+  await page.goto(base + path);
+  await arrives(page, path);
+  return page;
+};
+
+test("pengaturan pendaftaran: Turnstile jalan di sana, lalu tertutup lagi lewat setiap jalan keluar", async () => {
+  const exits = {
+    "tombol Batal": ["/app/member", (page) => press(page, button("Batal"))],
+    "tombol Escape": [
+      "/app/member",
+      async (page) => {
+        await visible(page, "Pendaftaran publik ditutup.");
+        await page.pressEscape();
+      },
+    ],
+    "menu samping": [
+      "/app/status",
+      (page) => press(page, `document.querySelector('a[href="/app/status"]')`),
+    ],
+    "tombol Kembali": ["/app/member", (page) => page.evaluate("history.back()")],
+  };
+  for (const [name, [target, leave]] of Object.entries(exits)) {
+    const page = await openManager("/app/member");
+    assert.equal(await allowsTurnstile(page), "ditolak", `${name}: sebelum masuk`);
+    await press(page, button("Pengaturan pendaftaran"));
+    await arrives(page, SETTINGS);
+    assert.equal(await allowsTurnstile(page), "diizinkan", `${name}: di pengaturan`);
+
+    await leave(page);
+    await arrives(page, target);
+    assert.equal(await allowsTurnstile(page), "ditolak", `${name}: sesudah keluar`);
+    // Berpindah lagi di dalam aplikasi tidak membawa aturan lama.
+    await press(page, `document.querySelector('a[href="/app/member"]')`);
+    await arrives(page, "/app/member");
+    assert.equal(await allowsTurnstile(page), "ditolak", `${name}: halaman berikutnya`);
+    await page.close();
+  }
+});
+
+test("pengaturan pendaftaran: Kembali dan Maju selalu memakai aturan halaman yang tampil", async () => {
+  const page = await openManager("/app/member");
+  await press(page, button("Pengaturan pendaftaran"));
+  await arrives(page, SETTINGS);
+  await visible(page, "Pendaftaran publik ditutup.");
+  await press(page, button("Batal"));
+  await arrives(page, "/app/member");
+  for (const [step, path, expected] of [
+    ["back", SETTINGS, "diizinkan"],
+    ["back", "/app/member", "ditolak"],
+    ["forward", SETTINGS, "diizinkan"],
+    ["forward", "/app/member", "ditolak"],
+  ]) {
+    await page.evaluate(`history.${step}()`);
+    await arrives(page, path);
+    assert.equal(await allowsTurnstile(page), expected, `${step} ke ${path}`);
+  }
+  await page.close();
+});
+
+test("pengaturan pendaftaran: menyimpan tetap di halaman itu, dengan hasil yang terbaca", async () => {
+  const page = await openManager(SETTINGS);
+  await visible(page, "Pendaftaran publik ditutup.");
+  await page.evaluate(`(() => {
+    const select = document.querySelector("dialog select, [role=dialog] select");
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, "v1");
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  assert.ok(await page.waitFor(`${button("Buka pendaftaran")}?.disabled === false`));
+  await press(page, button("Buka pendaftaran"));
+  await visible(page, "Pendaftaran dibuka.");
+  assert.ok(await page.waitFor(`!!${button("Tutup pendaftaran")}`));
+  assert.equal(await page.evaluate("location.pathname"), SETTINGS);
+  await press(page, button("Tutup pendaftaran"));
+  await visible(page, "Pendaftaran ditutup.");
+  assert.equal(await allowsTurnstile(page), "diizinkan");
+  await page.close();
 });

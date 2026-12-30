@@ -1,32 +1,33 @@
-﻿import { type DirectoryResponseDraft, loadPublicDirectory } from "../directory-api";
+import type { PublicConsultantsResponse } from "@cic/contracts";
+import { loadPublicDirectory } from "../directory-api";
 import type { LandingDirectorySource } from "../landing.types";
 
-const data: DirectoryResponseDraft = {
+const data: PublicConsultantsResponse = {
   data: {
     profiles: [
       {
-        publicId: "mock-a",
+        publicId: "00000000000000000000000000000001",
         displayName: "Konsultan Contoh A",
         province: { code: "35", name: "Jawa Timur" },
         city: "Surabaya",
         expertise: ["Keuangan Syariah", "SDM"],
       },
       {
-        publicId: "mock-b",
+        publicId: "00000000000000000000000000000002",
         displayName: "Konsultan Contoh B",
         province: { code: "13", name: "Sumatera Barat" },
         city: "Padang",
         expertise: ["Strategi Bisnis"],
       },
       {
-        publicId: "mock-c",
+        publicId: "00000000000000000000000000000003",
         displayName: "Konsultan Contoh C",
         province: { code: "35", name: "Jawa Timur" },
         city: "Malang",
         expertise: ["Operasional"],
       },
       {
-        publicId: "mock-d",
+        publicId: "00000000000000000000000000000004",
         displayName: "Konsultan Contoh D",
         province: { code: "34", name: "DI Yogyakarta" },
         expertise: ["SDM", "Strategi Bisnis"],

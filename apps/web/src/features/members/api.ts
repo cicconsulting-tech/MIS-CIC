@@ -4,7 +4,9 @@ import {
   type FullMember,
   type LimitedMember,
   type ManualMemberInput,
+  type MemberImportRow,
   memberFilterOptionsResponseSchema,
+  memberImportResponseSchema,
   memberPageSchema,
   memberVersionResponseSchema,
   type Page,
@@ -13,6 +15,7 @@ import {
 } from "@cic/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiSearch, apiSend } from "@/lib/api-client";
+import { type ImportChunk, sendChunkWith } from "@/lib/import/import-chunk";
 import {
   PRIVATE_DATA,
   useAuthorizationKey,
@@ -130,4 +133,28 @@ export function useChangeRegistrationPolicy() {
       ),
     onSettled: () => void client.invalidateQueries({ queryKey: POLICY }),
   });
+}
+
+export function useImportMembers() {
+  const client = useQueryClient();
+  const { mutateAsync, isCurrent } = useGuardedWrite({
+    send: async ({ dryRun, take }: ImportChunk<MemberImportRow>, headers) => {
+      try {
+        const { data } = await apiSend(
+          "POST",
+          "/members/import",
+          { dryRun, rows: take() },
+          memberImportResponseSchema,
+          headers,
+        );
+        return data;
+      } finally {
+        // Juga sesudah gagal: jawabannya bisa hilang di jalan padahal datanya tersimpan.
+        if (!dryRun) {
+          void client.invalidateQueries({ queryKey: LIST });
+        }
+      }
+    },
+  });
+  return { isCurrent, send: sendChunkWith(mutateAsync) };
 }

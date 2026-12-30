@@ -14,6 +14,7 @@ import {
 } from "@cic/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiSend } from "@/lib/api-client";
+import { type ImportChunk, sendChunkWith } from "@/lib/import/import-chunk";
 import {
   isAccessError,
   PRIVATE_DATA,
@@ -174,17 +175,10 @@ export function useChangeConsultant(id: string) {
   });
 }
 
-/**
- * Satu potongan impor. Baris dibaca lewat fungsi yang langsung dikosongkan, supaya email dan WA
- * tidak tertinggal di cache mutasi setelah dialog ditutup.
- */
 export function useImportConsultants() {
   const client = useQueryClient();
   const { mutateAsync, isCurrent } = useGuardedWrite({
-    send: async (
-      { dryRun, take }: { dryRun: boolean; take: () => ConsultantImportRow[] },
-      headers,
-    ) => {
+    send: async ({ dryRun, take }: ImportChunk<ConsultantImportRow>, headers) => {
       const { data } = await apiSend(
         "POST",
         "/consultants/import",
@@ -197,16 +191,5 @@ export function useImportConsultants() {
       return data;
     },
   });
-  return {
-    isCurrent,
-    send: (dryRun: boolean, rows: ConsultantImportRow[]) => {
-      let held = rows;
-      const take = () => {
-        const taken = held;
-        held = [];
-        return taken;
-      };
-      return mutateAsync({ dryRun, take });
-    },
-  };
+  return { isCurrent, send: sendChunkWith(mutateAsync) };
 }

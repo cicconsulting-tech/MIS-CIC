@@ -6,10 +6,12 @@ import { FilterSelect } from "@/components/atoms/Select";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { SearchInput } from "@/components/molecules/SearchField";
 import { Toolbar } from "@/components/organisms/Toolbar";
+import { useBulkOperation } from "@/lib/import/use-bulk-operation";
 import { useListParams } from "@/lib/list-params";
 import { useAuthorizationKey } from "@/session/private-data";
 import { useUsers } from "./api";
 import { UserForm } from "./components/UserForm";
+import { UserImport } from "./components/UserImport";
 import { UserTable } from "./components/UserTable";
 
 const statuses = [
@@ -26,6 +28,7 @@ export default function UsersPage() {
 function UsersScreen() {
   const { params, query, update } = useListParams({ status: "all" });
   const users = useUsers(query);
+  const canImport = useBulkOperation("import");
   const [editing, setEditing] = useState<User | "new" | null>(null);
 
   return (
@@ -34,10 +37,13 @@ function UsersScreen() {
         title="Pengguna"
         description="Orang yang boleh masuk ke dashboard, beserta perannya. Mereka masuk dengan akun Google."
         actions={
-          <Button onClick={() => setEditing("new")}>
-            <Plus aria-hidden="true" className="size-4" />
-            Tambah pengguna
-          </Button>
+          <>
+            {canImport && <UserImport />}
+            <Button onClick={() => setEditing("new")}>
+              <Plus aria-hidden="true" className="size-4" />
+              Tambah pengguna
+            </Button>
+          </>
         }
       />
       <Toolbar>

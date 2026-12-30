@@ -1,5 +1,6 @@
 import { type Context, Hono } from "hono";
 import {
+  accountImportServices,
   auditServices,
   authServices,
   clientImportServices,
@@ -31,6 +32,7 @@ import { createConsultantRoutes } from "./modules/consultants/presentation/consu
 import { createConsultantImportRoutes } from "./modules/consultants/presentation/import.routes";
 import { createOwnProfileRoutes } from "./modules/consultants/presentation/own-profile.routes";
 import { createPublicConsultantRoutes } from "./modules/consultants/presentation/public-consultants.routes";
+import { createAccountImportRoutes } from "./modules/identity/presentation/account-import.routes";
 import { type AuthServices, createAuthRoutes } from "./modules/identity/presentation/auth.routes";
 import { createIdentityRoutes } from "./modules/identity/presentation/identity.routes";
 import { createMemberProfileRoutes } from "./modules/identity/presentation/member-profile.routes";
@@ -87,6 +89,7 @@ export function createApp(options: Options = {}): Hono<HttpEnv> {
     ),
   );
   app.route("/api/v1", createIdentityRoutes(identityServices));
+  app.route("/api/v1", createAccountImportRoutes(accountImportServices));
   app.route("/api/v1/portal", createMemberProfileRoutes(memberProfileServices));
   app.route("/api/v1/portal", createConsultationRequestRoutes(consultationRequestServices));
   app.route("/api/v1/members", createMemberRoutes(memberServices, registration));

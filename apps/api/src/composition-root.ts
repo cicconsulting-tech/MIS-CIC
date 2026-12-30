@@ -101,6 +101,10 @@ import type { ConsultantImportServices } from "./modules/consultants/presentatio
 import type { OwnProfileServices } from "./modules/consultants/presentation/own-profile.routes";
 import type { PublicConsultantServices } from "./modules/consultants/presentation/public-consultants.routes";
 import { createDeviceServices } from "./modules/identity/application/devices";
+import {
+  createImportMembers,
+  createImportUsers,
+} from "./modules/identity/application/import-accounts";
 import { createMemberRegistration } from "./modules/identity/application/member-registration";
 import {
   createChangeMemberStatus,
@@ -117,6 +121,11 @@ import {
 } from "./modules/identity/application/sessions";
 import { createCreateUser, createUpdateUser } from "./modules/identity/application/users";
 import { deviceSummary } from "./modules/identity/domain/device";
+import {
+  D1AccountImportStore,
+  MEMBER_IMPORT,
+  USER_IMPORT,
+} from "./modules/identity/infrastructure/d1-account-import-store";
 import { D1MemberDirectory } from "./modules/identity/infrastructure/d1-member-directory";
 import { D1MemberProfile } from "./modules/identity/infrastructure/d1-member-profile";
 import { D1MemberRegistration } from "./modules/identity/infrastructure/d1-member-registration";
@@ -124,6 +133,7 @@ import { D1SessionRepository } from "./modules/identity/infrastructure/d1-sessio
 import { D1UserRepository } from "./modules/identity/infrastructure/d1-user-repository";
 import { GoogleOAuthLogin } from "./modules/identity/infrastructure/google-login";
 import { createTurnstileVerifier } from "./modules/identity/infrastructure/turnstile";
+import type { AccountImportServices } from "./modules/identity/presentation/account-import.routes";
 import type { AuthServices } from "./modules/identity/presentation/auth.routes";
 import type { IdentityServices } from "./modules/identity/presentation/identity.routes";
 import type { MemberServices } from "./modules/identity/presentation/members.routes";
@@ -216,6 +226,20 @@ export function consultationRequestServices(env: Env): ConsultationRequestServic
       currentForm,
       newId: uuidV7,
       now,
+    }),
+  };
+}
+
+export function accountImportServices(env: Env): AccountImportServices {
+  const shared = { newId: uuidV7, now };
+  return {
+    importMembers: createImportMembers({
+      store: new D1AccountImportStore(env.DB, MEMBER_IMPORT),
+      ...shared,
+    }),
+    importUsers: createImportUsers({
+      store: new D1AccountImportStore(env.DB, USER_IMPORT),
+      ...shared,
     }),
   };
 }

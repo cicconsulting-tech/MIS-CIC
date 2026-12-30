@@ -15,6 +15,7 @@ import {
   memberServices,
   ownProfileServices,
   projectServices,
+  publicConsultantServices,
   regionServices,
   registrationServices,
   resolveActor,
@@ -29,6 +30,7 @@ import { createCrmRoutes } from "./modules/clients/presentation/crm.routes";
 import { createConsultantRoutes } from "./modules/consultants/presentation/consultants.routes";
 import { createConsultantImportRoutes } from "./modules/consultants/presentation/import.routes";
 import { createOwnProfileRoutes } from "./modules/consultants/presentation/own-profile.routes";
+import { createPublicConsultantRoutes } from "./modules/consultants/presentation/public-consultants.routes";
 import { type AuthServices, createAuthRoutes } from "./modules/identity/presentation/auth.routes";
 import { createIdentityRoutes } from "./modules/identity/presentation/identity.routes";
 import { createMemberProfileRoutes } from "./modules/identity/presentation/member-profile.routes";
@@ -69,6 +71,7 @@ export function createApp(options: Options = {}): Hono<HttpEnv> {
   const registration = options.registrationServices ?? registrationServices;
   app.route("/auth", createAuthRoutes(options.authServices ?? authServices, registration));
   app.route("/api/v1/public", createRegistrationRoutes(registration));
+  app.route("/api/v1/public", createPublicConsultantRoutes(publicConsultantServices));
 
   // Butuh login: semua route di bawah ini.
   const testResolver = options.resolveActor;
@@ -86,7 +89,7 @@ export function createApp(options: Options = {}): Hono<HttpEnv> {
   app.route("/api/v1", createIdentityRoutes(identityServices));
   app.route("/api/v1/portal", createMemberProfileRoutes(memberProfileServices));
   app.route("/api/v1/portal", createConsultationRequestRoutes(consultationRequestServices));
-  app.route("/api/v1/members", createMemberRoutes(memberServices));
+  app.route("/api/v1/members", createMemberRoutes(memberServices, registration));
   app.route("/api/v1/admin", createMasterDataRoutes(masterDataServices));
   app.route("/api/v1/admin", createAuditRoutes(auditServices));
   app.route("/api/v1/regions", createRegionRoutes(regionServices));

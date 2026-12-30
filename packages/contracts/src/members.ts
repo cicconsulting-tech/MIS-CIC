@@ -11,6 +11,11 @@ import { HIDDEN, HIDDEN_IN_PARAGRAPH, HIDDEN_MESSAGE, visibleText } from "./text
 export const memberConsentTexts: readonly { version: string; body: string }[] = [];
 
 export const memberNameSchema = visibleText(2, 120, "Isi nama lengkap Anda.");
+export const memberEmailSchema = z
+  .string()
+  .trim()
+  .max(254)
+  .pipe(z.email("Tulis alamat email yang benar."));
 
 /** Isi formulir. Hanya ada bila pendaftaran terbuka dan bukti dari Google masih sah. */
 const registrationForm = z.strictObject({
@@ -39,6 +44,36 @@ export const registerMemberSchema = z.strictObject({
 });
 export type RegisterMember = z.infer<typeof registerMemberSchema>;
 export const registerMemberResponseSchema = z.object({ data: z.strictObject({ id: z.string() }) });
+
+export const manualMemberSchema = z.strictObject({
+  name: memberNameSchema,
+  email: memberEmailSchema,
+});
+export type ManualMemberInput = z.infer<typeof manualMemberSchema>;
+
+const registrationPolicyShape = {
+  isOpen: z.boolean(),
+  consentVersion: z.string().nullable(),
+  version: z.number().int().nonnegative(),
+};
+export const registrationPolicyResponseSchema = z.object({
+  data: z.strictObject({
+    ...registrationPolicyShape,
+    allowedConsentVersions: z.array(z.string()),
+  }),
+});
+export const changeRegistrationPolicySchema = z.discriminatedUnion("isOpen", [
+  z.strictObject({ isOpen: z.literal(false), version: z.number().int().positive() }),
+  z.strictObject({
+    isOpen: z.literal(true),
+    version: z.number().int().positive(),
+    consentVersion: z.string().min(1).max(50),
+  }),
+]);
+export type ChangeRegistrationPolicy = z.infer<typeof changeRegistrationPolicySchema>;
+export const changeRegistrationPolicyResponseSchema = z.object({
+  data: z.strictObject(registrationPolicyShape),
+});
 
 const districtSchema = visibleText(2, 120, "Isi kecamatan.").nullable();
 const optionalBusinessText = (max: number, hidden: RegExp) =>

@@ -24,6 +24,7 @@ export * from "./option-import";
 export * from "./permissions";
 export * from "./phone";
 export * from "./projects";
+export * from "./public-consultants";
 export * from "./realm";
 export * from "./regions";
 export * from "./request-limits";

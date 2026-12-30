@@ -1,13 +1,16 @@
 import type { FullMember } from "@cic/contracts";
 import { useState } from "react";
+import { Button } from "@/components/atoms/Button";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { useListParams } from "@/lib/list-params";
 import { useAuthorizationKey } from "@/session/private-data";
 import { useCan } from "@/session/session";
 import { useMembers } from "./api";
+import { MemberCreateDialog } from "./components/MemberCreateDialog";
 import { defaultFilters, MemberFilters } from "./components/MemberFilters";
 import { MemberStatusDialog } from "./components/MemberStatusDialog";
 import { MemberTable } from "./components/MemberTable";
+import { RegistrationPolicyDialog } from "./components/RegistrationPolicyDialog";
 
 /** Seluruh layar, termasuk konfirmasi yang terbuka, dibuang saat pengguna atau izinnya berganti. */
 export default function MembersPage() {
@@ -25,13 +28,31 @@ function MembersScreen() {
   const filters = { status, province, sector, sort };
   const [q, setQ] = useState("");
   const [changing, setChanging] = useState<FullMember | null>(null);
+  const [dialog, setDialog] = useState<"create" | "registration" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const members = useMembers({ ...filters, page, pageSize, q });
   const isFiltered = q !== "" || status !== "all" || province !== "" || sector !== "";
 
   return (
     <>
-      <PageHeader title="Member" description="Pemilik usaha yang mendaftar lewat portal." />
+      <PageHeader
+        title="Member"
+        description="Daftar akun Member dan statusnya."
+        actions={
+          <>
+            {can("registration.manage", "all") && (
+              <Button variant="secondary" onClick={() => setDialog("registration")}>
+                Pengaturan pendaftaran
+              </Button>
+            )}
+            {can("members.manage", "all") && (
+              <Button onClick={() => setDialog("create")}>Tambah Member</Button>
+            )}
+          </>
+        }
+      />
+      {dialog === "create" && <MemberCreateDialog onClose={() => setDialog(null)} />}
+      {dialog === "registration" && <RegistrationPolicyDialog onClose={() => setDialog(null)} />}
       <MemberFilters
         filters={filters}
         search={q}

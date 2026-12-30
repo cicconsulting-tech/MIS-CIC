@@ -71,6 +71,8 @@ describe("Marketing", () => {
     expect(document.body.textContent).not.toMatch(/Belum diisi|lengkap|baru|mendaftar kapan/i);
     expect(screen.queryByRole("combobox", { name: "Urutkan" })).toBeNull();
     expect(screen.queryByRole("button", { name: /ktifkan/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Tambah Member" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Pengaturan pendaftaran" })).toBeNull();
   });
 
   it("urutan waktu daftar di alamat diabaikan", async () => {
@@ -91,6 +93,44 @@ describe("Marketing", () => {
 });
 
 describe("Tim Pusat", () => {
+  it("Tambah Member mengirim nama dan email saja serta menyegarkan daftar", async () => {
+    let saved = false;
+    open(MANAGER, {
+      [`POST ${SEARCH}`]: () => page("full", saved ? [{ ...full, status: "disabled" }] : []),
+      "POST /api/v1/members": () => {
+        saved = true;
+        return Response.json({ data: { id: full.id } }, { status: 201 });
+      },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Tambah Member" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await userEvent.type(dialog.getByLabelText(/Nama lengkap/), full.name);
+    await userEvent.type(dialog.getByLabelText(/Email Google/), full.email);
+    await userEvent.click(dialog.getByRole("button", { name: "Tambah Member" }));
+    expect(await screen.findByText("Member ditambahkan dengan status nonaktif.")).toBeTruthy();
+    expect(await screen.findByText(full.email)).toBeTruthy();
+    const [sent] = calls("/api/v1/members");
+    expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ name: full.name, email: full.email });
+    expect(new Headers(sent?.[1]?.headers).get(EXPECTED_ACTOR_HEADER)).toBe("u1");
+  });
+
+  it("pengelola registrasi melihat gate tertutup ketika prasyarat tidak terpenuhi", async () => {
+    const path = "/api/v1/members/registration-policy";
+    open([...MANAGER, "registration.manage"], {
+      [`POST ${SEARCH}`]: () => page("full", []),
+      [`GET ${path}`]: () =>
+        Response.json({
+          data: { isOpen: false, consentVersion: null, version: 1, allowedConsentVersions: [] },
+        }),
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Pengaturan pendaftaran" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const button = await dialog.findByRole("button", { name: "Buka pendaftaran" });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(calls(path)).toHaveLength(1);
+    expect(new Headers(calls(path)[0]?.[1]?.headers).get(EXPECTED_ACTOR_HEADER)).toBe("u1");
+  });
+
   it("melihat data lengkap dan “Belum diisi”; tanpa izin mengelola tidak ada tindakan", async () => {
     open(["members.read", "members.contact.read"], {
       [`POST ${SEARCH}`]: () => page("full", [{ ...full, ...EMPTY, districtName: null }]),

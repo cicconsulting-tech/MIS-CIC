@@ -9,6 +9,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app";
 import type { Actor } from "../src/kernel/actor";
+import { StaleVersionError } from "../src/kernel/app-error";
 import { createImportClients } from "../src/modules/clients/application/import-clients";
 import { D1ClientImportStore } from "../src/modules/clients/infrastructure/d1-client-import-store";
 import { D1ClientWriter } from "../src/modules/clients/infrastructure/d1-client-writer";
@@ -197,7 +198,8 @@ describe("impor klien", () => {
     ]);
   });
 
-  it("dua orang mengimpor berkas yang sama bersamaan tidak menghasilkan klien ganda", async () => {
+  /** Orang kedua selesai menyimpan tepat di antara pemeriksaan dan penyimpanan orang pertama. */
+  async function race(mine: ClientImportRow[], theirs: ClientImportRow[]) {
     const actor: Actor = {
       userId: "operations",
       name: "Operasional",
@@ -207,18 +209,58 @@ describe("impor klien", () => {
         ),
       ),
     };
-    const rows = [row({ businessName: "Berebut" }), row({ allowSamePhone: true })];
     const store = new D1ClientImportStore(env.DB, new D1ClientWriter(env.DB));
     const save = store.createMany.bind(store);
-    // Orang kedua selesai menyimpan tepat di antara pemeriksaan dan penyimpanan orang pertama.
     vi.spyOn(store, "createMany").mockImplementationOnce(async (...input) => {
-      expect(statuses(await send(rows, { role: "super-admin" }))).toEqual(["imported", "imported"]);
+      expect(new Set(statuses(await send(theirs, { role: "super-admin" })))).toEqual(
+        new Set(["imported"]),
+      );
       return save(...input);
     });
     const run = createImportClients({ store, newId: () => crypto.randomUUID(), now: () => 1 });
     const before = Number((await count())?.clients);
-    expect(statuses(await run(actor, { dryRun: false, rows }))).toEqual(["exists", "exists"]);
-    expect(Number((await count())?.clients)).toBe(before + 2);
+    const outcome = await run(actor, { dryRun: false, rows: mine }).then(
+      statuses,
+      (error) => error,
+    );
+    return { outcome, added: Number((await count())?.clients) - before };
+  }
+
+  it("dua orang mengimpor berkas yang sama bersamaan tidak menghasilkan klien ganda", async () => {
+    const rows = [row({ businessName: "Berebut" }), row({ allowSamePhone: true })];
+    expect(await race(rows, rows)).toEqual({ outcome: ["exists", "exists"], added: 2 });
+  });
+
+  it.each([
+    ["jumlah spasi", "Toko  Maju   Jaya"],
+    ["huruf besar", "TOKO MAJU JAYA"],
+    ["huruf besar beraksen", "TOKO MAJU JAYA É", "toko maju jaya é"],
+  ])(
+    "bersamaan, WA sama, nama hanya berbeda %s: tetap satu klien",
+    async (_, theirs, mine = "Toko Maju Jaya") => {
+      const ownerPhoneE164 = nextPhone();
+      const make = (businessName: string) =>
+        row({ businessName, ownerPhoneE164, allowSamePhone: true });
+      expect(await race([make(mine)], [make(theirs)])).toEqual({ outcome: ["exists"], added: 1 });
+    },
+  );
+
+  it("bersamaan, WA sama, usaha memang berbeda: ditolak dulu, lalu masuk saat dikirim ulang", async () => {
+    const ownerPhoneE164 = nextPhone();
+    const make = (businessName: string) =>
+      row({ businessName, ownerPhoneE164, allowSamePhone: true });
+    const { outcome, added } = await race([make("Usaha A")], [make("Usaha B")]);
+    expect(outcome).toBeInstanceOf(StaleVersionError);
+    expect(added).toBe(1);
+    expect(statuses(await send([make("Usaha A")]))).toEqual(["imported"]);
+  });
+
+  it("beberapa usaha dengan WA yang sama di satu potongan tetap masuk semua", async () => {
+    const ownerPhoneE164 = nextPhone();
+    const rows = ["Usaha A", "Usaha B", "Usaha C"].map((businessName) =>
+      row({ businessName, ownerPhoneE164, allowSamePhone: true }),
+    );
+    expect(statuses(await send(rows))).toEqual(["imported", "imported", "imported"]);
   });
 
   it("satu potongan penuh memakai sedikit panggilan D1", async () => {

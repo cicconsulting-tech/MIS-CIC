@@ -18,12 +18,12 @@ const list = (values: Iterable<string | null>) =>
   JSON.stringify([...new Set(values)].filter((value) => value !== null));
 
 /**
- * Nomor WA klien sengaja tidak unik, jadi database tidak menolak klien ganda. Syarat ini diperiksa di
- * dalam batch penyimpanan, sehingga dua orang yang mengimpor berkas yang sama bersamaan tidak
- * menghasilkan klien ganda.
+ * Nomor WA klien sengaja tidak unik, jadi database tidak menolak klien ganda. Batch hanya berjalan bila
+ * klien dengan nomor itu masih sebanyak saat diperiksa. Nama usaha sengaja tidak dibandingkan di sini:
+ * SQL dan `sameName` menormalkan spasi dan huruf secara berbeda, jadi satu-satunya pembandingnya ada
+ * di pemeriksaan, yang diulang bila syarat ini gagal.
  */
-const NOT_TAKEN = `NOT EXISTS (SELECT 1 FROM clients taken WHERE taken.owner_phone_e164 = ?
-  AND (? = 0 OR taken.business_name = ? COLLATE NOCASE))`;
+const UNCHANGED = "(SELECT COUNT(*) FROM clients known WHERE known.owner_phone_e164 = ?) = ?";
 
 export class D1ClientImportStore implements ClientImportStore {
   constructor(
@@ -96,11 +96,10 @@ export class D1ClientImportStore implements ClientImportStore {
     at: number,
   ): Promise<string[]> {
     const work = new D1UnitOfWork(this.db);
-    for (const { filled, allowSamePhone, ...input } of entries) {
-      const { ownerPhoneE164, businessName } = input.client;
+    for (const { filled, samePhoneBefore, ...input } of entries) {
       this.clients.addCreate(work, input, filled, actor, {
-        sql: NOT_TAKEN,
-        args: [ownerPhoneE164, allowSamePhone ? 1 : 0, businessName],
+        sql: UNCHANGED,
+        args: [input.client.ownerPhoneE164, samePhoneBefore],
       });
     }
     work.add(

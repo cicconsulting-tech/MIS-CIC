@@ -1,6 +1,7 @@
 import type { ConsultantImportRow, OptionSet } from "@cic/contracts";
 import type { Actor } from "../../../kernel/actor";
 import { StaleVersionError } from "../../../kernel/app-error";
+import type { ImportCheckAudit } from "../../../kernel/import-rows";
 import { auditLog } from "../../../platform/database/audit-log";
 import { D1UnitOfWork } from "../../../platform/database/d1-unit-of-work";
 import { isUniqueViolation } from "../../../platform/database/sql-helpers";
@@ -10,11 +11,7 @@ import {
   type ImportReferences,
   optionKey,
 } from "../application/import-check";
-import type {
-  ConsultantImportStore,
-  ImportCheckAudit,
-  ImportEntry,
-} from "../application/import-consultants";
+import type { ConsultantImportStore, ImportEntry } from "../application/import-consultants";
 import type { D1ConsultantRepository } from "./d1-consultant-repository";
 
 /** Untuk catatan yang menyangkut satu permintaan impor, bukan satu profil. */

@@ -100,10 +100,12 @@ export function fake(change = {}) {
     if (!file) throw new Error(`Tidak dikenal: ${path}`);
     const runs = state.runs.filter((run) => run.file === file);
     if (path.includes("branch=main&event=push")) return state.mainCi;
-    if (filter.includes('!= "completed"'))
-      return JSON.stringify(
-        runs.filter((run) => view(run).status !== "completed").map(({ id }) => id),
-      );
+    const status = path.match(/&status=(\w+)/)?.[1];
+    if (status) {
+      if (state.unreadable === status) return null;
+      const found = runs.filter((run) => view(run).status === status);
+      return found.map(({ id }) => `${id}\n`).join("");
+    }
     const wanted = filter.match(/endswith\("(.+?)"\)/)?.[1];
     if (wanted)
       return JSON.stringify(runs.filter(({ title }) => title.endsWith(wanted)).map(({ id }) => id));

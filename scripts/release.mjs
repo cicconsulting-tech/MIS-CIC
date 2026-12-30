@@ -14,12 +14,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { CONFIRMATION, conditionProblems, readRelease } from "./check-release.mjs";
 import { parseConfig, TARGETS, targetProblems } from "./deploy-config.mjs";
-import { attemptRequest, createPermit } from "./deploy-permit.mjs";
+import { attemptRequest, createPermit, installedVersion } from "./deploy-permit.mjs";
 import {
   closeGate,
   createClient,
   dropClaim,
-  installedVersion,
   observe,
   PLANS,
   settleClaim,

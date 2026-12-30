@@ -8,6 +8,7 @@
 // sesudah waktunya, atau tanpa klaimnya.
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import { TARGETS } from "./deploy-config.mjs";
 
 export const LIFETIME = 10 * 60;
 /** Selisih jam yang wajar antara komputer penulis dan runner. */
@@ -76,23 +77,45 @@ export function claimProblem(claim, sha, request) {
   return claim.request === request ? null : "Klaim rilis yang aktif untuk permintaan lain.";
 }
 
-/** Dipakai di awal job development, dan sekali lagi tepat sebelum database disentuh di keduanya. */
-function authorizationProblem(environment, env) {
+/** Versi yang sedang melayani lingkungan itu, atau null bila tidak bisa dipastikan. */
+export async function installedVersion(environment, request = fetch) {
+  const url = `https://${TARGETS[environment].domain}/api/v1/health`;
+  const data = await request(url, { signal: AbortSignal.timeout(10_000) })
+    .then((response) => response.json())
+    .then((body) => body.data)
+    .catch(() => null);
+  return data?.environment === environment && /^[0-9a-f]{7}$/.test(data.version ?? "")
+    ? data.version
+    : null;
+}
+
+/**
+ * Dipakai di awal job development, dan sekali lagi tepat sebelum database disentuh di keduanya. Versi
+ * terpasang diperiksa di sini, supaya rilis darurat dengan tangan pun berhenti bila tidak diketahui.
+ * `api` dan `request` hanya diganti di test.
+ */
+export async function authorizationProblem(environment, env, { api, request: fetchHealth } = {}) {
   const { GATE, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT } = env;
   const isProduction = environment === "production";
   if (!isProduction && environment !== "development") return "Lingkungan tidak dikenal.";
   if (isProduction && GITHUB_RUN_ATTEMPT !== "1") return "Run rilis tidak boleh diulang.";
   const sha = isProduction ? env.COMMIT : env.GITHUB_SHA;
   const request = isProduction ? env.REQUEST : attemptRequest(GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT);
-  const api = (path, filter) =>
+  const github = (path, filter) =>
     runCommand("gh", ["api", `repos/${GITHUB_REPOSITORY}/${path}`, "--jq", filter])?.trim();
-  return (
-    permitProblem(GATE, sha, request) ?? claimProblem(readClaim(api, environment), sha, request)
-  );
+  const problem =
+    permitProblem(GATE, sha, request) ??
+    claimProblem(readClaim(api ?? github, environment), sha, request);
+  if (problem) return problem;
+  const version = await installedVersion(environment, fetchHealth);
+  if (!version) return "Versi terpasang tidak bisa dipastikan. Pemasangan dihentikan.";
+  return sha.startsWith(version) ? "Commit ini sudah terpasang. Jangan diulang." : null;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const problem = authorizationProblem(process.argv[2], process.env);
-  console.log(problem ? `::error::${problem}` : "Izin dan klaim berlaku untuk run ini.");
+  const problem = await authorizationProblem(process.argv[2], process.env);
+  console.log(
+    problem ? `::error::${problem}` : "Izin, klaim, dan versi terpasang sudah dipastikan.",
+  );
   process.exit(problem ? 1 : 0);
 }

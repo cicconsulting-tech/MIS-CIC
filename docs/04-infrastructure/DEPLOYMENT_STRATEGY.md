@@ -44,7 +44,7 @@ Rilis production pertama tetap menunggu Phase R. Boleh tidaknya rilis dicatat di
 
 - Sakelar mencegah rilis yang tidak disengaja, **bukan pembatas akses**. Akun mana pun yang punya hak tulis di repository kemungkinan besar bisa membuat izin dan klaimnya sendiri lalu menjalankan rilis. Beri hak tulis hanya kepada yang dipercaya merilis.
 - **Lindungi `main` sebelum rilis production pertama** (wajib lewat Pull Request dan CI, tanpa syarat peninjau; caranya di [GIT_WORKFLOW](../05-development/GIT_WORKFLOW.md#memasang-ruleset)), karena isi workflow di `main` menentukan apa yang dijalankan dengan kredensial production.
-- **Jangan pernah mengisi kedua sakelar dengan `true`.** Workflow sekarang mengabaikan nilai itu, tetapi run yang dibuat **sebelum** perubahan ini memakai berkas workflow lamanya saat diulang, dan berkas itu masih menerima `true` tanpa klaim. GitHub hanya mengizinkan pengulangan sampai [30 hari sesudah run pertama](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs), jadi celah ini tertutup sendiri 30 hari sesudah run terakhir yang memakai workflow lama.
+- **Jangan pernah mengisi kedua sakelar dengan `true`.** Workflow sekarang mengabaikan nilai itu, tetapi run yang dibuat **sebelum** perubahan ini memakai berkas workflow lamanya saat diulang, dan berkas itu masih menerima `true` tanpa klaim. Celah ini ditutup dengan [menghapus secret lama](#peralihan-ke-secret-baru).
 - **Jangan mengulang run rilis lama** (*Re-run*). GitHub memakai commit dan konfirmasi yang lama tanpa bertanya lagi, sehingga kode lama bisa terpasang di atas database yang lebih baru. Mulai run baru, dan periksa dulu bila commit-nya lebih lama daripada yang sedang berjalan.
 - Bila pengembang kedua bergabung, nyalakan lagi *Required reviewers* dan *Prevent self-review* di Environment `production`. Workflow tidak perlu diubah.
 
@@ -63,7 +63,7 @@ pnpm release recover production <SHA lengkap> coreisecconsulting.my.id # melepas
 Pengamannya tidak bergantung pada komputer yang menjalankannya:
 
 - **Izin sekali pakai.** Sakelar tidak pernah diisi `true`, melainkan izin untuk satu commit dan satu percobaan run, yang mati sendiri dalam 10 menit.
-- **Klaim eksklusif.** Tag `deploy-claim/<lingkungan>` hanya bisa dibuat satu orang, dan mencatat commit serta nomor permintaannya. GitHub Actions memeriksa izin **dan** klaim itu sebelum kredensial dibuka, lalu sekali lagi tepat sebelum database disentuh. Jalur manual melewati pemeriksaan yang sama. Satu-satunya pengecualian adalah pengulangan run lama, dijelaskan di atas.
+- **Klaim eksklusif.** Tag `deploy-claim/<lingkungan>` hanya bisa dibuat satu orang, dan mencatat commit serta nomor permintaannya. GitHub Actions memeriksa izin **dan** klaim itu sebelum kredensial dibuka, lalu sekali lagi tepat sebelum database disentuh. Jalur manual melewati pemeriksaan yang sama. Workflow lama yang belum memeriksanya ditutup lewat [peralihan secret](#peralihan-ke-secret-baru).
 - **Satu percobaan.** Hasil hanya dibaca dari run dan percobaan yang diizinkan. Bila run itu diulang siapa pun, pemantauan berhenti dan klaim tetap dipegang.
 - **Versi terpasang wajib terbaca.** Bila `/api/v1/health` tidak bisa memastikan versinya, atau versinya bukan commit yang dikenal, pemasangan dihentikan.
 
@@ -96,10 +96,10 @@ gh api -X DELETE repos/coreisecconsulting/MIS-CIC/git/refs/tags/deploy-claim/pro
 
 ### Rilis darurat dengan tangan
 
-Hanya bila `pnpm release run` tidak bisa dipakai, misalnya karena aplikasinya mati sehingga versinya tidak terbaca. Bila versi sebelumnya masih baik, **rollback Worker di bagian 3 lebih cepat dan lebih aman**. Jalur ini memakai izin, klaim, dan pemeriksaan workflow yang sama; tidak ada pemeriksaan yang dilewati.
+Hanya bila `pnpm release run` tidak bisa dipakai, misalnya karena komputernya bermasalah. Bila versi sebelumnya masih baik, **rollback Worker di bagian 3 lebih cepat dan lebih aman**. Jalur ini memakai izin, klaim, dan pemeriksaan workflow yang sama; tidak ada pemeriksaan yang dilewati.
 
 1. 🟩 Izin tertulis, backup, dan syarat lain di [PRODUCTION_RUNBOOK](PRODUCTION_RUNBOOK.md) tetap berlaku.
-2. 🟦 Pastikan versi terpasang dari **Deployments** di Worker (`APP_VERSION`). **Bila tidak bisa dipastikan, berhenti.** Bila sudah sama dengan commit yang akan dirilis, juga berhenti.
+2. 🟦 Buka `/api/v1/health` dan pastikan versinya terbaca serta bukan commit yang akan dirilis. **Workflow juga memeriksanya dan menolak bila tidak terbaca**, jadi jalur ini tidak bisa dipakai saat aplikasinya mati total atau alamatnya dilepas. Pulihkan dulu dengan rollback Worker (bagian 3) atau pasang lagi alamatnya di **Domains & Routes**.
 3. 🟦 Pastikan kedua sakelar `false` dan tidak ada run yang berjalan. Commit-nya harus ujung `main`.
 4. 🟦 Ambil klaim di PowerShell. Bila perintah kedua gagal, rilis lain sedang memegangnya: **berhenti**.
 
@@ -124,6 +124,28 @@ Hanya bila `pnpm release run` tidak bisa dipakai, misalnya karena aplikasinya ma
 7. 🟦 Sesudah selesai, lepas klaim dengan `pnpm release recover`, atau dengan tangan sesuai bagian di atas.
 
 Untuk development, bedanya: `production` pada nama klaim menjadi `development`, sakelarnya `DEPLOY_STAGING`, dan commit-nya ujung `development`. Nomor permintaannya `<ID run CI>-<nomor percobaan berikutnya>`, misalnya `52644897603-2`. Sebagai ganti `gh workflow run`, jalankan ulang job **Deploy ke development** di run itu, satu kali.
+
+### Peralihan ke secret baru
+
+Workflow baru hanya membaca `CLOUDFLARE_DEPLOY_TOKEN`, tanpa cadangan ke nama lama. Workflow lama hanya membaca `CLOUDFLARE_API_TOKEN`. Selama kedua secret ada, pemasangan yang sedang berjalan tidak terganggu; begitu yang lama dihapus, run lama yang diulang tidak lagi punya kunci. `CLOUDFLARE_ACCOUNT_ID` tidak berubah.
+
+**Development**
+
+1. 🟦 Tunggu UAT yang masih memakai jalur lama selesai. Pastikan kedua sakelar `false` dan tidak ada run yang berjalan.
+2. 🟦 Buat token baru di Cloudflare dengan izin yang sama (DEPLOYMENT_CHECKLIST B3), lalu simpan sebagai `CLOUDFLARE_DEPLOY_TOKEN` di Environment `development`. Secret lama **jangan** dihapus dulu.
+3. 🟩 Gabungkan perubahan ini ke `development`. Sejak saat itu commit baru hanya bisa dipasang lewat `pnpm release run`.
+4. 🟩 Jalankan `pnpm release run development` satu kali sebagai latihan.
+5. 🟦 Bila berhasil, hapus `CLOUDFLARE_API_TOKEN` di Environment `development`, lalu cabut token lamanya di Cloudflare.
+
+**Production**, saat rilis berikutnya sudah diizinkan secara tertulis
+
+1. 🟦 Buat token baru yang terpisah (PRODUCTION_RUNBOOK bagian 3), lalu simpan sebagai `CLOUDFLARE_DEPLOY_TOKEN` di Environment `production`.
+2. 🟩 Gabungkan ke `main`. **Sampai langkah ini, `main` masih memakai workflow lama**, yang menerima `true` juga untuk run baru.
+3. 🟦 Langsung hapus `CLOUDFLARE_API_TOKEN` di Environment `production`, sebelum memulai rilis.
+4. 🟩 Rilis lewat `pnpm release run production`. Bila token barunya salah, rilis berhenti di langkah titik pemulihan, sebelum migration.
+5. 🟦 Bila berhasil, cabut token lamanya di Cloudflare. Menghapus secret di GitHub saja tidak mematikan token.
+
+Bila token yang sama ternyata dipakai kedua lingkungan, cabut hanya sesudah peralihan production selesai.
 
 ## 3. Rollback dan pemulihan
 
@@ -247,7 +269,7 @@ Untuk deploy pertama, ikuti [DEPLOYMENT_CHECKLIST](DEPLOYMENT_CHECKLIST.md), yan
 
 | Jenis | Nama | Isi |
 |---|---|---|
-| Secret | `CLOUDFLARE_API_TOKEN` | Token dari langkah 3 |
+| Secret | `CLOUDFLARE_DEPLOY_TOKEN` | Token dari langkah 3 |
 | Secret | `CLOUDFLARE_ACCOUNT_ID` | ID akun Cloudflare |
 | Variable | `DEVELOPMENT_URL` | Alamat Worker development |
 

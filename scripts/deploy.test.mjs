@@ -16,6 +16,7 @@ import {
 } from "./deploy-config.mjs";
 import {
   attemptRequest,
+  authorizationProblem,
   claimProblem,
   createPermit,
   permitProblem,
@@ -312,6 +313,39 @@ test("pemeriksa di workflow menolak tanpa izin, percobaan yang tepat, atau klaim
   assert.match(answer("staging", { GATE }), /tidak dikenal/);
 });
 
+test("rilis darurat ikut berhenti di workflow bila versi terpasang tidak diketahui", async () => {
+  const sha = "a".repeat(40);
+  const cases = {
+    production: { request: REQUEST, env: { COMMIT: sha, REQUEST, GITHUB_RUN_ATTEMPT: "1" } },
+    development: {
+      request: "10-2",
+      env: { GITHUB_SHA: sha, GITHUB_RUN_ID: "10", GITHUB_RUN_ATTEMPT: "2" },
+    },
+  };
+  for (const [environment, { request, env }] of Object.entries(cases)) {
+    const api = (path) =>
+      path.includes("matching-refs") ? "t1" : `commit ${sha} ${request} 2026-12-30T01:02:03Z`;
+    const check = (answer) =>
+      authorizationProblem(
+        environment,
+        { ...env, GATE: createPermit(sha, request) },
+        { api, request: answer },
+      );
+    const health = (data, status) => async () => Response.json({ data }, { status });
+    assert.equal(await check(health({ environment, version: "1234567" })), null);
+    // Database bermasalah, tetapi versinya tetap diketahui.
+    assert.equal(await check(health({ environment, version: "1234567" }, 503)), null);
+    assert.match(await check(health({ environment, version: "aaaaaaa" })), /sudah terpasang/);
+    for (const unknown of [
+      async () => Promise.reject(new Error("putus")),
+      async () => new Response("<html>", { status: 403 }),
+      health({ environment, version: "dev" }),
+      health({ environment: "local", version: "1234567" }),
+    ])
+      assert.match(await check(unknown), /tidak bisa dipastikan/);
+  }
+});
+
 /** Git dan GitHub palsu. `answers` mengganti jawaban untuk perintah yang memuat kuncinya. */
 const SHA = "b".repeat(40);
 const readWith = (answers = {}, env = {}) => {
@@ -437,7 +471,7 @@ const production = parts("deploy-production.yml");
 // Job yang memegang kredensial dibandingkan baris demi baris. Mengubahnya berarti mengubah daftar di
 // bawah dengan sengaja, dalam Pull Request yang sama.
 const CREDENTIALS = [
-  "          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}",
+  "          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}",
   "          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}",
 ];
 const CHECKOUT = "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1";
@@ -509,6 +543,16 @@ test("hanya ada dua workflow, dengan pemicu, izin, dan job yang dikenal", () => 
     "  cancel-in-progress: false",
   ]);
   assert.deepEqual(Object.keys(production.jobs), ["verify", "deploy"]);
+});
+
+test("workflow hanya memakai secret yang dikenal, tanpa cadangan ke nama lama", () => {
+  for (const file of ["ci.yml", "deploy-production.yml"]) {
+    const text = readFileSync(new URL(file, WORKFLOWS), "utf8");
+    const uses = text.split("\n").filter((line) => /secrets\b/.test(line));
+    assert.ok(uses.length > 0);
+    for (const line of uses) assert.ok(CREDENTIALS.includes(line.trimEnd()), line);
+  }
+  assert.ok(!CREDENTIALS.join().includes("secrets.CLOUDFLARE_API_TOKEN"));
 });
 
 test("nilai true tidak membuka pemasangan, dan langkah pemeriksanya dikenali perintah rilis", () => {

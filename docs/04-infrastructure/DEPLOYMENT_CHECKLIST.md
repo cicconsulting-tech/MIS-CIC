@@ -105,7 +105,7 @@ Domain development `dev.coreisecconsulting.my.id` diatur lewat `wrangler.jsonc` 
 3. Di **SSL/TLS → Edge Certificates**, nyalakan **Always Use HTTPS**. Tanpa ini, orang yang membuka alamat `http://` tidak akan bisa masuk.
    - [ ] Zona aktif, nama `dev` kosong, dan Always Use HTTPS menyala.
 
-Menutup aplikasi dari publik: **Workers & Pages → core-isec-dashboard-dev → Settings → Domains & Routes**, hapus `dev.coreisecconsulting.my.id`. Alamat itu terpasang lagi pada deploy berikutnya, jadi matikan juga `DEPLOY_STAGING`.
+Menutup aplikasi dari publik: **Workers & Pages → core-isec-dashboard-dev → Settings → Domains & Routes**, hapus `dev.coreisecconsulting.my.id`. Pasang lagi alamatnya di tempat yang sama sebelum deploy berikutnya: workflow menolak bila versi terpasang tidak terbaca.
 
 ## C dan D. Memasang
 

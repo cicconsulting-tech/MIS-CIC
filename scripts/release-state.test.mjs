@@ -1,13 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { installedVersion } from "./deploy-permit.mjs";
 import { attemptOf, ciRun, fake, hold, releaseRun, SHA, SKIPPED, steps } from "./release-fake.mjs";
-import {
-  deploymentState,
-  dropClaim,
-  installedVersion,
-  observe,
-  settleClaim,
-} from "./release-state.mjs";
+import { deploymentState, dropClaim, observe, PLANS, settleClaim } from "./release-state.mjs";
 
 const REQUEST = "0123456789abcdef0123456789abcdef";
 const LIVE = SHA.slice(0, 7);
@@ -32,6 +27,18 @@ async function settle(environment, change, claim = {}) {
     isHeld: Object.keys(github.state.refs).length === 1,
   };
 }
+
+test("run aktif: rerun lama di luar 100 run terbaru terlihat di setiap status", () => {
+  const old = (status) => ({ ...ciRun(SKIPPED, attemptOf(null, [], status)), id: 1 });
+  const newer = Array.from({ length: 163 }, (_, index) => ({ ...ciRun(SKIPPED), id: 200 - index }));
+  const active = (runs, change) => fake({ runs, ...change }).client.activeRuns(PLANS.development);
+  assert.deepEqual(active(newer), []);
+  for (const status of ["requested", "pending", "waiting", "queued", "in_progress"]) {
+    assert.deepEqual(active([...newer, old(status)]), ["1"], status);
+    // Satu status yang tidak terbaca berarti belum tahu, bukan kosong.
+    assert.equal(active(newer, { unreadable: status }), null, status);
+  }
+});
 
 test("percobaan: yang belum ada ditunggu, dan yang sudah diganti percobaan lain ditolak", () => {
   const at = (...attempts) => observe(fake({ runs: [ciRun(...attempts)] }).client, dev);

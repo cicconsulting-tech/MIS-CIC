@@ -207,7 +207,7 @@ Uji hak akses lengkap dilakukan di development, bukan dengan membuat data uji di
 
 ## 10. Titik pemulihan dan rollback
 
-- **Menutup aplikasi:** 🟦 **core-isec-dashboard-prod → Settings → Domains & Routes**, hapus `coreisecconsulting.my.id`. Database dan secret tetap ada. Alamatnya terpasang lagi pada rilis berikutnya.
+- **Menutup aplikasi:** 🟦 **core-isec-dashboard-prod → Settings → Domains & Routes**, hapus `coreisecconsulting.my.id`. Database dan secret tetap ada. Pasang lagi alamatnya di tempat yang sama sebelum rilis berikutnya: workflow menolak bila versi terpasang tidak terbaca.
 - **Rollback Worker** (rilis kedua dan seterusnya): 🟦 **Deployments**, pilih versi sebelumnya, **Rollback**. Isi database tidak ikut kembali. **Pada rilis pertama tidak ada versi sebelumnya**, jadi satu-satunya cara cepat adalah menutup aplikasi.
 - **Sesudah migration `0011`–`0014`, rollback ke `8b4188e` tidak otomatis aman.** Ikuti bagian 13.
 - **Pemulihan D1:** butuh **persetujuan tertulis pemilik proyek setiap kali**, dijalankan pemilik akun, dan **menimpa seluruh database**. Paket Free menyimpan 7 hari. Langkahnya di [Memulihkan D1](DEPLOYMENT_STRATEGY.md#memulihkan-d1), dengan `core-isec-prod` **dan** `--env production` di setiap perintah.

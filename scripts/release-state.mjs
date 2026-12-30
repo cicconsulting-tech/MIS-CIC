@@ -2,11 +2,11 @@
 // boleh dilepas. Yang tidak terbaca atau tidak cocok selalu berarti klaim tetap dipegang.
 import { setTimeout as sleep } from "node:timers/promises";
 import { RELEASE_RUNS, runsOf } from "./check-release.mjs";
-import { TARGETS } from "./deploy-config.mjs";
 import {
   CLOCK_SLACK,
   claimHolder,
   claimRef,
+  installedVersion,
   LIFETIME,
   readClaim,
   runCommand,
@@ -28,6 +28,8 @@ export const PLANS = {
     job: "Rilis ke production",
   },
 };
+/** Semua status sebelum selesai, urut maju: run yang berpindah status tetap tertangkap sesudahnya. */
+const ACTIVE = ["requested", "pending", "waiting", "queued", "in_progress"];
 /** Permintaan yang tidak punya run baru dianggap tidak pernah mulai sesudah izinnya pasti mati. */
 const NEVER_STARTED = 2 * (LIFETIME + CLOCK_SLACK) * 1000;
 
@@ -57,12 +59,22 @@ export function createClient(run = runCommand) {
         `actions/workflows/${workflow}/runs?per_page=1${query}`,
         ".workflow_runs[0] // empty | {id, status, conclusion, run_attempt}",
       ),
-    /** Termasuk run lama yang sedang diulang: urutannya menurut waktu dibuat, bukan waktu diulang. */
-    activeRuns: ({ workflow, branch, event }) =>
-      json(
-        `actions/workflows/${workflow}/runs?per_page=100&branch=${branch}&event=${event}`,
-        '[.workflow_runs[] | select(.status != "completed") | .id]',
-      ),
+    /**
+     * ID semua run yang belum selesai, atau null bila ada yang tidak terbaca. Dicari per status, karena
+     * run lama yang sedang diulang tetap berada di urutan lamanya dan bisa di luar 100 run terbaru.
+     */
+    activeRuns: ({ workflow, branch, event }) => {
+      const pages = ACTIVE.map((status) =>
+        gh(
+          "api",
+          `repos/${name}/actions/workflows/${workflow}/runs?per_page=100&branch=${branch}&event=${event}&status=${status}`,
+          ...["--jq", ".workflow_runs[].id", "--paginate"],
+        ),
+      );
+      return pages.includes(null)
+        ? null
+        : pages.flatMap((page) => page.split("\n").filter(Boolean));
+    },
     /** Nomor percobaan terbaru run itu. */
     latestAttempt: (id) => json(`actions/runs/${id}`, ".run_attempt"),
     attempt: (id, attempt) =>
@@ -105,18 +117,6 @@ export function createClient(run = runCommand) {
       gh("api", "-X", "DELETE", `repos/${name}/git/refs/${claimRef(environment)}`),
     git: (...args) => run("git", args)?.trim() ?? null,
   };
-}
-
-/** Versi yang sedang melayani lingkungan itu, atau null bila tidak bisa dipastikan. */
-export async function installedVersion(environment, request = fetch) {
-  const url = `https://${TARGETS[environment].domain}/api/v1/health`;
-  const data = await request(url, { signal: AbortSignal.timeout(10_000) })
-    .then((response) => response.json())
-    .then((body) => body.data)
-    .catch(() => null);
-  return data?.environment === environment && /^[0-9a-f]{7}$/.test(data.version ?? "")
-    ? data.version
-    : null;
 }
 
 /**

@@ -45,7 +45,7 @@ export function createListProjectClients({ reader }: Dependencies) {
   return async (actor: Actor, { type, q }: { type: ProjectType; q: string }) => {
     assertManagesProjects(actor);
     assertTypeIsOpen(type);
-    return { clients: await reader.listReadyClients(q) };
+    return reader.listClientOptions(q);
   };
 }
 

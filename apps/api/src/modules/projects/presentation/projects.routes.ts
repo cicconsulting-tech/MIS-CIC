@@ -8,8 +8,10 @@ import {
   changeProjectStatusSchema,
   createProjectSchema,
   type DelegatedClient,
+  type ProjectClientOptions,
   type ProjectDetail,
   type ProjectListQuery,
+  type ProjectMemberOptions,
   type ProjectMemberOptionsQuery,
   type ProjectPage,
   type ProjectType,
@@ -30,8 +32,6 @@ import { sameActor } from "../../../platform/http/same-actor";
 import { validate } from "../../../platform/http/validate";
 
 type Saved = { version: number };
-type ClientOption = { id: string; code: string; businessName: string };
-type MemberOption = { userId: string; name: string; origin: "central" | "regional" };
 export type ProjectServices = {
   listProjects: (actor: Actor, query: ProjectListQuery) => Promise<ProjectPage>;
   getProject: (actor: Actor, id: string) => Promise<ProjectDetail>;
@@ -55,8 +55,8 @@ export type ProjectServices = {
   listClients: (
     actor: Actor,
     query: { type: ProjectType; q: string },
-  ) => Promise<{ clients: ClientOption[] }>;
-  listCandidates: (actor: Actor, query: ProjectMemberOptionsQuery) => Promise<MemberOption[]>;
+  ) => Promise<ProjectClientOptions>;
+  listCandidates: (actor: Actor, query: ProjectMemberOptionsQuery) => Promise<ProjectMemberOptions>;
 };
 
 /** `requires` memeriksa izin dasarnya; cakupan dan keadaan proyek diperiksa use case. */
@@ -89,7 +89,7 @@ export function createProjectRoutes(services: (env: Env) => ProjectServices): Ho
         validate("query", projectMemberOptionsQuerySchema),
         async (c) => {
           const { listCandidates } = services(c.env);
-          return c.json({ data: await listCandidates(c.get("actor"), c.req.valid("query")) });
+          return c.json(await listCandidates(c.get("actor"), c.req.valid("query")));
         },
       )
       .get("/:id", canRead, sameActor, async (c) =>

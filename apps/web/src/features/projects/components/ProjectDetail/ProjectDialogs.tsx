@@ -16,7 +16,7 @@ import {
   TextAreaField,
   TextField,
 } from "@/components/molecules/FormField";
-import { groupLabels, statusLabels } from "../../labels";
+import { groupLabels, memberRoles, statusLabels } from "../../labels";
 import { ConsultantPicker } from "../ConsultantPicker";
 import { ActionDialog } from "./ActionDialog";
 
@@ -110,11 +110,6 @@ export function StatusDialog({ to, project, version, onClose }: Props & { to: Pr
     </ActionDialog>
   );
 }
-
-const memberRoles = [
-  { value: "consultant", label: "Konsultan" },
-  { value: "qa", label: "QA" },
-];
 
 export function AddMemberDialog({ project, version, onClose }: Props) {
   const [role, setRole] = useState<"consultant" | "qa">("consultant");

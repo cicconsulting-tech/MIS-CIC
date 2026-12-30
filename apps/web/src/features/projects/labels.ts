@@ -1,4 +1,11 @@
-import type { DelegableGroup, ProjectRole, ProjectStatus, ProjectType } from "@cic/contracts";
+import type {
+  DelegableGroup,
+  ProjectClientOptions,
+  ProjectMemberOptions,
+  ProjectRole,
+  ProjectStatus,
+  ProjectType,
+} from "@cic/contracts";
 import type { StatusTone } from "@/components/atoms/Badge";
 import { ApiError } from "@/lib/api-client";
 
@@ -41,3 +48,21 @@ export function problemOf(error: unknown): string {
     return "Proyek ini sudah diubah orang lain. Tutup jendela ini, periksa data terbarunya, lalu ulangi.";
   return Object.values(error.fields)[0] ?? error.message;
 }
+
+/** Peran yang bisa ditambahkan ke tim. Ketua dipilih tersendiri. */
+export type AddableRole = "consultant" | "qa";
+export const memberRoles: { value: AddableRole; label: string }[] = [
+  { value: "consultant", label: "Konsultan" },
+  { value: "qa", label: "QA" },
+];
+
+export const clientReasons: Record<ProjectClientOptions["notReady"][number]["reason"], string> = {
+  needs_data: "Kelayakannya belum dinilai. Buka klien, tekan Ubah, lalu isi Kelayakan.",
+  not_qualified: "Dinilai belum layak.",
+};
+export const consultantReasons: Record<ProjectMemberOptions["notReady"][number]["reason"], string> =
+  {
+    account_disabled: "Akunnya nonaktif. Super Admin mengaktifkannya di menu Pengguna.",
+    role_missing: "Akunnya tidak lagi berperan Konsultan.",
+    unavailable: "Sedang tidak bersedia.",
+  };

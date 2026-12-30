@@ -60,11 +60,15 @@ describe("operasi massal konsultan", () => {
     },
   );
 
-  it.each(["local", "development"])("validasi JSON tetap dicapai pada %s", async (environment) => {
-    for (const route of ["/import", "/export"]) {
-      const { response } = request(environment, route, '{"rusak":');
-      expect((await response).status).toBe(400);
-    }
+  it.each([
+    ["local", "/import", 400],
+    ["local", "/export", 400],
+    ["development", "/import", 400],
+    ["development", "/export", 403],
+  ])("pada %s, %s dijawab %i untuk JSON rusak", async (environment, route, status) => {
+    const sent = request(environment, route, '{"rusak":');
+    expect((await sent.response).status).toBe(status);
+    if (status === 403) expect(sent.onDatabaseAccess).not.toHaveBeenCalled();
   });
 
   it("autentikasi, izin, dan pengirim tetap diperiksa sebelum pagar production", async () => {

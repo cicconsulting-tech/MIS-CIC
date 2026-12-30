@@ -8,13 +8,12 @@ import {
   consultantPageSchema,
   consultantVersionResponseSchema,
   createdConsultantResponseSchema,
-  healthResponseSchema,
   type LinkConsultant,
   linkableUserListSchema,
   type UpdateConsultant,
 } from "@cic/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiGet, apiGetUnbound, apiSend } from "@/lib/api-client";
+import { apiGet, apiSend } from "@/lib/api-client";
 import {
   isAccessError,
   PRIVATE_DATA,
@@ -22,19 +21,6 @@ import {
   useGuardedWrite,
   usePrivateRead,
 } from "@/session/private-data";
-
-export function useConsultantBulkDataEnabled() {
-  const environment = useQuery({
-    queryKey: ["system", "health"],
-    queryFn: ({ signal }) =>
-      apiGetUnbound("/health", healthResponseSchema, { signal, acceptStatus: [503] }),
-    select: (response) => response.data.environment,
-  });
-
-  return (
-    environment.isSuccess && (environment.data === "local" || environment.data === "development")
-  );
-}
 
 export const CONSULTANTS = ["consultants"];
 const LIST = [...CONSULTANTS, "list"];

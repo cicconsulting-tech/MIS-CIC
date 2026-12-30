@@ -140,35 +140,44 @@ export class D1OptionRepository implements OptionRepository {
       .commit();
   }
 
-  async insert({ id, set, code, label, createdAt }: NewOption, actor: Actor): Promise<void> {
+  async insert(option: NewOption, actor: Actor): Promise<void> {
+    const work = new D1UnitOfWork(this.db);
+    this.addInsert(work, option, actor);
+    await this.#save(work);
+  }
+
+  /** Pilihan beserta auditnya, untuk digabung dalam satu batch. */
+  addInsert(
+    work: D1UnitOfWork,
+    { id, set, code, label, createdAt }: NewOption,
+    actor: Actor,
+  ): void {
     // Pilihan baru selalu di urutan terakhir kelompoknya. Dihitung di SQL supaya tidak balapan.
     const nextOrder = sql<number>`(SELECT COALESCE(MAX(sort_order), 0) + 1 FROM master_options WHERE set_key = ${set})`;
-    await this.#save(
-      new D1UnitOfWork(this.db)
-        .add(
-          this.#orm.insert(masterOptions).values({
-            id,
-            setKey: set,
-            code,
-            label,
-            sortOrder: nextOrder,
-            isActive: true,
-            version: 1,
-            createdAt,
-            updatedAt: createdAt,
-          }),
-        )
-        .add(
-          auditLog(this.db, {
-            actor,
-            action: "master-option.created",
-            entityType: "master-option",
-            entityId: id,
-            metadata: { set, label },
-            at: createdAt,
-          }),
-        ),
-    );
+    work
+      .add(
+        this.#orm.insert(masterOptions).values({
+          id,
+          setKey: set,
+          code,
+          label,
+          sortOrder: nextOrder,
+          isActive: true,
+          version: 1,
+          createdAt,
+          updatedAt: createdAt,
+        }),
+      )
+      .add(
+        auditLog(this.db, {
+          actor,
+          action: "master-option.created",
+          entityType: "master-option",
+          entityId: id,
+          metadata: { set, label },
+          at: createdAt,
+        }),
+      );
   }
 
   async update(

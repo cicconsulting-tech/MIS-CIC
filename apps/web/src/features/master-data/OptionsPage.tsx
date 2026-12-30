@@ -1,4 +1,4 @@
-import { type Option, type OptionSet, optionSetSchema } from "@cic/contracts";
+import { type Option, optionSetSchema } from "@cic/contracts";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/atoms/Button";
@@ -14,22 +14,8 @@ import { ACTOR_MISMATCH_MESSAGE, isActorMismatch } from "@/session/private-data"
 import { useMoveOption, useOptions, useUpdateOption } from "./api";
 import { OptionForm } from "./components/OptionForm";
 import { OptionTable } from "./components/OptionTable";
+import { setLabels } from "./set-labels";
 
-const setLabels: Record<OptionSet, string> = {
-  expertise: "Expertise",
-  business_sector: "Bidang usaha",
-  batch: "Angkatan",
-  class_origin: "Asal kelas",
-  business_ownership: "Kepemilikan usaha",
-  legal_form: "Bentuk usaha",
-  business_age: "Masa usaha",
-  pay_scheme: "Skema imbalan karyawan",
-  duty_clarity: "Kejelasan tugas",
-  daily_manager: "Pengelola harian",
-  operating_phase: "Fase usaha",
-  revenue_range: "Rentang omzet per bulan",
-  capital_source: "Sumber modal",
-};
 const sets = optionSetSchema.options.map((value) => ({ value, label: setLabels[value] }));
 
 const statuses = [

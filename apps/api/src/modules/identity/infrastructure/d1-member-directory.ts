@@ -16,7 +16,7 @@ import type {
   StatusChange,
 } from "../application/members";
 import { accountConflictFields } from "./account-statements";
-import { newMemberAccount, PENDING_MEMBER_CONSENT } from "./member-account-statements";
+import { manualMemberStatements, PENDING_MEMBER_CONSENT } from "./member-account-statements";
 
 /**
  * Urutan kedua selalu `list_key`: acak dan tetap. ID adalah UUIDv7 yang memuat waktu daftar, jadi
@@ -95,21 +95,9 @@ export class D1MemberDirectory implements MemberDirectory {
 
   async createManual(member: NewManualMember, actor: Actor): Promise<void> {
     const work = new D1UnitOfWork(this.db);
-    for (const statement of newMemberAccount(this.db, member, { grantedBy: actor.userId })) {
-      work.add(statement);
-    }
+    for (const statement of manualMemberStatements(this.db, member, actor)) work.add(statement);
     try {
-      await work
-        .add(
-          auditLog(this.db, {
-            actor,
-            action: "member.created",
-            entityType: "member",
-            entityId: member.id,
-            at: member.at,
-          }),
-        )
-        .commit();
+      await work.commit();
     } catch (error) {
       if (accountConflictFields(error)?.email) {
         throw new ConflictError("Email ini sudah dipakai akun lain.");

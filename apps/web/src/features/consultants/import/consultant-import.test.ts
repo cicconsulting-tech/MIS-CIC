@@ -1,11 +1,7 @@
-import { CONSULTANT_IMPORT_COLUMNS } from "@cic/contracts";
+import { CONSULTANT_IMPORT_COLUMNS, type ConsultantImportRow } from "@cic/contracts";
 import { describe, expect, it } from "vitest";
-import {
-  type ImportRow,
-  MAX_IMPORT_CHARACTERS,
-  MAX_IMPORT_ROWS,
-  previewConsultantImport,
-} from "./consultant-import";
+import { type ImportRow, MAX_IMPORT_CHARACTERS, MAX_IMPORT_ROWS } from "@/lib/import/read-import";
+import { previewConsultantImport } from "./consultant-import";
 
 const HEADER = CONSULTANT_IMPORT_COLUMNS.map(({ header }) => header);
 const valid: Record<string, string> = {
@@ -35,7 +31,8 @@ function preview(source: string) {
   if (!result.ok) throw new Error(JSON.stringify(result.problems));
   return result;
 }
-const issuesOf = (row: ImportRow | undefined) => (row?.status === "failed" ? row.issues : []);
+const issuesOf = (row: ImportRow<ConsultantImportRow> | undefined) =>
+  row?.status === "failed" ? row.issues : [];
 const issues = (change: Record<string, string>) => issuesOf(preview(file(change)).rows[0]);
 const problems = (source: string) => {
   const result = previewConsultantImport(source);

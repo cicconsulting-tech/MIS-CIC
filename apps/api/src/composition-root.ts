@@ -33,6 +33,7 @@ import {
   createGetFollowUps,
   createScheduleFollowUp,
 } from "./modules/clients/application/follow-ups";
+import { createImportClients } from "./modules/clients/application/import-clients";
 import {
   createListClientFilterOptions,
   createSearchClients,
@@ -44,6 +45,7 @@ import {
 import { dateInWib } from "./modules/clients/domain/week";
 import { D1ClientEditor } from "./modules/clients/infrastructure/d1-client-editor";
 import { D1ClientFollowUps } from "./modules/clients/infrastructure/d1-client-follow-ups";
+import { D1ClientImportStore } from "./modules/clients/infrastructure/d1-client-import-store";
 import { D1ClientListReader } from "./modules/clients/infrastructure/d1-client-list-reader";
 import { D1ClientReader } from "./modules/clients/infrastructure/d1-client-reader";
 import { D1ClientStages } from "./modules/clients/infrastructure/d1-client-stages";
@@ -53,6 +55,7 @@ import { D1ConsultationRequests } from "./modules/clients/infrastructure/d1-cons
 import { D1CrmBoard } from "./modules/clients/infrastructure/d1-crm-board";
 import { D1CrmSettings } from "./modules/clients/infrastructure/d1-crm-settings";
 import { requestEntryId } from "./modules/clients/infrastructure/request-entry-id";
+import type { ClientImportServices } from "./modules/clients/presentation/client-import.routes";
 import type { ClientServices } from "./modules/clients/presentation/clients.routes";
 import type { ConsultationRequestServices } from "./modules/clients/presentation/consultation-requests.routes";
 import type { CrmServices } from "./modules/clients/presentation/crm.routes";
@@ -73,6 +76,7 @@ import {
   createListConsultants,
   createListFilterOptions,
 } from "./modules/consultants/application/list-consultants";
+import { createListPublicConsultants } from "./modules/consultants/application/list-public-consultants";
 import {
   createGetOwnConsultant,
   createSetOwnAvailability,
@@ -90,10 +94,17 @@ import { D1ConsultantListReader } from "./modules/consultants/infrastructure/d1-
 import { D1ConsultantRepository } from "./modules/consultants/infrastructure/d1-consultant-repository";
 import { D1ConsultantScreenReader } from "./modules/consultants/infrastructure/d1-consultant-screen-reader";
 import { D1ConsultantSummary } from "./modules/consultants/infrastructure/d1-consultant-summary";
+import { D1PublishedConsultants } from "./modules/consultants/infrastructure/d1-published-consultants";
+import { publicConsultantId } from "./modules/consultants/infrastructure/public-consultant-id";
 import type { ConsultantServices } from "./modules/consultants/presentation/consultants.routes";
 import type { ConsultantImportServices } from "./modules/consultants/presentation/import.routes";
 import type { OwnProfileServices } from "./modules/consultants/presentation/own-profile.routes";
+import type { PublicConsultantServices } from "./modules/consultants/presentation/public-consultants.routes";
 import { createDeviceServices } from "./modules/identity/application/devices";
+import {
+  createImportMembers,
+  createImportUsers,
+} from "./modules/identity/application/import-accounts";
 import { createMemberRegistration } from "./modules/identity/application/member-registration";
 import {
   createChangeMemberStatus,
@@ -110,6 +121,11 @@ import {
 } from "./modules/identity/application/sessions";
 import { createCreateUser, createUpdateUser } from "./modules/identity/application/users";
 import { deviceSummary } from "./modules/identity/domain/device";
+import {
+  D1AccountImportStore,
+  MEMBER_IMPORT,
+  USER_IMPORT,
+} from "./modules/identity/infrastructure/d1-account-import-store";
 import { D1MemberDirectory } from "./modules/identity/infrastructure/d1-member-directory";
 import { D1MemberProfile } from "./modules/identity/infrastructure/d1-member-profile";
 import { D1MemberRegistration } from "./modules/identity/infrastructure/d1-member-registration";
@@ -117,15 +133,18 @@ import { D1SessionRepository } from "./modules/identity/infrastructure/d1-sessio
 import { D1UserRepository } from "./modules/identity/infrastructure/d1-user-repository";
 import { GoogleOAuthLogin } from "./modules/identity/infrastructure/google-login";
 import { createTurnstileVerifier } from "./modules/identity/infrastructure/turnstile";
+import type { AccountImportServices } from "./modules/identity/presentation/account-import.routes";
 import type { AuthServices } from "./modules/identity/presentation/auth.routes";
 import type { IdentityServices } from "./modules/identity/presentation/identity.routes";
 import type { MemberServices } from "./modules/identity/presentation/members.routes";
 import { readSessionToken } from "./modules/identity/presentation/session-cookie";
 import { createCreateOption } from "./modules/master-data/application/create-option";
+import { createImportOptions } from "./modules/master-data/application/import-options";
 import { createListOptions } from "./modules/master-data/application/list-options";
 import { createMoveOption } from "./modules/master-data/application/move-option";
 import { createListCities, createListProvinces } from "./modules/master-data/application/regions";
 import { createUpdateOption } from "./modules/master-data/application/update-option";
+import { D1OptionImportStore } from "./modules/master-data/infrastructure/d1-option-import-store";
 import { D1OptionRepository } from "./modules/master-data/infrastructure/d1-option-repository";
 import { D1RegionRepository } from "./modules/master-data/infrastructure/d1-region-repository";
 import type { MasterDataServices } from "./modules/master-data/presentation/master-data.routes";
@@ -211,6 +230,20 @@ export function consultationRequestServices(env: Env): ConsultationRequestServic
   };
 }
 
+export function accountImportServices(env: Env): AccountImportServices {
+  const shared = { newId: uuidV7, now };
+  return {
+    importMembers: createImportMembers({
+      store: new D1AccountImportStore(env.DB, MEMBER_IMPORT),
+      ...shared,
+    }),
+    importUsers: createImportUsers({
+      store: new D1AccountImportStore(env.DB, USER_IMPORT),
+      ...shared,
+    }),
+  };
+}
+
 export function memberServices(env: Env): MemberServices {
   const members = new D1MemberDirectory(env.DB);
   return {
@@ -270,6 +303,11 @@ export function masterDataServices(env: Env): MasterDataServices {
   return {
     listOptions: createListOptions({ options }),
     createOption: createCreateOption({ options, newId: uuidV7, now }),
+    importOptions: createImportOptions({
+      store: new D1OptionImportStore(env.DB, options),
+      newId: uuidV7,
+      now,
+    }),
     moveOption: createMoveOption({ options, now }),
     updateOption: createUpdateOption({ options, now }),
   };
@@ -285,6 +323,11 @@ export function regionServices(env: Env): RegionServices {
 
 export function auditServices(env: Env): AuditServices {
   return { listAuditLogs: createListAuditLogs({ logs: new D1AuditLogReader(env.DB) }) };
+}
+
+export function clientImportServices(env: Env): ClientImportServices {
+  const store = new D1ClientImportStore(env.DB, new D1ClientWriter(env.DB));
+  return { importClients: createImportClients({ store, newId: uuidV7, now }) };
 }
 
 export function clientServices(env: Env): ClientServices {
@@ -374,6 +417,21 @@ export function dashboardServices(env: Env): DashboardServices {
 export function consultantImportServices(env: Env): ConsultantImportServices {
   const store = new D1ConsultantImportStore(env.DB, new D1ConsultantRepository(env.DB));
   return { importConsultants: createImportConsultants({ store, newId: uuidV7, now }) };
+}
+
+/**
+ * Direktori publik hanya terbuka untuk data contoh di local dan development. Membukanya di production
+ * membutuhkan keputusan Q-04 dan persetujuan pemilik proyek.
+ */
+export function publicConsultantServices(env: Env): PublicConsultantServices {
+  const { environment } = loadConfig(env);
+  return {
+    isOpen: environment === "local" || environment === "development",
+    listPublicConsultants: createListPublicConsultants({
+      consultants: new D1PublishedConsultants(env.DB),
+      publicIdOf: publicConsultantId,
+    }),
+  };
 }
 
 export function ownProfileServices(env: Env): OwnProfileServices {

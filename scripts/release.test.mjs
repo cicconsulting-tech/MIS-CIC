@@ -7,6 +7,7 @@ import {
   evidence,
   finish,
   liveProblem,
+  main,
   pendingChanges,
   readiness,
   start,
@@ -57,6 +58,7 @@ function fake(change = {}) {
       return write(`rerun ${args.at(-1)}`, () => state.onStart(state));
     const path = args[1];
     if (path.includes("deployment-branch-policies")) return state.environment;
+    if (text.startsWith("run view")) return state.log ?? "";
     if (path.includes("/branches/")) return state.heads[path.split("/").at(-1)];
     if (path.includes("/jobs")) return JSON.stringify(state.deployJob);
     if (/actions\/runs\/\d+$/.test(path))
@@ -244,4 +246,68 @@ test("menunggu selesai, dan bukti log tidak memuat baris lain", async () => {
     "Kesiapan: Deployment siap: production 8830853",
     "Smoke test: OK    containment production",
   ]);
+});
+
+/** Menjalankan perintah utuh terhadap GitHub palsu. Tidak ada jaringan dan tidak ada jeda. */
+async function command(t, args, change, version = "1234567") {
+  const lines = [];
+  t.mock.method(console, "log", (line) => lines.push(line));
+  const { client, state, calls } = fake(change);
+  const request = async () => Response.json({ data: { version } });
+  const code = await main(args, { client, request, wait: noWait }).finally(() =>
+    t.mock.restoreAll(),
+  );
+  return { code, output: lines.join("\n"), state, calls };
+}
+const releasing = (conclusion) => (current) => {
+  current.release = { id: 21, status: "completed", conclusion, run_attempt: 1 };
+  current.deployJob.steps = [{ name: "Run node scripts/check-release.mjs", conclusion: "success" }];
+};
+
+for (const environment of ["development", "production"]) {
+  test(`${environment}: perintah check tidak pernah mengubah apa pun`, async (t) => {
+    const ready = await command(t, ["check", environment, SHA]);
+    assert.deepEqual([ready.code, ready.calls], [0, []]);
+    const live = await command(t, ["check", environment, SHA], {}, "aaaaaaa");
+    assert.deepEqual([live.code, live.calls], [1, []]);
+    assert.match(live.output, /KURANG Commit ini sudah terpasang/);
+  });
+
+  test(`${environment}: perintah run berhenti sebelum sakelar bila ada yang kurang`, async (t) => {
+    const heads = { main: "b".repeat(40), development: "b".repeat(40) };
+    const cases = [
+      [["run", environment, SHA], {}],
+      [["run", environment, SHA, "alamat-lain"], {}],
+      [["run", environment, SHA, domain(environment)], { heads }],
+      [["run", environment, SHA, domain(environment)], {}, "aaaaaaa"],
+    ];
+    for (const [args, change, version] of cases) {
+      const { code, calls } = await command(t, args, change, version);
+      assert.deepEqual([code, calls], [1, []]);
+    }
+  });
+}
+
+test("perintah yang tidak dikenal hanya menampilkan cara pakai", async (t) => {
+  for (const args of [[], ["deploy", "production", SHA], ["run", "staging", SHA]]) {
+    const { code, output, calls } = await command(t, args);
+    assert.deepEqual([code, calls], [1, []]);
+    assert.match(output, /Pemakaian/);
+  }
+});
+
+test("perintah run production: satu dispatch, sakelar mati, hasil dilaporkan apa adanya", async (t) => {
+  const args = ["run", "production", SHA, domain("production")];
+  for (const conclusion of ["success", "failure"]) {
+    const { code, output, state, calls } = await command(t, args, {
+      onStart: releasing(conclusion),
+      log: "2026-01-01T00:00:04Z Current Version ID: 5db81f8d-497b",
+    });
+    assert.equal(code, conclusion === "success" ? 0 : 1);
+    assert.deepEqual(calls, ["DEPLOY_PRODUCTION=true", "dispatch", "DEPLOY_PRODUCTION=false"]);
+    assert.equal(state.gates.DEPLOY_PRODUCTION, "false");
+    assert.match(output, new RegExp(`Hasil: ${conclusion}`));
+    assert.match(output, /Versi Worker: 5db81f8d-497b/);
+    assert.equal(/Jangan Re-run/.test(output), conclusion === "failure");
+  }
 });

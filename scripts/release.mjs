@@ -224,17 +224,20 @@ export const evidence = (log) =>
     return found.filter(Boolean).map((match) => `${label}: ${match[1].trim()}`);
   });
 
-async function main([action, environment, sha, confirmation]) {
+/** `client`, `request`, dan `wait` hanya diganti di test. */
+export async function main(
+  [action, environment, sha, confirmation],
+  { client = createClient(), request = fetch, wait = sleep } = {},
+) {
   if (!["check", "run"].includes(action) || !Object.hasOwn(PLANS, environment ?? "")) {
     console.log("Pemakaian: pnpm release <check|run> <development|production> <SHA> [alamat]");
     return 1;
   }
-  const client = createClient();
   client.git("fetch", "--quiet", "origin");
   const wanted = action === "check" ? TARGETS[environment].domain : confirmation;
   const { problems, source } = readiness(client, environment, sha, wanted);
   if (/^[0-9a-f]{40}$/.test(sha ?? "")) {
-    const { version, migrations } = await pendingChanges(client, environment, sha);
+    const { version, migrations } = await pendingChanges(client, environment, sha, request);
     const live = liveProblem(version, sha);
     if (live) problems.push(live);
     console.log(`Terpasang sekarang: ${version ?? "tidak terbaca"}`);
@@ -248,13 +251,16 @@ async function main([action, environment, sha, confirmation]) {
   console.log("Syarat yang bisa diperiksa dari sini terpenuhi.");
   if (action === "check") return 0;
 
-  const id = await withGate(client, PLANS[environment].gate, () =>
-    start(client, environment, sha, source),
+  const id = await withGate(
+    client,
+    PLANS[environment].gate,
+    () => start(client, environment, sha, source, wait),
+    wait,
   );
   console.log(
     `Berjalan: https://github.com/${client.name}/actions/runs/${id}. Sakelar sudah false.`,
   );
-  const conclusion = await finish(client, id);
+  const conclusion = await finish(client, id, wait);
   for (const line of evidence(client.log(id))) console.log(line);
   console.log(`Hasil: ${conclusion}`);
   if (conclusion === "success") return 0;

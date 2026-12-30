@@ -1,10 +1,12 @@
 import type { FullMember } from "@cic/contracts";
 import { useState } from "react";
-import { Button } from "@/components/atoms/Button";
+import { useLocation } from "react-router";
+import { Button, ButtonLink } from "@/components/atoms/Button";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { useBulkOperation } from "@/lib/import/use-bulk-operation";
 import { useListParams } from "@/lib/list-params";
-import { useAuthorizationKey } from "@/session/private-data";
+import { TURNSTILE_SETTINGS } from "@/lib/turnstile-settings";
+import { useAccountNavigate, useAuthorizationKey } from "@/session/private-data";
 import { useCan } from "@/session/session";
 import { useMembers } from "./api";
 import { MemberCreateDialog } from "./components/MemberCreateDialog";
@@ -32,7 +34,9 @@ function MembersScreen() {
   const filters = { status, province, sector, sort };
   const [q, setQ] = useState("");
   const [changing, setChanging] = useState<FullMember | null>(null);
-  const [dialog, setDialog] = useState<"create" | "registration" | null>(null);
+  const [dialog, setDialog] = useState<"create" | null>(null);
+  const navigate = useAccountNavigate();
+  const showsRegistration = useLocation().pathname === TURNSTILE_SETTINGS;
   const [problem, setProblem] = useState<string | null>(null);
   const members = useMembers({ ...filters, page, pageSize, q });
   const isFiltered = q !== "" || status !== "all" || province !== "" || sector !== "";
@@ -45,9 +49,9 @@ function MembersScreen() {
         actions={
           <>
             {can("registration.manage", "all") && (
-              <Button variant="secondary" onClick={() => setDialog("registration")}>
+              <ButtonLink variant="secondary" href={TURNSTILE_SETTINGS}>
                 Pengaturan pendaftaran
-              </Button>
+              </ButtonLink>
             )}
             {canImport && <MemberImport />}
             {can("members.manage", "all") && (
@@ -57,7 +61,9 @@ function MembersScreen() {
         }
       />
       {dialog === "create" && <MemberCreateDialog onClose={() => setDialog(null)} />}
-      {dialog === "registration" && <RegistrationPolicyDialog onClose={() => setDialog(null)} />}
+      {showsRegistration && (
+        <RegistrationPolicyDialog onClose={() => navigate({ pathname: "/app/member" })} />
+      )}
       <MemberFilters
         filters={filters}
         search={q}

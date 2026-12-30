@@ -133,7 +133,7 @@ import { D1MemberRegistration } from "./modules/identity/infrastructure/d1-membe
 import { D1SessionRepository } from "./modules/identity/infrastructure/d1-session-repository";
 import { D1UserRepository } from "./modules/identity/infrastructure/d1-user-repository";
 import { GoogleOAuthLogin } from "./modules/identity/infrastructure/google-login";
-import { createTurnstileVerifier } from "./modules/identity/infrastructure/turnstile";
+import { createTurnstile } from "./modules/identity/infrastructure/turnstile";
 import type { AccountImportServices } from "./modules/identity/presentation/account-import.routes";
 import type { AuthServices } from "./modules/identity/presentation/auth.routes";
 import type { IdentityServices } from "./modules/identity/presentation/identity.routes";
@@ -256,17 +256,19 @@ export function memberServices(env: Env): MemberServices {
 }
 
 export function registrationServices(env: Env, request: Request) {
-  const settings: Env & { TURNSTILE_SECRET?: string; MEMBER_REGISTRATION_APPROVED?: string } = env;
-  const approved = settings.MEMBER_REGISTRATION_APPROVED === "true";
-  const verify =
-    approved && settings.TURNSTILE_SECRET
-      ? createTurnstileVerifier(settings.TURNSTILE_SECRET, new URL(request.url).hostname)
-      : null;
+  const settings: Env & {
+    TURNSTILE_SECRET?: string;
+    MEMBER_TURNSTILE_SITE_KEY?: string;
+    MEMBER_REGISTRATION_APPROVED?: string;
+  } = env;
   return createMemberRegistration({
     store: new D1MemberRegistration(env.DB),
     consents: consentTextsFor(loadConfig(env).environment),
-    verify,
-    approved,
+    turnstile: createTurnstile(
+      { siteKey: settings.MEMBER_TURNSTILE_SITE_KEY, secret: settings.TURNSTILE_SECRET },
+      new URL(request.url).hostname,
+    ),
+    approved: settings.MEMBER_REGISTRATION_APPROVED === "true",
     now,
     newId: uuidV7,
     userAgent: deviceSummary(request.headers.get("User-Agent")),

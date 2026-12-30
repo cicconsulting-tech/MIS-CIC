@@ -1,9 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { denied, openApp } from "../../../test/render-app";
-
-afterEach(() => vi.unstubAllEnvs());
 
 describe("pendaftaran Member", () => {
   it("menampilkan pesan memuat yang sesuai ketika kedua jawaban belum tiba", async () => {
@@ -37,9 +35,13 @@ describe("pendaftaran Member", () => {
   });
 
   it("mengirim formulir tanpa identitas Google dari browser, setelah menyetujui consent", async () => {
-    vi.stubEnv("VITE_MEMBER_TURNSTILE_SITE_KEY", "fixture-widget");
+    const sitekeys: string[] = [];
     vi.stubGlobal("turnstile", {
-      render: (_element: HTMLElement, options: { callback: (token: string) => void }) => {
+      render: (
+        _element: HTMLElement,
+        options: { sitekey: string; callback: (token: string) => void },
+      ) => {
+        sitekeys.push(options.sitekey);
         options.callback("fixture-token");
         return "fixture-id";
       },
@@ -57,6 +59,7 @@ describe("pendaftaran Member", () => {
                 email: "fixture@example.test",
                 googleName: null,
                 consent: { version: "v1", body: "Persetujuan sintetis." },
+                turnstileSiteKey: "0xkunci-dari-server",
               },
             },
           },
@@ -65,6 +68,7 @@ describe("pendaftaran Member", () => {
       "POST /api/v1/public/members": () => denied(403, "FORBIDDEN", "Pemeriksaan keamanan gagal."),
     });
     expect((await screen.findByLabelText("Email Google")).hasAttribute("readonly")).toBe(true);
+    expect(new Set(sitekeys)).toEqual(new Set(["0xkunci-dari-server"]));
     const consent = screen.getByRole("checkbox");
     expect((consent as HTMLInputElement).checked).toBe(false);
     await user.type(screen.getByLabelText("Nama lengkap"), "Gita Contoh");
@@ -83,4 +87,43 @@ describe("pendaftaran Member", () => {
       "fixture-form-context",
     );
   });
+
+  it.each([
+    ["110200", /pengaturan pemeriksaan keamanannya bermasalah/, false],
+    ["300010", /Pemeriksaan keamanan gagal/, true],
+  ])(
+    "galat widget %s dijelaskan, dan formulir tetap tidak bisa dikirim",
+    async (code, message, canRetry) => {
+      vi.stubGlobal("turnstile", {
+        render: (_: HTMLElement, options: { "error-callback": (code: string) => void }) => {
+          options["error-callback"](code);
+          return "fixture-id";
+        },
+        remove: vi.fn(),
+      });
+      openApp("/portal/masuk?lanjut=daftar", {
+        "GET /auth/options": () => Response.json({ data: { google: true, localUsers: [] } }),
+        "GET /api/v1/public/registration": () =>
+          Response.json(
+            {
+              data: {
+                isOpen: true,
+                form: {
+                  email: "fixture@example.test",
+                  googleName: "Uji",
+                  consent: { version: "v1", body: "Persetujuan sintetis." },
+                  turnstileSiteKey: "0xkunci-dari-server",
+                },
+              },
+            },
+            { headers: { "X-Registration-Context": "c" } },
+          ),
+      });
+      expect(await screen.findByText(message)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Coba lagi" }) !== null).toBe(canRetry);
+      expect(screen.getByRole("button", { name: "Daftar Member" }).hasAttribute("disabled")).toBe(
+        true,
+      );
+    },
+  );
 });

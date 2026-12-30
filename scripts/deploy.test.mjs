@@ -426,13 +426,12 @@ test("pemasangan development: sakelar, pemeriksaan tujuan, migration, lalu aplik
     "      - run: node scripts/check-target.mjs development",
     "      - run: pnpm install --frozen-lockfile",
     "      - run: pnpm build --mode development-preview",
-    "        env:",
-    "          VITE_MEMBER_TURNSTILE_SITE_KEY: ${{ vars.MEMBER_TURNSTILE_SITE_KEY }}",
     `${WRANGLER} d1 migrations apply DB --env development --remote`,
     "        env:",
     ...CREDENTIALS,
-    `${WRANGLER} deploy --env development --var "APP_VERSION:\${GITHUB_SHA::7}"`,
+    `${WRANGLER} deploy --env development --var "APP_VERSION:\${GITHUB_SHA::7}" --var "MEMBER_TURNSTILE_SITE_KEY:$SITE_KEY"`,
     "        env:",
+    "          SITE_KEY: ${{ vars.MEMBER_TURNSTILE_SITE_KEY }}",
     ...CREDENTIALS,
     '      - run: node scripts/deployment-readiness.mjs "$APP_URL" development "$GITHUB_SHA"',
     "        env:",
@@ -446,11 +445,19 @@ test("pemasangan development: sakelar, pemeriksaan tujuan, migration, lalu aplik
   ]);
 });
 
-test("production tidak pernah membawa widget Turnstile development", () => {
-  assert.doesNotMatch(
-    readFileSync(new URL("deploy-production.yml", WORKFLOWS), "utf8"),
-    /TURNSTILE/,
-  );
+test("site key Turnstile hanya dari Environment job itu, dan tidak pernah ada secret-nya di workflow", () => {
+  for (const [file, job] of [
+    [ci, "deploy-development"],
+    [production, "deploy"],
+  ]) {
+    const uses = Object.entries(file.jobs).filter(([, text]) => /TURNSTILE/.test(text.join("\n")));
+    assert.deepEqual(
+      uses.map(([name]) => name),
+      [job],
+    );
+    assert.match(file.jobs[job].join("\n"), /^ {4}environment: (development|production)$/m);
+    assert.doesNotMatch(file.jobs[job].join("\n"), /TURNSTILE_SECRET/);
+  }
 });
 
 test("rilis production: diperiksa, diperiksa lagi, titik pemulihan, migration, aplikasi", () => {
@@ -486,8 +493,9 @@ test("rilis production: diperiksa, diperiksa lagi, titik pemulihan, migration, a
     `${WRANGLER} d1 migrations apply DB --env production --remote`,
     "        env:",
     ...CREDENTIALS,
-    `${WRANGLER} deploy --env production --var "APP_VERSION:\${COMMIT::7}"`,
+    `${WRANGLER} deploy --env production --var "APP_VERSION:\${COMMIT::7}" --var "MEMBER_TURNSTILE_SITE_KEY:$SITE_KEY"`,
     "        env:",
+    "          SITE_KEY: ${{ vars.MEMBER_TURNSTILE_SITE_KEY }}",
     "          COMMIT: ${{ inputs.commit }}",
     ...CREDENTIALS,
     '      - run: node scripts/deployment-readiness.mjs "$APP_URL" production "$COMMIT"',

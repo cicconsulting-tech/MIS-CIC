@@ -16,7 +16,8 @@ import type {
   StatusChange,
 } from "../application/members";
 import { accountConflictFields } from "./account-statements";
-import { manualMemberStatements, PENDING_MEMBER_CONSENT } from "./member-account-statements";
+import { VALID_CONSENT } from "./consenting-member";
+import { manualMemberStatements } from "./member-account-statements";
 
 /**
  * Urutan kedua selalu `list_key`: acak dan tetap. ID adalah UUIDv7 yang memuat waktu daftar, jadi
@@ -139,12 +140,12 @@ export class D1MemberDirectory implements MemberDirectory {
     const row = await this.db
       .prepare(
         `SELECT u.id AS userId, u.status, u.version,
-           CASE WHEN u.disabled_reason = ? THEN 1 ELSE 0 END AS awaitingConsent
+           NOT EXISTS (${VALID_CONSENT}) AS lacksConsent
          FROM ${MEMBERS} WHERE m.id = ? LIMIT 1`,
       )
-      .bind(PENDING_MEMBER_CONSENT, memberId)
-      .first<{ userId: string; status: MemberStatus; version: number; awaitingConsent: number }>();
-    return row && { ...row, awaitingConsent: row.awaitingConsent === 1 };
+      .bind(memberId)
+      .first<{ userId: string; status: MemberStatus; version: number; lacksConsent: number }>();
+    return row && { ...row, lacksConsent: row.lacksConsent === 1 };
   }
 
   async changeStatus(
@@ -155,11 +156,11 @@ export class D1MemberDirectory implements MemberDirectory {
       .addVersioned(
         this.db
           .prepare(
-            `UPDATE users SET status = ?, updated_at = ?, version = version + 1
+            `UPDATE users AS u SET status = ?, updated_at = ?, version = version + 1
              WHERE id = ? AND realm = 'member' AND version = ? AND status <> ?
-               AND (? <> 'active' OR disabled_reason IS NOT ?)`,
+               AND (? <> 'active' OR EXISTS (${VALID_CONSENT}))`,
           )
-          .bind(to, at, userId, version, to, to, PENDING_MEMBER_CONSENT),
+          .bind(to, at, userId, version, to, to),
       )
       // Juga saat mengaktifkan: sesi yang masih tertinggal tidak boleh ikut hidup lagi.
       .add(

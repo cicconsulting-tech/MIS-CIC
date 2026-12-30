@@ -72,10 +72,10 @@ describe("kontrak pendaftaran member", () => {
     );
   });
 
-  it("tidak mengirim formulir saat tertutup, dan belum punya teks persetujuan", () => {
+  it("tidak mengirim formulir saat tertutup, dan hanya punya teks pilot", () => {
     const closed = { data: { isOpen: false, form: {} } };
     expect(publicRegistrationResponseSchema.safeParse(closed).success).toBe(false);
-    expect(memberConsentTexts).toEqual([]);
+    expect(memberConsentTexts.map(({ version }) => version)).toEqual(["pilot-1"]);
   });
 });
 

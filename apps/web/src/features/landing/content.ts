@@ -34,7 +34,7 @@ export const landingContent: LandingContent = {
     label: "Konsultan bisnis syariah",
     title: "Tata bisnis Anda bersama",
     highlight: "konsultan syariah",
-    lead: "Initial Business Check, Pre-Assessment, dan pendampingan oleh konsultan alumni AKBS di berbagai daerah.",
+    lead: "Layanan konsultasi, assessment kesyar'ian, penataan sistem bisnis, dan pendampingan untuk membantu mewujudkan bisnis yang sesuai dengan prinsip syariah.",
     primary: { label: "Kenali layanan kami", href: "#layanan" },
   },
   about: {

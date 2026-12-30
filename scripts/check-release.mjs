@@ -3,13 +3,21 @@
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { parseConfig, targetProblems } from "./deploy-config.mjs";
+import { permitProblem } from "./deploy-permit.mjs";
 
 export const CONFIRMATION = "coreisecconsulting.my.id";
 
+/** Rilis manual memakai sakelar `true`. Rilis otomatis hanya diterima dengan izin sekali pakainya. */
+function gateProblems({ gate, sha, request, attempt, isFirstRun }) {
+  if (!request) return gate === "true" ? [] : ["DEPLOY_PRODUCTION tidak bernilai true."];
+  const problem = permitProblem(gate, sha, request);
+  if (problem) return [problem];
+  return attempt === "1" && isFirstRun ? [] : ["Izin sekali pakai itu sudah dipakai run lain."];
+}
+
 /** Semua syarat dikumpulkan, supaya pemilik proyek melihat seluruh kekurangannya sekaligus. */
 export function releaseProblems(release) {
-  const problems = [];
-  if (release.gate !== "true") problems.push("DEPLOY_PRODUCTION tidak bernilai true.");
+  const problems = gateProblems(release);
   if (release.ref !== "refs/heads/main") problems.push("Rilis hanya dijalankan dari branch main.");
   if (release.confirmation !== CONFIRMATION)
     problems.push(`Konfirmasi harus persis ${CONFIRMATION}.`);
@@ -29,21 +37,43 @@ export function releaseProblems(release) {
   return problems;
 }
 
-export const runCommand = (command, args) => {
+/** Tanpa batas waktu, jaringan yang menggantung ikut menahan pemulihan sakelar. */
+export const runCommand = (command, args, timeout = 60_000) => {
   try {
-    return execFileSync(command, args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    return execFileSync(command, args, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      maxBuffer: 64 * 1024 * 1024,
+      timeout,
+    });
   } catch {
     // Yang tidak bisa dibaca dianggap belum terpenuhi.
     return null;
   }
 };
 
+export const RELEASE_RUNS =
+  "actions/workflows/deploy-production.yml/runs?event=workflow_dispatch&per_page=50";
+/** Filter jq: ID run yang judulnya memuat nomor permintaan itu. */
+export const runsOf = (request) =>
+  `.workflow_runs[] | select(.display_title | endswith("[${request}]")) | .id`;
+
 /** `run` menjalankan perintah dan mengembalikan keluarannya, atau null bila gagal. */
 export function readRelease(
-  { COMMIT = "", CONFIRMATION: typed = "", GITHUB_REF, GITHUB_REPOSITORY, GATE },
+  {
+    COMMIT = "",
+    CONFIRMATION: typed = "",
+    REQUEST = "",
+    GITHUB_REF,
+    GITHUB_REPOSITORY,
+    GITHUB_RUN_ID,
+    GITHUB_RUN_ATTEMPT,
+    GATE,
+  },
   run = runCommand,
 ) {
   const sha = COMMIT.trim();
+  const request = REQUEST.trim();
   const known = /^[0-9a-f]{40}$/.test(sha);
   const api = (path, filter) =>
     run("gh", ["api", `repos/${GITHUB_REPOSITORY}/${path}`, "--jq", filter])?.trim();
@@ -52,6 +82,12 @@ export function readRelease(
     sha,
     ref: GITHUB_REF,
     gate: GATE,
+    request,
+    attempt: GITHUB_RUN_ATTEMPT,
+    // Permintaan yang sama terkirim dua kali: hanya run pertama yang boleh memasang.
+    isFirstRun:
+      /^[0-9a-f]{32}$/.test(request) &&
+      api(RELEASE_RUNS, `[${runsOf(request)}] | min`) === GITHUB_RUN_ID,
     confirmation: typed.trim(),
     isOnMain: known && run("git", ["merge-base", "--is-ancestor", sha, "origin/main"]) !== null,
     hasPassedCi:

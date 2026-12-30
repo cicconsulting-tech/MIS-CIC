@@ -14,6 +14,7 @@ import {
   TARGETS,
   targetProblems,
 } from "./deploy-config.mjs";
+import { attemptRequest, createPermit, permitProblem } from "./deploy-permit.mjs";
 
 const FILES = ["wrangler.jsonc", "package.json"];
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -218,11 +219,76 @@ const refusals = {
 for (const [name, change] of Object.entries(refusals))
   test(`rilis ditolak: ${name}`, () => assert.notDeepEqual(releaseProblems(release(change)), []));
 
+const REQUEST = "0123456789abcdef0123456789abcdef";
+const permitted = (change = {}) =>
+  release({
+    gate: createPermit("a".repeat(40), REQUEST),
+    request: REQUEST,
+    attempt: "1",
+    isFirstRun: true,
+    ...change,
+  });
+
+test("rilis otomatis: diterima hanya dengan izin sekali pakai miliknya", () => {
+  assert.deepEqual(releaseProblems(permitted()), []);
+  const past = Math.floor(Date.now() / 1000) - 601;
+  const refused = {
+    "sakelar true biasa": { gate: "true" },
+    "sakelar mati": { gate: "false" },
+    "izin commit lain": { gate: createPermit("b".repeat(40), REQUEST) },
+    "izin permintaan lain": { gate: createPermit("a".repeat(40), "f".repeat(32)) },
+    "izin kedaluwarsa": { gate: createPermit("a".repeat(40), REQUEST, past) },
+    "run diulang": { attempt: "2" },
+    "permintaan terkirim dua kali": { isFirstRun: false },
+    "run manual memakai izin otomatis": { request: "" },
+  };
+  for (const [name, change] of Object.entries(refused))
+    assert.equal(releaseProblems(permitted(change)).length, 1, name);
+});
+
+test("izin sekali pakai: mati sendiri tepat waktu, dan tidak bisa dibuat berlaku lama", () => {
+  const sha = "a".repeat(40);
+  const now = 1_800_000_000;
+  const permit = createPermit(sha, REQUEST, now);
+  assert.equal(permitProblem(permit, sha, REQUEST, now + 599), null);
+  assert.match(permitProblem(permit, sha, REQUEST, now + 600) ?? "", /kedaluwarsa/);
+  assert.match(permitProblem(permit, sha, REQUEST, now - 600) ?? "", /terlalu lama/);
+  for (const gate of [
+    undefined,
+    "",
+    "true",
+    "false",
+    `${permit}0`,
+    `${permit}\n`,
+    permit.slice(0, -1),
+  ])
+    assert.match(permitProblem(gate, sha, REQUEST, now) ?? "", /bukan izin/, String(gate));
+});
+
+test("izin development hanya berlaku untuk satu percobaan run", () => {
+  const sha = "a".repeat(40);
+  const status = (GATE, env = {}) =>
+    spawnSync(process.execPath, ["scripts/deploy-permit.mjs"], {
+      cwd: new URL("..", import.meta.url),
+      env: { GATE, GITHUB_SHA: sha, GITHUB_RUN_ID: "10", GITHUB_RUN_ATTEMPT: "2", ...env },
+    }).status;
+  const permit = createPermit(sha, attemptRequest(10, 2));
+  assert.equal(status(permit), 0);
+  assert.equal(status("true"), 0);
+  assert.equal(status("false"), 1);
+  assert.equal(status(permit, { GITHUB_RUN_ATTEMPT: "3" }), 1);
+  assert.equal(status(permit, { GITHUB_RUN_ID: "11" }), 1);
+  assert.equal(status(permit, { GITHUB_SHA: "b".repeat(40) }), 1);
+});
+
 /** Git dan GitHub palsu. `answers` mengganti jawaban untuk perintah yang memuat kuncinya. */
 const SHA = "b".repeat(40);
 const readWith = (answers = {}, env = {}) => {
   const calls = [];
   const replies = {
+    ...Object.fromEntries(
+      Object.entries(answers).filter(([key]) => key.includes("deploy-production")),
+    ),
     "git show": JSON.stringify(current()),
     "git merge-base": "",
     "git ls-tree": "apps/api/package.json\napps/api/wrangler.jsonc\n",
@@ -257,6 +323,20 @@ test("syarat rilis dibaca dari commit yang diminta, main, CI main, dan Environme
     `git merge-base --is-ancestor ${SHA} origin/main`,
     `git show ${SHA}:apps/api/wrangler.jsonc`,
   ]);
+});
+
+test("rilis otomatis: run ini harus yang pertama memakai nomor permintaannya", () => {
+  const env = {
+    GATE: createPermit(SHA, REQUEST),
+    REQUEST,
+    GITHUB_RUN_ID: "21",
+    GITHUB_RUN_ATTEMPT: "1",
+  };
+  const first = (id) => readWith({ "deploy-production.yml/runs": id }, env).problems;
+  // Kunci "/runs?" juga cocok dengan alamat ini, jadi yang khusus didahulukan.
+  assert.deepEqual(first("21\n"), []);
+  for (const id of ["20\n", "null\n", null]) assert.notDeepEqual(first(id), [], String(id));
+  assert.notDeepEqual(readWith({}, { ...env, REQUEST: 'x") | "1' }).problems, []);
 });
 
 const unreadable = {
@@ -337,11 +417,12 @@ const CHECK_RELEASE = [
   "        env:",
   "          COMMIT: ${{ inputs.commit }}",
   "          CONFIRMATION: ${{ inputs.confirmation }}",
+  "          REQUEST: ${{ inputs.request }}",
   "          GATE: ${{ vars.DEPLOY_PRODUCTION }}",
   "          GH_TOKEN: ${{ github.token }}",
 ];
 const PRODUCTION_GATE =
-  "    if: vars.DEPLOY_PRODUCTION == 'true' && github.ref == 'refs/heads/main'";
+  "    if: (vars.DEPLOY_PRODUCTION == 'true' || startsWith(vars.DEPLOY_PRODUCTION, format('permit:{0}:', inputs.commit))) && github.ref == 'refs/heads/main'";
 const READ_ONLY = ["    permissions:", "      contents: read", "      actions: read"];
 const SETUP = [
   "      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1",
@@ -368,6 +449,7 @@ test("hanya ada dua workflow, dengan pemicu, izin, dan job yang dikenal", () => 
   assert.deepEqual(Object.keys(ci.jobs), ["rules", "static", "test", "deploy-development"]);
   assert.deepEqual(production.head, [
     "name: Rilis production",
+    "run-name: Rilis production ${{ inputs.commit }} [${{ inputs.request || 'manual' }}]",
     "on:",
     "  workflow_dispatch:",
     "    inputs:",
@@ -378,6 +460,10 @@ test("hanya ada dua workflow, dengan pemicu, izin, dan job yang dikenal", () => 
     "      confirmation:",
     "        description: Ketik alamat production untuk memastikan",
     "        required: true",
+    "        type: string",
+    "      request:",
+    "        description: Kosongkan. Diisi otomatis oleh pnpm release run",
+    "        required: false",
     "        type: string",
     "permissions:",
     "  contents: read",
@@ -415,7 +501,7 @@ test("pemasangan development: sakelar, pemeriksaan tujuan, migration, lalu aplik
   assert.deepEqual(ci.jobs["deploy-development"], [
     "    name: Deploy ke development",
     "    needs: [static, test]",
-    "    if: github.event_name == 'push' && github.ref == 'refs/heads/development' && vars.DEPLOY_STAGING == 'true'",
+    "    if: github.event_name == 'push' && github.ref == 'refs/heads/development' && (vars.DEPLOY_STAGING == 'true' || startsWith(vars.DEPLOY_STAGING, format('permit:{0}:', github.sha)))",
     "    runs-on: ubuntu-latest",
     "    timeout-minutes: 10",
     "    environment: development",
@@ -423,6 +509,9 @@ test("pemasangan development: sakelar, pemeriksaan tujuan, migration, lalu aplik
     "    steps:",
     CHECKOUT,
     ...SETUP,
+    "      - run: node scripts/deploy-permit.mjs",
+    "        env:",
+    "          GATE: ${{ vars.DEPLOY_STAGING }}",
     "      - run: node scripts/check-target.mjs development",
     "      - run: pnpm install --frozen-lockfile",
     "      - run: pnpm build --mode development-preview",

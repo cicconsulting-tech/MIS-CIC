@@ -57,7 +57,15 @@ pnpm release check production <SHA lengkap>                           # hanya me
 pnpm release run production <SHA lengkap> coreisecconsulting.my.id    # memasang satu kali
 ```
 
-`check` menyebut semua syarat yang kurang, versi yang sedang terpasang, dan migration yang baru. `run` memeriksa hal yang sama, menyalakan sakelar, memulai pemasangan, **selalu mengembalikan sakelar ke `false`**, lalu merangkum titik pemulihan D1, versi Worker, readiness, dan smoke test. Untuk development, ia menjalankan job **Deploy ke development** yang terlewat, jadi sakelarnya tidak perlu menyala sebelum penggabungan.
+`check` menyebut semua syarat yang kurang, versi yang sedang terpasang, dan migration yang baru. `run` memeriksa hal yang sama, memasang satu kali, mengembalikan sakelar ke `false`, lalu merangkum titik pemulihan D1, versi Worker, readiness, dan smoke test. Untuk development, ia menjalankan job **Deploy ke development** yang terlewat, jadi sakelarnya tidak perlu menyala sebelum penggabungan.
+
+Pengamannya tidak bergantung pada komputer yang menjalankannya:
+
+- **Izin sekali pakai.** Sakelar tidak pernah diisi `true`, melainkan izin untuk satu commit dan satu run, yang mati sendiri dalam 10 menit. GitHub Actions memeriksanya sebelum kredensial dibuka.
+- **Klaim eksklusif.** Tag `deploy-claim/<lingkungan>` hanya bisa dibuat satu orang. Rilis yang gagal, terputus, atau tidak diketahui hasilnya tetap memegang klaim. Periksa run-nya, lalu hapus klaim itu dengan perintah yang ditampilkan.
+- **Run miliknya sendiri.** Nomor permintaan ada di judul run, jadi hasil run lain tidak pernah dilaporkan sebagai hasil rilis ini.
+
+Perintah ini baru berlaku untuk commit yang workflow-nya sudah mengenal izin tersebut; `check` menolak commit yang lebih lama.
 
 Ini tidak menggantikan izin tertulis, pembekuan, backup, latihan migration, pemeriksaan WAF, dan SQL pascarilis di [PRODUCTION_RUNBOOK](PRODUCTION_RUNBOOK.md). Langkah manual di atas tetap berlaku sebagai cadangan.
 

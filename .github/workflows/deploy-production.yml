@@ -93,6 +93,10 @@ jobs:
           COMMIT: ${{ inputs.commit }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - run: node scripts/deployment-readiness.mjs "$APP_URL" production "$COMMIT"
+        env:
+          APP_URL: ${{ vars.PRODUCTION_URL }}
+          COMMIT: ${{ inputs.commit }}
       # Runner publik memeriksa containment tanpa token atau pengecualian WAF.
       - run: pnpm smoke:web "$APP_URL" --contained-production "$COMMIT"
         env:

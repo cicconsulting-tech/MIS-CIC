@@ -50,7 +50,7 @@ function MemberRequests() {
   const form = availableConsultationForm(data);
 
   return (
-    <div className="mt-4 grid max-w-2xl gap-6">
+    <div className={open ? "mt-4 grid gap-6" : "mt-4 grid max-w-2xl gap-6"}>
       {saved && <p role="status">Pengajuan berhasil dikirim.</p>}
       {requests.isPending && <p role="status">Memuat pengajuan…</p>}
       {requests.isError && (
@@ -101,7 +101,7 @@ function MemberRequests() {
 
 function RequestHistory({ data }: { data: OwnRequests }) {
   return (
-    <section className="grid gap-3" aria-labelledby="request-history">
+    <section className="grid max-w-2xl gap-3" aria-labelledby="request-history">
       <h2 id="request-history" className="font-display text-xl font-semibold">
         Riwayat pengajuan
       </h2>

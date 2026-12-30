@@ -57,8 +57,8 @@ export function ConsultationQuestion({
       );
     case "agreement":
       return (
-        <div>
-          <label className="flex min-h-11 items-start gap-3">
+        <div className="min-w-0 md:col-span-2">
+          <label className="flex min-h-11 items-start gap-3 rounded-control border border-line bg-brand-soft p-3.5">
             <input
               type="checkbox"
               required={required}
@@ -78,26 +78,31 @@ export function ConsultationQuestion({
     case "multiple": {
       const values = Array.isArray(answer) ? answer : [];
       return (
-        <fieldset aria-describedby={note}>
+        <fieldset aria-describedby={note} className="min-w-0 md:col-span-2">
           <legend className="font-medium">{label}</legend>
-          {question.options.map((option) => (
-            <label key={option.value} className="flex min-h-11 items-center gap-3">
-              <input
-                type="checkbox"
-                checked={values.includes(option.value)}
-                aria-invalid={Boolean(error)}
-                className="size-5 shrink-0 accent-brand"
-                onChange={(event) =>
-                  onChange(
-                    event.target.checked
-                      ? [...values, option.value]
-                      : values.filter((value) => value !== option.value),
-                  )
-                }
-              />
-              {option.label}
-            </label>
-          ))}
+          <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {question.options.map((option) => (
+              <label
+                key={option.value}
+                className="flex min-h-11 min-w-0 items-center gap-3 rounded-control border border-line px-3 py-2 has-checked:border-brand has-checked:bg-brand-soft"
+              >
+                <input
+                  type="checkbox"
+                  checked={values.includes(option.value)}
+                  aria-invalid={Boolean(error)}
+                  className="size-5 shrink-0 accent-brand"
+                  onChange={(event) =>
+                    onChange(
+                      event.target.checked
+                        ? [...values, option.value]
+                        : values.filter((value) => value !== option.value),
+                    )
+                  }
+                />
+                {option.label}
+              </label>
+            ))}
+          </div>
           <p id={note} className={error ? "text-sm text-danger" : "text-sm text-ink-soft"}>
             {error ?? question.help}
           </p>
@@ -160,29 +165,33 @@ function CityQuestion({
     cityChoices.unshift({ value, label: value });
 
   return (
-    <>
-      <SelectField
-        label="Provinsi lokasi usaha"
-        value={province}
-        choices={[{ value: "", label: "Pilih provinsi" }, ...provinceChoices]}
-        onChange={(event) => {
-          onProvinceChange(event.target.value);
-          onChange(undefined);
-        }}
-      />
-      {provinces.isError && (
-        <ErrorNotice error={provinces.error} onRetry={() => provinces.refetch()} />
-      )}
-      <SelectField
-        label={label}
-        required={required}
-        error={error}
-        value={value}
-        disabled={!province || cities.isPending}
-        choices={[{ value: "", label: "Pilih kota atau kabupaten" }, ...cityChoices]}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      {cities.isError && <ErrorNotice error={cities.error} onRetry={() => cities.refetch()} />}
-    </>
+    <div className="grid min-w-0 gap-5 md:contents">
+      <div className="min-w-0">
+        <SelectField
+          label="Provinsi lokasi usaha"
+          value={province}
+          choices={[{ value: "", label: "Pilih provinsi" }, ...provinceChoices]}
+          onChange={(event) => {
+            onProvinceChange(event.target.value);
+            onChange(undefined);
+          }}
+        />
+        {provinces.isError && (
+          <ErrorNotice error={provinces.error} onRetry={() => provinces.refetch()} />
+        )}
+      </div>
+      <div className="min-w-0">
+        <SelectField
+          label={label}
+          required={required}
+          error={error}
+          value={value}
+          disabled={!province || cities.isPending}
+          choices={[{ value: "", label: "Pilih kota atau kabupaten" }, ...cityChoices]}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        {cities.isError && <ErrorNotice error={cities.error} onRetry={() => cities.refetch()} />}
+      </div>
+    </div>
   );
 }

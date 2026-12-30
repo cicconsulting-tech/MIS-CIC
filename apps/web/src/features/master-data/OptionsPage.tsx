@@ -16,6 +16,7 @@ import {
   isActorMismatch,
   useAuthorizationKey,
 } from "@/session/private-data";
+import { useCan } from "@/session/session";
 import { useMoveOption, useOptions, useUpdateOption } from "./api";
 import { OptionForm } from "./components/OptionForm";
 import { OptionImport } from "./components/OptionImport";
@@ -39,7 +40,9 @@ export default function OptionsPage() {
   const toggle = useUpdateOption();
   const toast = useToast();
   const authorization = useAuthorizationKey();
-  const canImport = useBulkOperation("import");
+  const can = useCan();
+  const importIsOpen = useBulkOperation("import");
+  const canImport = importIsOpen && can("master-data.manage", "all");
   const [editing, setEditing] = useState<Option | "new" | null>(null);
   const [disabling, setDisabling] = useState<Option | null>(null);
 

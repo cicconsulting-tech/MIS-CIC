@@ -9,6 +9,7 @@ import { Toolbar } from "@/components/organisms/Toolbar";
 import { useBulkOperation } from "@/lib/import/use-bulk-operation";
 import { useListParams } from "@/lib/list-params";
 import { useAuthorizationKey } from "@/session/private-data";
+import { useCan } from "@/session/session";
 import { useUsers } from "./api";
 import { UserForm } from "./components/UserForm";
 import { UserImport } from "./components/UserImport";
@@ -28,7 +29,9 @@ export default function UsersPage() {
 function UsersScreen() {
   const { params, query, update } = useListParams({ status: "all" });
   const users = useUsers(query);
-  const canImport = useBulkOperation("import");
+  const can = useCan();
+  const importIsOpen = useBulkOperation("import");
+  const canImport = importIsOpen && can("users.manage", "all");
   const [editing, setEditing] = useState<User | "new" | null>(null);
 
   return (

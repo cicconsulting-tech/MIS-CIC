@@ -38,7 +38,9 @@ function ClientsScreen() {
   const seesOwner = can("clients.identity.read", "all");
   const seesFollowUps = can("clients.notes.read", "all");
   const canAdd = can("clients.manage", "all");
-  const canImport = useBulkOperation("import");
+  const importIsOpen = useBulkOperation("import");
+  // Sama dengan server (`assertImportsClients`): yang boleh mengimpor juga harus boleh mengekspor.
+  const canImport = importIsOpen && canAdd && seesOwner && can("clients.export", "all");
   const isFiltered =
     q !== "" ||
     Object.entries(defaultFilters).some(

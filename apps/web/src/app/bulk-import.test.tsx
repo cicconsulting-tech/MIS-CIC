@@ -7,6 +7,9 @@ import { createQueryClient } from "./query-client";
 
 const page = { page: 1, pageSize: 25, total: 0 };
 const READS = {
+  "GET /api/v1/consultants": () => Response.json({ data: [], meta: page }),
+  "GET /api/v1/consultants/filter-options": () =>
+    Response.json({ data: { classOrigins: [], expertise: [] } }),
   "GET /api/v1/admin/options": () => Response.json({ data: [], meta: page }),
   "GET /api/v1/admin/users": () => Response.json({ data: [], meta: page }),
   "GET /api/v1/regions/provinces": () => Response.json({ data: [] }),
@@ -22,8 +25,7 @@ const kinds = [
     path: "/app/klien",
     url: "/api/v1/clients/import",
     item: "klien",
-    manage: ["clients.read", "clients.identity.read", "clients.manage"],
-    readOnly: ["clients.read", "clients.identity.read"],
+    manage: ["clients.read", "clients.identity.read", "clients.manage", "clients.export"],
     csv: `${CLIENT_HEADER}\r\nUsaha rahasia,Pemilik,+6281200000001,,Kuliner,,,,32.01,5,,,Lead masuk,ya`,
     row: {
       businessName: "Usaha rahasia",
@@ -48,7 +50,6 @@ const kinds = [
     url: "/api/v1/admin/options/import",
     item: "pilihan",
     manage: ["master-data.manage"],
-    readOnly: null,
     csv: "kelompok,nama_pilihan\r\nexpertise,Pilihan rahasia",
     row: { set: "expertise", label: "Pilihan rahasia" },
   },
@@ -58,7 +59,6 @@ const kinds = [
     url: "/api/v1/members/import",
     item: "Member",
     manage: ["members.read", "members.contact.read", "members.manage"],
-    readOnly: ["members.read", "members.contact.read"],
     csv: "nama_lengkap,email\r\nOrang,rahasia@contoh.test",
     row: { name: "Orang", email: "rahasia@contoh.test" },
   },
@@ -68,7 +68,6 @@ const kinds = [
     url: "/api/v1/admin/users/import",
     item: "pengguna",
     manage: ["users.manage"],
-    readOnly: null,
     csv: "nama_lengkap,email,peran\r\nOrang,rahasia@contoh.test,QA;Marketing",
     row: { name: "Orang", email: "rahasia@contoh.test", roles: ["qa", "marketing"] },
   },
@@ -133,14 +132,6 @@ describe.each(kinds)("impor $name", (kind) => {
     }
   });
 
-  it("tombolnya tidak ada selama impor tertutup di lingkungan itu", async () => {
-    open(kind, undefined, "production");
-    await screen.findByRole("heading", { level: 1 });
-    await waitFor(() => expect(calls("/api/v1/health").length).toBeGreaterThan(0));
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(screen.queryByRole("button", { name: "Impor CSV" })).toBeNull();
-  });
-
   it("akun berganti: dialog dibuang dan tidak ada yang dikirim ulang", async () => {
     open(kind, () => denied(409, "ACTOR_MISMATCH", "Akun yang masuk sudah berganti."));
     await upload(kind);
@@ -149,16 +140,78 @@ describe.each(kinds)("impor $name", (kind) => {
   });
 });
 
-it.each(kinds.filter(({ readOnly }) => readOnly))(
-  "impor $name: yang hanya boleh membaca tidak melihat tombolnya",
-  async (kind) => {
-    open(kind, undefined, "development", kind.readOnly ?? []);
-    await screen.findByRole("heading", { level: 1 });
-    await waitFor(() => expect(calls("/api/v1/health").length).toBeGreaterThan(0));
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(screen.queryByRole("button", { name: "Impor CSV" })).toBeNull();
-  },
-);
+/**
+ * Izin yang diperiksa server sebelum mengimpor. Semuanya harus bercakupan `all`. Yang pertama juga
+ * membuka layarnya; tanpa itu layarnya sendiri ditolak.
+ */
+const REQUIRED = [
+  ["/app/klien", ["clients.read", "clients.identity.read", "clients.manage", "clients.export"]],
+  ["/app/konsultan", ["consultants.read", "consultants.manage", "consultants.private.read"]],
+  ["/app/kategori", ["master-data.manage"]],
+  ["/app/pengguna", ["users.manage"]],
+  ["/app/member", ["members.read", "members.manage"]],
+] as const;
+
+async function importButton(
+  path: string,
+  grants: readonly string[],
+  { environment = "development", opensScreen = true } = {},
+) {
+  open({ ...(kinds[0] as Kind), path }, undefined, environment, [...grants]);
+  await screen.findAllByRole("heading", { level: 1 });
+  // Layar yang terbuka selalu membaca gerbangnya dulu, supaya tombol yang belum sempat tampil tidak
+  // dikira tidak ada.
+  if (opensScreen) await waitFor(() => expect(calls("/api/v1/health").length).toBeGreaterThan(0));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  return screen.queryByRole("button", { name: "Impor CSV" });
+}
+
+describe.each(REQUIRED)("tombol impor di %s mengikuti izin server", (path, required) => {
+  it("tampil bila semua izinnya ada dan gerbangnya terbuka", async () => {
+    expect(await importButton(path, required)).toBeTruthy();
+  });
+
+  it("tidak tampil bila gerbangnya tertutup", async () => {
+    expect(await importButton(path, required, { environment: "production" })).toBeNull();
+  });
+
+  it.each(required)("tidak tampil tanpa %s", async (missing) => {
+    // Izin lain membuat layarnya tetap bisa dibuka, supaya yang diuji memang tombolnya.
+    const rest = required.filter((permission) => permission !== missing);
+    const opensScreen = missing !== required[0];
+    expect(await importButton(path, ["audit-logs.read", ...rest], { opensScreen })).toBeNull();
+  });
+
+  it.each(required)("tidak tampil bila %s hanya bercakupan own", async (narrow) => {
+    const grants = required.map((permission) =>
+      permission === narrow ? `${permission}:own` : permission,
+    );
+    const opensScreen = narrow !== required[0];
+    expect(await importButton(path, ["audit-logs.read", ...grants], { opensScreen })).toBeNull();
+  });
+});
+
+/** Izin klien setiap peran, dari 0007_clients.sql dan 0008_client_notes_permissions.sql. */
+it.each([
+  [
+    "Marketing",
+    [
+      "read",
+      "manage",
+      "identity.read",
+      "staffing.read",
+      "crm.manage",
+      "notes.read",
+      "notes.manage",
+    ],
+  ],
+  ["Manajemen", ["read", "identity.read", "staffing.read", "operations.read", "export"]],
+  ["QA", ["read", "staffing.read", "operations.read"]],
+])("%s membuka daftar klien tanpa tombol impor", async (_role, permissions) => {
+  const grants = permissions.map((permission) => `clients.${permission}`);
+  expect(await importButton("/app/klien", grants)).toBeNull();
+  expect(screen.getByRole("heading", { level: 1, name: "Data Klien" })).toBeTruthy();
+});
 
 it("klien: kemungkinan duplikat dari server tampil dengan klien pembandingnya", async () => {
   const [kind] = kinds as [Kind];

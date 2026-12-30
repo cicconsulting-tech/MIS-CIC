@@ -14,6 +14,8 @@ import { addUser, clearIdentity } from "./fixtures";
  */
 const HOST = "dev.coreisecconsulting.my.id";
 const VERSION = "uji-development-1";
+const PILOT = "pilot-1";
+const PRODUCTION = "coreisecconsulting.my.id";
 const POLICY = "/api/v1/members/registration-policy";
 const admin: SessionActor = {
   userId: "registration-admin",
@@ -73,7 +75,7 @@ const policy = async (settings?: Settings) =>
       await request(asAdmin, ["GET", POLICY], settings)
     ).json<{ data: { version: number; isOpen: boolean; allowedConsentVersions: string[] } }>()
   ).data;
-const openGate = async (settings?: Settings) =>
+const openGate = async (settings?: Settings, consentVersion = VERSION) =>
   request(
     asAdmin,
     ["PUT", POLICY],
@@ -82,7 +84,7 @@ const openGate = async (settings?: Settings) =>
     {
       isOpen: true,
       version: (await policy(settings)).version,
-      consentVersion: VERSION,
+      consentVersion,
     },
   );
 async function google(settings?: Settings) {
@@ -92,22 +94,24 @@ async function google(settings?: Settings) {
     Cookie: cookieOf(start, "__Host-cic_oauth="),
   });
 }
-async function submit(change: object = {}) {
-  const callback = await google();
+async function submit(change: object = {}, settings: Settings = READY, version = VERSION) {
+  const callback = await google(settings);
   expect(callback.headers.get("Location")).toBe("/portal/masuk?lanjut=daftar");
   const Cookie = cookieOf(callback, "__Host-cic_member_onboarding=");
-  const page = await request(asVisitor, ["GET", "/api/v1/public/registration"], READY, { Cookie });
+  const page = await request(asVisitor, ["GET", "/api/v1/public/registration"], settings, {
+    Cookie,
+  });
   const { data } = await page.json<{
     data: { form: { consent: { version: string; body: string } } };
   }>();
-  expect(data.form.consent.version).toBe(VERSION);
-  expect(data.form.consent.body).toContain("BUKAN PERSETUJUAN RESMI");
+  expect(data.form.consent.version).toBe(version);
+  expect(data.form.consent.body.includes("BUKAN PERSETUJUAN RESMI")).toBe(version === VERSION);
   return request(
     asVisitor,
     ["POST", "/api/v1/public/members"],
-    READY,
+    settings,
     { Cookie, "X-Registration-Context": page.headers.get("X-Registration-Context") ?? "" },
-    { consent: true, consentVersion: VERSION, turnstileToken: "token", ...change },
+    { consent: true, consentVersion: version, turnstileToken: "token", ...change },
   );
 }
 const accounts = () =>
@@ -117,12 +121,12 @@ const accounts = () =>
   )
     .all()
     .then(({ results }) => results);
-async function expectPortal(saved: Response) {
+async function expectPortal(saved: Response, settings: Settings = READY) {
   const headers = { Cookie: cookieOf(saved, "__Host-cic_session=") };
-  const me = await request(asVisitor, ["GET", "/api/v1/me"], READY, headers);
+  const me = await request(asVisitor, ["GET", "/api/v1/me"], settings, headers);
   expect(me.status).toBe(200);
   expect(await me.json()).toMatchObject({ data: { realm: "member" } });
-  const portal = await request(asVisitor, ["GET", "/api/v1/portal/profile"], READY, {
+  const portal = await request(asVisitor, ["GET", "/api/v1/portal/profile"], settings, {
     ...headers,
     [EXPECTED_ACTOR_HEADER]:
       (await env.DB.prepare("SELECT id FROM users WHERE realm = 'member'").first<string>("id")) ??
@@ -159,7 +163,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("development", () => {
   it("Super Admin membuka pendaftaran, lalu pengunjung mendaftar, masuk portal, dan masuk lagi", async () => {
-    expect((await policy()).allowedConsentVersions).toEqual([VERSION]);
+    expect((await policy()).allowedConsentVersions).toEqual([PILOT, VERSION]);
     expect((await openGate()).status).toBe(200);
 
     const saved = await submit();
@@ -229,7 +233,7 @@ describe("teks uji tidak berlaku di luar development", () => {
   });
 
   it("production tetap tertutup walau secret, izin, dan sakelar databasenya sudah menyala", async () => {
-    const production = { ...READY, APP_ENV: "production", host: "coreisecconsulting.my.id" };
+    const production = { ...READY, APP_ENV: "production", host: PRODUCTION };
     // Bukti Google dan sakelar dari development, seolah databasenya tersalin.
     await openGate();
     const Cookie = cookieOf(await google(), "__Host-cic_member_onboarding=");
@@ -238,7 +242,7 @@ describe("teks uji tidak berlaku di luar development", () => {
       Cookie,
     });
 
-    expect((await policy(production)).allowedConsentVersions).toEqual([]);
+    expect((await policy(production)).allowedConsentVersions).toEqual([PILOT]);
     expect((await openGate(production)).status).toBe(403);
     const closed = await request(asVisitor, ["GET", "/api/v1/public/registration"], production, {
       Cookie,
@@ -257,5 +261,59 @@ describe("teks uji tidak berlaku di luar development", () => {
     expect(saved.status).toBe(403);
     expect(await accounts()).toEqual([]);
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("pilot production", () => {
+  const production = { ...READY, APP_ENV: "production", host: PRODUCTION };
+  const fromWidget = (hostname: string) => {
+    turnstile = { success: true, hostname, action: "member-registration" };
+  };
+
+  it("terbuka hanya dengan teks pilot, lalu pendaftar masuk portal dan pendaftaran bisa ditutup lagi", async () => {
+    fromWidget(PRODUCTION);
+    expect((await google(production)).headers.get("Location")).toContain(
+      "gagal=pendaftaran-ditutup",
+    );
+    expect((await openGate(production, PILOT)).status).toBe(200);
+    const saved = await submit({}, production, PILOT);
+    expect(saved.status, await saved.clone().text()).toBe(201);
+    expect(await accounts()).toEqual([{ status: "active", sub: "google-uji", consent: PILOT }]);
+    await expectPortal(saved, production);
+
+    const { version } = await policy(production);
+    const closing = await request(
+      asAdmin,
+      ["PUT", POLICY],
+      production,
+      {},
+      { isOpen: false, version },
+    );
+    expect(closing.status).toBe(200);
+    profile = { sub: "google-lain", email: "orang.lain@gmail.com", hostedDomain: null };
+    expect((await google(production)).headers.get("Location")).toContain(
+      "gagal=pendaftaran-ditutup",
+    );
+    // Member yang sudah terdaftar tetap bisa masuk.
+    profile = { sub: "google-uji", email: "member.uji@gmail.com", hostedDomain: null };
+    expect((await google(production)).headers.get("Location")).toBe("/portal");
+  });
+
+  it("menolak token dari widget development dan versi persetujuan uji", async () => {
+    await openGate(production, PILOT);
+    fromWidget(HOST);
+    expect((await submit({}, production, PILOT)).status).toBe(403);
+    fromWidget(PRODUCTION);
+    expect((await submit({ consentVersion: VERSION }, production, PILOT)).status).toBe(409);
+    expect(await accounts()).toEqual([]);
+  });
+
+  it.each([
+    ["TURNSTILE_SECRET", { MEMBER_REGISTRATION_APPROVED: "true" }],
+    ["MEMBER_REGISTRATION_APPROVED", { TURNSTILE_SECRET: "rahasia-uji" }],
+  ])("tanpa %s tidak bisa dibuka", async (_, secrets) => {
+    const settings = { ...secrets, APP_ENV: "production", host: PRODUCTION };
+    expect((await openGate(settings, PILOT)).status).toBe(403);
+    expect((await policy(settings)).isOpen).toBe(false);
   });
 });

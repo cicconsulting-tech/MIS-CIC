@@ -76,7 +76,11 @@ jobs:
         with:
           node-version-file: .node-version
       - run: pnpm install --frozen-lockfile
+      # Kunci publik widget Turnstile khusus production, dari Environment production. Tanpa isinya,
+      # formulir pendaftaran tidak bisa dikirim.
       - run: pnpm build
+        env:
+          VITE_MEMBER_TURNSTILE_SITE_KEY: ${{ vars.MEMBER_TURNSTILE_SITE_KEY }}
       # Titik pemulihan sebelum migration. Rilis berhenti bila titiknya tidak bisa dicatat.
       # --config: tanpa ini Wrangler mendahulukan wrangler.json di folder mana pun di atasnya.
       - name: Catat titik pemulihan D1

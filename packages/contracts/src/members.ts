@@ -6,9 +6,35 @@ import { HIDDEN, HIDDEN_IN_PARAGRAPH, HIDDEN_MESSAGE, visibleText } from "./text
 
 /**
  * Teks persetujuan pendaftaran menurut versinya. Teks lama tidak diubah, karena persetujuan yang
- * tersimpan hanya menyebut versinya. Kosong sampai Q-36 dijawab, jadi pendaftaran tidak bisa dibuka.
+ * tersimpan hanya menyebut versinya; perubahan sekecil apa pun butuh versi baru.
+ *
+ * `pilot-1` hanya untuk uji coba terbatas di balik WAF, dan berlaku sesudah disetujui pemilik proyek.
+ * Teks untuk pendaftaran umum tetap menunggu Q-36.
  */
-export const memberConsentTexts: readonly { version: string; body: string }[] = [];
+export const memberConsentTexts: readonly { version: string; body: string }[] = [
+  {
+    version: "pilot-1",
+    body: `Persetujuan pemrosesan data pribadi, uji coba terbatas Member CORe ISEC Consulting
+
+Data yang kami simpan
+Nama, email, dan ID akun Google Anda; nomor WhatsApp, lokasi, dan informasi usaha yang Anda isi di portal; isian pengajuan konsultasi Anda; serta waktu masuk dan ringkasan perangkat untuk keamanan akun.
+
+Untuk apa
+Membuat dan mengamankan akun Anda, menghubungi Anda, menilai kebutuhan usaha Anda, dan menyempurnakan aplikasi selama uji coba. Data Anda tidak dijual dan tidak dipakai untuk iklan pihak lain.
+
+Siapa yang melihat
+Staf CORe ISEC Consulting yang membutuhkannya untuk bekerja, dibatasi menurut perannya. Member lain tidak bisa melihat data Anda.
+
+Penyimpanan
+Data disimpan di layanan Cloudflare, yang dapat berada di luar Indonesia. Masuk ke aplikasi memakai akun Google, dan pemeriksaan keamanan formulir memakai Cloudflare Turnstile.
+
+Hak Anda
+Ikut serta bersifat sukarela. Kapan saja Anda bisa meminta melihat, memperbaiki, atau menghapus data Anda, atau menarik persetujuan ini, lewat pihak CORe ISEC Consulting yang mengundang Anda ke uji coba ini. Sesudah persetujuan ditarik, akun Member Anda dinonaktifkan.
+
+Saran
+Selama uji coba, jangan mengisi data yang sangat rahasia, seperti nomor identitas, nomor rekening, atau kata sandi.`,
+  },
+];
 
 export const memberNameSchema = visibleText(2, 120, "Isi nama lengkap Anda.");
 export const memberEmailSchema = z

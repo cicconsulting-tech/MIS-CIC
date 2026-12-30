@@ -171,8 +171,10 @@ beforeEach(async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (_url: string, init: { body: URLSearchParams }) => {
-      const error = (code: string) => Response.json({ success: false, "error-codes": [code] });
-      if (init.body.get("secret") !== READY.TURNSTILE_SECRET) return error("invalid-input-secret");
+      const error = (code: string, status = 200) =>
+        Response.json({ success: false, "error-codes": [code] }, { status });
+      if (init.body.get("secret") !== READY.TURNSTILE_SECRET)
+        return error("invalid-input-secret", 400);
       return init.body.get("response") === "token"
         ? Response.json(turnstile)
         : error("invalid-input-response");

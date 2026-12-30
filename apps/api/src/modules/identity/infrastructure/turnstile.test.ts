@@ -39,6 +39,17 @@ describe("Turnstile Member", () => {
     await expect(createSecretCheck("synthetic-fixture", send)()).resolves.toBe(accepted);
   });
 
+  it("secret yang salah dijawab Cloudflare dengan 400", async () => {
+    const body = { success: false, "error-codes": ["invalid-input-secret"] };
+    const send = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => Response.json(body, { status: 400 }));
+    await expect(createSecretCheck("synthetic-fixture", send)()).resolves.toBe(false);
+    await expect(
+      createTurnstileVerifier("synthetic-fixture", "a.test", send)("x"),
+    ).rejects.toThrow();
+  });
+
   it("secret dianggap belum siap bila Cloudflare tidak menjawab", async () => {
     const send = vi.fn<typeof fetch>().mockRejectedValue(new Error("putus"));
     await expect(createSecretCheck("synthetic-fixture", send)()).resolves.toBe(false);

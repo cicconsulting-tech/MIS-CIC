@@ -1,4 +1,4 @@
-import { currentConsultationForm, memberConsentTexts } from "@cic/contracts";
+import { currentConsultationForm } from "@cic/contracts";
 import { isLocalRequest, loadConfig } from "./config/config";
 import { uuidV7 } from "./kernel/uuid-v7";
 import { createListAuditLogs } from "./modules/audit/application/list-audit-logs";
@@ -100,6 +100,7 @@ import type { ConsultantServices } from "./modules/consultants/presentation/cons
 import type { ConsultantImportServices } from "./modules/consultants/presentation/import.routes";
 import type { OwnProfileServices } from "./modules/consultants/presentation/own-profile.routes";
 import type { PublicConsultantServices } from "./modules/consultants/presentation/public-consultants.routes";
+import { consentTextsFor } from "./modules/identity/application/consent-texts";
 import { createDeviceServices } from "./modules/identity/application/devices";
 import {
   createImportMembers,
@@ -263,7 +264,7 @@ export function registrationServices(env: Env, request: Request) {
       : null;
   return createMemberRegistration({
     store: new D1MemberRegistration(env.DB),
-    consents: memberConsentTexts,
+    consents: consentTextsFor(loadConfig(env).environment),
     verify,
     approved,
     now,

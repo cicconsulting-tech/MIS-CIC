@@ -85,7 +85,10 @@ jobs:
       # Berhenti sebelum database disentuh bila tujuannya belum lengkap atau tertukar.
       - run: node scripts/check-target.mjs development
       - run: pnpm install --frozen-lockfile
+      # Kunci publik widget Turnstile khusus development. Production tidak pernah mengisinya.
       - run: pnpm build --mode development-preview
+        env:
+          VITE_MEMBER_TURNSTILE_SITE_KEY: ${{ vars.MEMBER_TURNSTILE_SITE_KEY }}
       # --config: tanpa ini Wrangler mendahulukan wrangler.json di folder mana pun di atasnya.
       - run: pnpm --filter @cic/api exec wrangler --config wrangler.jsonc d1 migrations apply DB --env development --remote
         env:

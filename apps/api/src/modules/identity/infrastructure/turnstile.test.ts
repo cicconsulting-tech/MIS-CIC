@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createTurnstileVerifier } from "./turnstile";
+import { createSecretCheck, createTurnstileVerifier } from "./turnstile";
 
 describe("Turnstile Member", () => {
   it.each([
@@ -17,15 +17,30 @@ describe("Turnstile Member", () => {
     );
   });
 
-  it("menolak kegagalan layanan secara terpisah", async () => {
-    const send = vi.fn<typeof fetch>().mockResolvedValue(
-      Response.json({
-        success: false,
-        "error-codes": ["internal-error"],
-      }),
-    );
-    await expect(
-      createTurnstileVerifier("synthetic-fixture", "dev.example.test", send)("fixture-token"),
-    ).rejects.toThrow();
+  it.each(["internal-error", "invalid-input-secret", "missing-input-secret"])(
+    "%s bukan kesalahan pengunjung",
+    async (code) => {
+      const send = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(Response.json({ success: false, "error-codes": [code] }));
+      await expect(
+        createTurnstileVerifier("synthetic-fixture", "dev.example.test", send)("fixture-token"),
+      ).rejects.toThrow();
+    },
+  );
+
+  it.each([
+    ["dikenal", { success: false, "error-codes": ["invalid-input-response"] }, true],
+    ["salah atau kedaluwarsa", { success: false, "error-codes": ["invalid-input-secret"] }, false],
+    ["kunci uji yang meluluskan token apa pun", { success: true }, false],
+    ["dijawab tanpa alasan", { success: false }, false],
+  ])("secret %s", async (_, body, accepted) => {
+    const send = vi.fn<typeof fetch>().mockResolvedValue(Response.json(body));
+    await expect(createSecretCheck("synthetic-fixture", send)()).resolves.toBe(accepted);
+  });
+
+  it("secret dianggap belum siap bila Cloudflare tidak menjawab", async () => {
+    const send = vi.fn<typeof fetch>().mockRejectedValue(new Error("putus"));
+    await expect(createSecretCheck("synthetic-fixture", send)()).resolves.toBe(false);
   });
 });

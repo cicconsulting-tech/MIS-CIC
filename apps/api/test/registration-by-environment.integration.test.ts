@@ -35,7 +35,6 @@ const READY = {
 /** Pengaturan yang belum lengkap atau tertukar. Semuanya harus menutup gerbang. */
 const INCOMPLETE: [string, Partial<typeof READY>][] = [
   ["tanpa site key", { MEMBER_TURNSTILE_SITE_KEY: "" }],
-  ["dengan site key uji Cloudflare", { MEMBER_TURNSTILE_SITE_KEY: "1x00000000000000000000AA" }],
   ["dengan secret di tempat site key", { TURNSTILE_SECRET: SITE_KEY }],
   ["tanpa secret Turnstile", { TURNSTILE_SECRET: "" }],
   ["tanpa persetujuan peluncuran", { MEMBER_REGISTRATION_APPROVED: "" }],
@@ -168,9 +167,16 @@ beforeEach(async () => {
     hostedDomain: null,
   };
   turnstile = { success: true, hostname: HOST, action: "member-registration" };
+  // Seperti Siteverify: secret yang tidak dikenal ditolak, dan token yang bukan dari widget salah.
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => Response.json(turnstile)),
+    vi.fn(async (_url: string, init: { body: URLSearchParams }) => {
+      const error = (code: string) => Response.json({ success: false, "error-codes": [code] });
+      if (init.body.get("secret") !== READY.TURNSTILE_SECRET) return error("invalid-input-secret");
+      return init.body.get("response") === "token"
+        ? Response.json(turnstile)
+        : error("invalid-input-response");
+    }),
   );
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -272,6 +278,55 @@ describe("development", () => {
     expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM members").first("n")).toBe(1);
   });
 
+  it("sesi yang tertinggal hidup dicabut oleh persetujuan ulang itu sendiri", async () => {
+    await openGate();
+    const saved = await submit();
+    // Sesi ini tidak pernah dicabut: hanya status akunnya yang diubah.
+    const left = { Cookie: cookieOf(saved, "__Host-cic_session=") };
+    const revoked = () =>
+      env.DB.prepare(
+        "SELECT SUM(revoked_at IS NOT NULL) AS dicabut, COUNT(*) AS total FROM sessions",
+      ).first();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE consent_records SET withdrawn_at = granted_at"),
+      env.DB.prepare(
+        "UPDATE users SET status = 'disabled', google_sub = NULL, disabled_reason = 'persetujuan-member-belum-ada' WHERE realm = 'member'",
+      ),
+    ]);
+    expect(await revoked()).toEqual({ dicabut: 0, total: 1 });
+
+    expect((await submit()).status).toBe(201);
+    expect(await revoked()).toEqual({ dicabut: 1, total: 2 });
+    expect((await request(asVisitor, ["GET", "/api/v1/me"], READY, left)).status).toBe(401);
+  });
+
+  it("secret yang ditolak Cloudflare tidak bisa membuka pendaftaran", async () => {
+    const swapped = {
+      ...READY,
+      MEMBER_TURNSTILE_SITE_KEY: READY.TURNSTILE_SECRET,
+      TURNSTILE_SECRET: SITE_KEY,
+    };
+    for (const settings of [
+      { ...READY, TURNSTILE_SECRET: " " },
+      { ...READY, TURNSTILE_SECRET: "kedaluwarsa" },
+      swapped,
+    ]) {
+      expect((await openGate(settings)).status).toBe(502);
+      expect((await policy(settings)).isOpen).toBe(false);
+    }
+    vi.mocked(fetch).mockRejectedValue(new Error("putus"));
+    expect((await openGate()).status).toBe(502);
+    expect((await policy()).isOpen).toBe(false);
+  });
+
+  it("secret yang rusak sesudah dibuka: kiriman ditolak tanpa akun, dengan pesan layanan", async () => {
+    await openGate();
+    const callback = await submit({}, { ...READY, TURNSTILE_SECRET: "kedaluwarsa" });
+    expect(callback.status).toBe(502);
+    expect(await callback.text()).toContain("Pemeriksaan keamanan tidak tersedia");
+    expect(await accounts()).toEqual([]);
+  });
+
   it.each(INCOMPLETE)("%s, Super Admin tidak bisa membuka pendaftaran", async (_, change) => {
     const settings = { ...READY, ...change };
     expect((await policy(settings)).allowedConsentVersions).toEqual([]);
@@ -316,7 +371,8 @@ describe("teks uji tidak berlaku di luar development", () => {
     );
     expect(saved.status).toBe(403);
     expect(await accounts()).toEqual([]);
-    expect(fetch).not.toHaveBeenCalled();
+    // Hanya pemeriksaan secret saat development dibuka; production tidak pernah bertanya.
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });
 

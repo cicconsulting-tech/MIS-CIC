@@ -87,4 +87,43 @@ describe("pendaftaran Member", () => {
       "fixture-form-context",
     );
   });
+
+  it.each([
+    ["110200", /pengaturan pemeriksaan keamanannya bermasalah/, false],
+    ["300010", /Pemeriksaan keamanan gagal/, true],
+  ])(
+    "galat widget %s dijelaskan, dan formulir tetap tidak bisa dikirim",
+    async (code, message, canRetry) => {
+      vi.stubGlobal("turnstile", {
+        render: (_: HTMLElement, options: { "error-callback": (code: string) => void }) => {
+          options["error-callback"](code);
+          return "fixture-id";
+        },
+        remove: vi.fn(),
+      });
+      openApp("/portal/masuk?lanjut=daftar", {
+        "GET /auth/options": () => Response.json({ data: { google: true, localUsers: [] } }),
+        "GET /api/v1/public/registration": () =>
+          Response.json(
+            {
+              data: {
+                isOpen: true,
+                form: {
+                  email: "fixture@example.test",
+                  googleName: "Uji",
+                  consent: { version: "v1", body: "Persetujuan sintetis." },
+                  turnstileSiteKey: "0xkunci-dari-server",
+                },
+              },
+            },
+            { headers: { "X-Registration-Context": "c" } },
+          ),
+      });
+      expect(await screen.findByText(message)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Coba lagi" }) !== null).toBe(canRetry);
+      expect(screen.getByRole("button", { name: "Daftar Member" }).hasAttribute("disabled")).toBe(
+        true,
+      );
+    },
+  );
 });

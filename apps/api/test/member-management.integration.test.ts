@@ -41,7 +41,9 @@ function appWith({
         store: new D1MemberRegistration(DB),
         approved,
         consents,
-        turnstile: verify ? { siteKey: "0xfixture", verify: async () => true } : null,
+        turnstile: verify
+          ? { siteKey: "0xfixture", verify: async () => true, checkSecret: async () => true }
+          : null,
         now: Date.now,
         newId: uuidV7,
         userAgent: null,

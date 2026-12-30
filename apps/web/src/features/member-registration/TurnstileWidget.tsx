@@ -9,13 +9,19 @@ type Widget = {
       size: "compact";
       callback: (token: string) => void;
       "expired-callback": () => void;
-      "error-callback": () => void;
+      "error-callback": (code?: string) => void;
     },
   ): string;
   remove(id: string): void;
 };
 const widget = () => (window as Window & { turnstile?: Widget }).turnstile;
 let loading: Promise<Widget> | undefined;
+
+/**
+ * Kesalahan pengaturan, bukan gangguan sesaat: site key tidak dikenal, dimatikan, atau alamatnya belum
+ * diizinkan. https://developers.cloudflare.com/turnstile/troubleshooting/client-side-errors/error-codes/
+ */
+const MISCONFIGURED = new Set(["110100", "110110", "110200", "400020", "400021", "400070"]);
 
 function loadWidget(): Promise<Widget> {
   const ready = widget();
@@ -50,15 +56,15 @@ export function TurnstileWidget({
   onRetry: () => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<"temporary" | "settings" | null>(null);
 
   useEffect(() => {
     let active = true;
     let remove: (() => void) | undefined;
-    const fail = () => {
+    const fail = (code?: unknown) => {
       if (!active) return;
       onToken("");
-      setFailed(true);
+      setFailure(MISCONFIGURED.has(String(code)) ? "settings" : "temporary");
     };
     loadWidget()
       .then((api) => {
@@ -87,7 +93,13 @@ export function TurnstileWidget({
   return (
     <div>
       <div ref={container} />
-      {failed && (
+      {failure === "settings" && (
+        <p role="alert" className="text-danger">
+          Pendaftaran belum bisa dipakai karena pengaturan pemeriksaan keamanannya bermasalah.
+          Hubungi pihak yang mengundang Anda.
+        </p>
+      )}
+      {failure === "temporary" && (
         <p role="status" className="text-danger">
           Pemeriksaan keamanan gagal.{" "}
           <button type="button" className="min-h-11 underline" onClick={onRetry}>

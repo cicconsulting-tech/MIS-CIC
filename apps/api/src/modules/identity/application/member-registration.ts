@@ -79,7 +79,11 @@ type Dependencies = {
   store: RegistrationStore;
   consents: readonly Consent[];
   /** Null bila site key atau secret belum lengkap; pendaftaran lalu tertutup. */
-  turnstile: { siteKey: string; verify: (token: string) => Promise<boolean> } | null;
+  turnstile: {
+    siteKey: string;
+    verify: (token: string) => Promise<boolean>;
+    checkSecret: () => Promise<boolean>;
+  } | null;
   approved: boolean;
   now: () => number;
   newId: () => string;
@@ -131,6 +135,10 @@ export function createMemberRegistration(deps: Dependencies) {
       if (input.isOpen && !allowedConsentVersions().includes(input.consentVersion))
         throw new ForbiddenError(
           "Pendaftaran belum bisa dibuka tanpa persetujuan resmi dan Turnstile.",
+        );
+      if (input.isOpen && !(await turnstile?.checkSecret()))
+        throw new ExternalServiceError(
+          "Pendaftaran belum dibuka: secret Turnstile ditolak, atau Cloudflare tidak menjawab.",
         );
       const consentVersion = input.isOpen ? input.consentVersion : current.consentVersion;
       const next = { isOpen: input.isOpen, consentVersion, version: current.version + 1 };

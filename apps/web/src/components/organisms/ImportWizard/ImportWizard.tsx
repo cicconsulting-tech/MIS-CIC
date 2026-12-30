@@ -148,8 +148,9 @@ export function ImportWizard<Row>({
   const imported = rows.filter((row) => row.status === "imported");
   const saved = imported.length;
   const failed = rows.filter((row) => row.status === "failed");
-  const existing = rows.filter((row) => row.status === "exists");
-  const archived = rows.filter((row) => row.status === "archived");
+  const existing = rows.filter((row) => row.status === "exists" && !needsReview(row));
+  const archived = rows.filter((row) => row.status === "archived" && !needsReview(row));
+  const review = rows.filter(needsReview);
 
   return (
     <Dialog title={title} onClose={close}>
@@ -227,28 +228,8 @@ export function ImportWizard<Row>({
           </ul>
         </details>
       )}
-      {failed.length > 0 && (
-        <section aria-label="Baris yang perlu diperbaiki">
-          <ul className="max-h-60 overflow-y-auto rounded-control border border-line text-sm">
-            {failed.slice(0, SHOWN_ISSUES).map((row) => (
-              <li key={row.line} className="border-b border-line px-3 py-2 last:border-b-0">
-                <strong>Baris {row.line}</strong>
-                {row.issues.map(({ column, message }) => (
-                  <span key={`${column} ${message}`} className="block text-ink-soft">
-                    {column ? `${column}: ` : ""}
-                    {message}
-                  </span>
-                ))}
-              </li>
-            ))}
-          </ul>
-          {failed.length > SHOWN_ISSUES && (
-            <p className="mt-2 text-sm text-ink-soft">
-              Menampilkan {SHOWN_ISSUES} dari {failed.length} baris.
-            </p>
-          )}
-        </section>
-      )}
+      <RowReasons label="Baris yang dilewati dan perlu dicek" rows={review} />
+      <RowReasons label="Baris yang perlu diperbaiki" rows={failed} />
 
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <Button variant="secondary" onClick={close} disabled={stopping}>
@@ -267,6 +248,43 @@ export function ImportWizard<Row>({
   );
 }
 
+/**
+ * Server melewati baris ini dengan alasan, misalnya kemungkinan duplikat: belum pasti datanya sama,
+ * jadi tidak boleh disebut "sudah ada". Tanpa alasan berarti kesamaannya sudah dipastikan server.
+ */
+const needsReview = ({ status, issues }: TrackedRow<unknown>) =>
+  (status === "exists" || status === "archived") && issues.length > 0;
+
+/** Nomor baris beserta alasannya dari server. Isi berkas tidak ikut ditampilkan. */
+function RowReasons({ label, rows }: { label: string; rows: readonly TrackedRow<unknown>[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <section aria-label={label} className="mb-3">
+      <h3 className="mb-1 text-sm font-medium">{label}</h3>
+      <ul className="max-h-60 overflow-y-auto rounded-control border border-line text-sm">
+        {rows.slice(0, SHOWN_ISSUES).map((row) => (
+          <li key={row.line} className="border-b border-line px-3 py-2 last:border-b-0">
+            <strong>Baris {row.line}</strong>
+            {row.code && ` · data pembanding ${row.code}`}
+            {row.status === "archived" && " (terarsip)"}
+            {row.issues.map(({ column, message }) => (
+              <span key={`${column} ${message}`} className="block text-ink-soft">
+                {column ? `${column}: ` : ""}
+                {message}
+              </span>
+            ))}
+          </li>
+        ))}
+      </ul>
+      {rows.length > SHOWN_ISSUES && (
+        <p className="mt-2 text-sm text-ink-soft">
+          Menampilkan {SHOWN_ISSUES} dari {rows.length} baris.
+        </p>
+      )}
+    </section>
+  );
+}
+
 function SkippedRows({ rows, message }: { rows: readonly TrackedRow<unknown>[]; message: string }) {
   if (rows.length === 0) return null;
   return (
@@ -281,12 +299,14 @@ function SkippedRows({ rows, message }: { rows: readonly TrackedRow<unknown>[]; 
   );
 }
 
-function Summary({ rows }: { rows: readonly TrackedRow<unknown>[] }) {
+function Summary({ rows: all }: { rows: readonly TrackedRow<unknown>[] }) {
+  const rows = all.filter((row) => !needsReview(row));
   const parts = [
     [countOf(rows, "imported"), "masuk"],
     [countOf(rows, "ready"), "siap diimpor"],
     [countOf(rows, "exists"), "sudah ada"],
     [countOf(rows, "archived"), "terarsip"],
+    [all.length - rows.length, "dilewati, perlu dicek"],
     [countOf(rows, "failed"), "perlu diperbaiki"],
     [countOf(rows, "unchecked"), "belum diperiksa"],
   ] as const;

@@ -40,7 +40,12 @@ describe("menambah klien", () => {
       createdBy: "Nama marketing",
       archivedAt: null,
     });
-    expect(groups.system).toEqual({ qualification: "needs_data", intakeSource: null, pic: null });
+    expect(groups.system).toEqual({
+      qualification: "needs_data",
+      intakeSource: null,
+      pic: null,
+      hasMember: false,
+    });
     const history = await env.DB.prepare(
       "SELECT from_stage_id, to_stage_id, changed_by FROM client_stage_history WHERE client_id = ?",
     )
@@ -90,6 +95,7 @@ describe("menambah klien", () => {
         operatingPhase: { label: "Bertumbuh" },
       },
       system: {
+        hasMember: false,
         qualification: "qualified",
         intakeSource: { label: "Event" },
         pic: { id: "marketing", label: "Nama marketing" },

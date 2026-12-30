@@ -1,5 +1,6 @@
 import type { CentralProjectDetail, ProjectStatus } from "@cic/contracts";
 import { useState } from "react";
+import { Link } from "react-router";
 import { StatusBadge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
 import { LoadingSkeleton } from "@/components/atoms/Skeleton";
@@ -7,6 +8,7 @@ import { DescriptionItem, DescriptionList } from "@/components/molecules/Descrip
 import { ErrorNotice } from "@/components/molecules/ErrorNotice";
 import { Dialog } from "@/components/organisms/Dialog";
 import { formatDay } from "@/lib/calendar-day";
+import { useCan } from "@/session/session";
 import { useProject } from "../../api";
 import { groupLabels, statusLabels, typeLabels } from "../../labels";
 import { MemberLine } from "../MemberLine";
@@ -77,6 +79,7 @@ function Details({
   project: CentralProjectDetail;
   onAction: (action: Action) => void;
 }) {
+  const can = useCan();
   const { central, manage, members, status } = project;
   const next = manage?.nextStatuses ?? [];
   const canChange = next.length > 0;
@@ -96,7 +99,15 @@ function Details({
         </p>
       )}
       <DescriptionList>
-        <DescriptionItem label="Klien">{central.client.businessName}</DescriptionItem>
+        <DescriptionItem label="Klien">
+          {can("clients.read", "all") ? (
+            <Link to={`/app/klien/${central.client.id}`} className="underline">
+              {central.client.businessName}
+            </Link>
+          ) : (
+            central.client.businessName
+          )}
+        </DescriptionItem>
         <DescriptionItem label="Tanggal mulai">
           {project.startsOn && formatDay(project.startsOn)}
         </DescriptionItem>

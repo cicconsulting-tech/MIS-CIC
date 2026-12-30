@@ -1,6 +1,6 @@
 import { type CreateProject, createProjectSchema } from "@cic/contracts";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type Resolver, useForm } from "react-hook-form";
 import { Button } from "@/components/atoms/Button";
 import type { Choice } from "@/components/atoms/Select";
@@ -10,23 +10,28 @@ import { Dialog, DialogActions } from "@/components/organisms/Dialog";
 import { applyServerErrors } from "@/lib/form-errors";
 import { useIsOpen } from "@/lib/use-is-open";
 import { ACTOR_MISMATCH_MESSAGE, isActorMismatch } from "@/session/private-data";
-import { useCreateProject, useProjectClients } from "../../api";
+import { type ClientChoice, useCreateProject, useProjectClients } from "../../api";
 import { ConsultantPicker } from "../ConsultantPicker";
 import { OptionPicker } from "../OptionPicker";
+import { type TeamMember, TeamPicker } from "../TeamPicker";
 
 const orNull = { setValueAs: (value: string | null) => value || null };
 
-/** Pasang dengan `key` pengguna dan izinnya. Anggota lain ditambahkan dari rincian proyek. */
+/** Pasang dengan `key` pengguna dan izinnya. */
 export function ProjectForm({
+  clientCode,
   onClose,
   onCreated,
 }: {
+  /** Kode klien bila formulirnya dibuka dari rincian klien; kosong bila tidak. */
+  clientCode: string;
   onClose: () => void;
   onCreated: (id: string) => void;
 }) {
-  const [clientSearch, setClientSearch] = useState("");
+  const [clientSearch, setClientSearch] = useState(clientCode);
   const [client, setClient] = useState<Choice | null>(null);
   const [lead, setLead] = useState<Choice | null>(null);
+  const [team, setTeam] = useState<TeamMember[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const clients = useProjectClients(clientSearch);
   const create = useCreateProject();
@@ -48,6 +53,21 @@ export function ProjectForm({
     },
   });
   const { errors } = form.formState;
+
+  function chooseClient(choice: Choice | null) {
+    setClient(choice);
+    form.setValue("clientId", choice?.value ?? "");
+    form.clearErrors("clientId");
+  }
+  // Klien yang dibawa dari rinciannya dipilihkan sekali; sesudah itu pilihan pengguna yang berlaku.
+  const suggested = useRef(false);
+  const match = clients.data?.choices.find(({ code }: ClientChoice) => code === clientCode);
+  useEffect(() => {
+    if (!match || suggested.current) return;
+    suggested.current = true;
+    setClient(match);
+    form.setValue("clientId", match.value);
+  }, [match, form]);
 
   const submit = form.handleSubmit(async (input) => {
     setProblem(null);
@@ -73,11 +93,7 @@ export function ProjectForm({
           search={clientSearch}
           onSearch={setClientSearch}
           value={client}
-          onChange={(choice) => {
-            setClient(choice);
-            form.setValue("clientId", choice?.value ?? "");
-            form.clearErrors("clientId");
-          }}
+          onChange={chooseClient}
           error={errors.clientId && (errors.clientId.message ?? "Pilih klien.")}
         />
         <TextField
@@ -98,6 +114,19 @@ export function ProjectForm({
             form.clearErrors("leadUserId");
           }}
           error={errors.leadUserId && (errors.leadUserId.message ?? "Pilih ketua.")}
+        />
+        <TeamPicker
+          team={team}
+          leadUserId={lead?.value ?? ""}
+          onChange={(next) => {
+            setTeam(next);
+            form.setValue(
+              "members",
+              next.map(({ userId, role }) => ({ userId, role })),
+            );
+            form.clearErrors("members");
+          }}
+          error={errors.members?.message ?? errors.members?.root?.message}
         />
         <TextField
           label="Tanggal mulai"

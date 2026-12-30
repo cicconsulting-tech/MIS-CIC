@@ -4,5 +4,7 @@ export {
   ASSIGNABLE_CONSULTANT,
   hasExpertise,
   servesProvince,
+  UNASSIGNABLE_CONSULTANT,
+  UNASSIGNABLE_REASON,
   VALID_CONSULTANT,
 } from "./infrastructure/assignable-consultant";

@@ -11,6 +11,12 @@ export const VALID_CONSULTANT = `u.realm = 'internal' AND u.status = 'active'
 export const ASSIGNABLE_CONSULTANT = `${VALID_CONSULTANT}
   AND EXISTS (SELECT 1 FROM consultants ka WHERE ka.user_id = u.id AND ka.is_available = 1)`;
 
+/** Profilnya masih dipakai, tetapi orangnya belum bisa ditugaskan. `k` adalah profilnya. */
+export const UNASSIGNABLE_CONSULTANT = `k.archived_at IS NULL AND NOT (${ASSIGNABLE_CONSULTANT})`;
+/** Satu sebab, menurut urutan membereskannya. */
+export const UNASSIGNABLE_REASON = `CASE WHEN u.status <> 'active' THEN 'account_disabled'
+  WHEN NOT (${VALID_CONSULTANT}) THEN 'role_missing' ELSE 'unavailable' END`;
+
 /** Syarat tambahan untuk memilih konsultan; `parameter` berisi penanda nilainya, misalnya `?3`. */
 export const hasExpertise = (parameter: string) => `EXISTS (
   SELECT 1 FROM consultants ke JOIN consultant_options co ON co.consultant_id = ke.id

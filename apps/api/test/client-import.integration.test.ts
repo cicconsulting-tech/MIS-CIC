@@ -132,6 +132,7 @@ describe("impor klien", () => {
       ["exists", first[0]?.code],
       ["archived", first[1]?.code],
     ]);
+    expect(again[0]?.issues[0]?.message).toContain("Kemungkinan duplikat");
     expect(await count()).toEqual(before);
     expect(
       await env.DB.prepare("SELECT owner_name FROM clients WHERE code = ?")

@@ -480,7 +480,8 @@ Berlaku untuk semua tugas: test berhasil, input salah, tanpa login, peran salah,
 - **Dibuka kembali setelah** modul konsultan lulus tiga pemeriksaan di [DEVELOPMENT_VERIFICATION_PLAN](../04-infrastructure/DEVELOPMENT_VERIFICATION_PLAN.md): Excel sungguhan, CPU Worker, serta pemakaian dan kuota D1.
 - **Izin yang sudah disetujui dan dipertahankan:** ekspor untuk Super Admin, Manajemen, dan Operasional.
 - **Impor (BI-04, 30 Desember 2026):** `POST /api/v1/clients/import`, hanya local dan development. Memakai engine impor bersama. Ekspor belum dibuat.
-- **Aturan sementara sampai BI-01 dijawab:** semua klien masuk di Lead masuk; baris dengan `tahap_asal` lain ditolak dan tidak pernah dipindahkan diam-diam; nomor WA dan nama usaha yang sama dilewati; nomor WA yang sama dengan nama berbeda butuh persetujuan per baris; tanpa data keuangan; data yang ada tidak ditimpa. Yang boleh mengimpor hanya yang punya `clients.manage` dan `clients.export`, yaitu Super Admin dan Operasional.
+- **Aturan sementara sampai BI-01 dijawab:** semua klien masuk di Lead masuk; baris dengan `tahap_asal` lain ditolak dan tidak pernah dipindahkan diam-diam; nomor WA dan nama usaha yang sama dilewati sebagai kemungkinan duplikat; nomor WA yang sama dengan nama berbeda butuh persetujuan per baris; tanpa data keuangan; data yang ada tidak ditimpa. Yang boleh mengimpor hanya yang punya `clients.manage` dan `clients.export`, yaitu Super Admin dan Operasional.
+- **Sebelum impor production dibuka:** gerbang impor dan ekspor wajib dipisah.
 - **Belum diputuskan:** klien impor masih dihitung "klien baru" menurut tanggal impornya.
 
 ### P4-11 Pintu masuk member · L · **risiko tertinggi**

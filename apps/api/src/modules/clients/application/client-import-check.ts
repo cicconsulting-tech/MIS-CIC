@@ -34,8 +34,9 @@ const sameName = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase(
 type Checked = { result: ClientImportResult; details: ClientDetails | null; inUse: boolean };
 
 /**
- * Memeriksa satu baris terhadap isi database. Klien dengan nomor WA dan nama usaha yang sama dianggap
- * klien yang sama: dilewati dan tidak pernah diubah. `earlier` memuat baris sebelumnya di permintaan
+ * Memeriksa satu baris terhadap isi database. Nomor WA dan nama usaha yang sama adalah kemungkinan
+ * duplikat, bukan bukti kliennya sama: barisnya dilewati dan dilaporkan, tanpa mengubah atau
+ * menggabungkan data yang ada. `earlier` memuat baris sebelumnya di permintaan
  * yang sama.
  */
 export function checkClientImportRow(
@@ -66,7 +67,12 @@ export function checkClientImportRow(
       result: {
         status: existing.isArchived ? "archived" : "exists",
         code: existing.code,
-        issues: [],
+        issues: [
+          {
+            field: "ownerPhoneE164",
+            message: `Kemungkinan duplikat dari ${existing.code}. Dilewati; data yang ada tidak diubah.`,
+          },
+        ],
       },
       details: null,
       inUse,

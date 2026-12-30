@@ -5,6 +5,7 @@ import { Button, ButtonLink } from "@/components/atoms/Button";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { useBulkOperation } from "@/lib/import/use-bulk-operation";
 import { useListParams } from "@/lib/list-params";
+import { TURNSTILE_SETTINGS } from "@/lib/turnstile-settings";
 import { useAccountNavigate, useAuthorizationKey } from "@/session/private-data";
 import { useCan } from "@/session/session";
 import { useMembers } from "./api";
@@ -14,12 +15,6 @@ import { MemberImport } from "./components/MemberImport";
 import { MemberStatusDialog } from "./components/MemberStatusDialog";
 import { MemberTable } from "./components/MemberTable";
 import { RegistrationPolicyDialog } from "./components/RegistrationPolicyDialog";
-
-/**
- * Alamat tersendiri, karena hanya dokumen yang dimuat dari sini yang boleh memuat Turnstile
- * (`public/_headers`). Tombolnya karena itu link biasa, bukan perpindahan di dalam aplikasi.
- */
-const SETTINGS = "/app/member/pendaftaran";
 
 /** Seluruh layar, termasuk konfirmasi yang terbuka, dibuang saat pengguna atau izinnya berganti. */
 export default function MembersPage() {
@@ -41,7 +36,7 @@ function MembersScreen() {
   const [changing, setChanging] = useState<FullMember | null>(null);
   const [dialog, setDialog] = useState<"create" | null>(null);
   const navigate = useAccountNavigate();
-  const showsRegistration = useLocation().pathname === SETTINGS;
+  const showsRegistration = useLocation().pathname === TURNSTILE_SETTINGS;
   const [problem, setProblem] = useState<string | null>(null);
   const members = useMembers({ ...filters, page, pageSize, q });
   const isFiltered = q !== "" || status !== "all" || province !== "" || sector !== "";
@@ -54,7 +49,7 @@ function MembersScreen() {
         actions={
           <>
             {can("registration.manage", "all") && (
-              <ButtonLink variant="secondary" href={SETTINGS}>
+              <ButtonLink variant="secondary" href={TURNSTILE_SETTINGS}>
                 Pengaturan pendaftaran
               </ButtonLink>
             )}

@@ -63,6 +63,7 @@ async function openPage(port) {
     socket.onerror = () => reject(new Error("Tidak tersambung ke Chrome."));
   });
   let lastId = 0;
+  let stubbed = "";
   const pending = new Map();
   const requestUrls = new Map();
   /** Yang terjadi sejak halaman terakhir dibuka lewat `goto`. */
@@ -97,6 +98,13 @@ async function openPage(port) {
       seen.exceptions.push(
         params.exceptionDetails.exception?.description ?? params.exceptionDetails.text,
       );
+    else if (method === "Fetch.requestPaused")
+      void send("Fetch.fulfillRequest", {
+        requestId: params.requestId,
+        responseCode: 200,
+        responseHeaders: [{ name: "Content-Type", value: "text/javascript" }],
+        body: Buffer.from(stubbed).toString("base64"),
+      });
   };
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
@@ -118,6 +126,16 @@ async function openPage(port) {
     seen,
     evaluate,
     clearCache: () => send("Network.clearBrowserCache"),
+    pressEscape: async () => {
+      const key = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
+      await send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
+      await send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+    },
+    /** Menjawab alamat luar dengan skrip ini. CSP tetap diperiksa Chrome sebelum permintaannya dibuat. */
+    stubScript: (urlPattern, script) => {
+      stubbed = script;
+      return send("Fetch.enable", { patterns: [{ urlPattern }] });
+    },
     goto: async (url) => {
       for (const list of Object.values(seen)) list.length = 0;
       await send("Page.navigate", { url });

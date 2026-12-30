@@ -44,8 +44,9 @@ export function RegistrationPolicyDialog({ onClose }: { onClose: () => void }) {
             },
       );
       if (!change.isCurrent()) return;
+      // Tetap di sini, supaya pesan dan status barunya terbaca: menutup dialog memuat ulang halaman.
       toast(current.isOpen ? "Pendaftaran ditutup." : "Pendaftaran dibuka.");
-      onClose();
+      renew();
     } catch (error) {
       renew();
       if (isActorMismatch(error)) toast(ACTOR_MISMATCH_MESSAGE, { forAnyOwner: true });

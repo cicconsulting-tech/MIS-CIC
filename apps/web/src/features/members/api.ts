@@ -1,10 +1,15 @@
 import {
+  type ChangeRegistrationPolicy,
+  changeRegistrationPolicyResponseSchema,
   type FullMember,
   type LimitedMember,
+  type ManualMemberInput,
   memberFilterOptionsResponseSchema,
   memberPageSchema,
   memberVersionResponseSchema,
   type Page,
+  registerMemberResponseSchema,
+  registrationPolicyResponseSchema,
 } from "@cic/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiSearch, apiSend } from "@/lib/api-client";
@@ -16,6 +21,7 @@ import {
 } from "@/session/private-data";
 
 const LIST = ["members", "list"];
+const POLICY = ["members", "registration-policy"];
 
 /** `id` pada `limited` hanya nomor baris di layar; server tidak mengirim pengenal apa pun. */
 export type MemberRow =
@@ -81,5 +87,47 @@ export function useChangeMemberStatus() {
       ),
     // Juga sesudah gagal: versinya mungkin sudah berganti, atau jawabannya hilang di jalan.
     onSettled: () => void client.invalidateQueries({ queryKey: LIST }),
+  });
+}
+
+export function useCreateManualMember() {
+  const client = useQueryClient();
+  return useGuardedWrite({
+    send: (input: ManualMemberInput, headers) =>
+      apiSend("POST", "/members", input, registerMemberResponseSchema, headers),
+    onSettled: () => void client.invalidateQueries({ queryKey: LIST }),
+  });
+}
+
+export function useRegistrationPolicy() {
+  const authorization = useAuthorizationKey();
+  const read = usePrivateRead();
+  return useQuery({
+    ...PRIVATE_DATA,
+    queryKey: [...POLICY, authorization],
+    queryFn: ({ queryKey, signal }) =>
+      read(queryKey, (headers) =>
+        apiGet("/members/registration-policy", registrationPolicyResponseSchema, {
+          headers,
+          signal,
+        }),
+      ),
+    select: (response) => response.data,
+    enabled: authorization !== null,
+  });
+}
+
+export function useChangeRegistrationPolicy() {
+  const client = useQueryClient();
+  return useGuardedWrite({
+    send: (input: ChangeRegistrationPolicy, headers) =>
+      apiSend(
+        "PUT",
+        "/members/registration-policy",
+        input,
+        changeRegistrationPolicyResponseSchema,
+        headers,
+      ),
+    onSettled: () => void client.invalidateQueries({ queryKey: POLICY }),
   });
 }

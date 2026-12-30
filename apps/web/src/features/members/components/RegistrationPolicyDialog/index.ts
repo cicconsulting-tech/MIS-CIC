@@ -1,0 +1,1 @@
+export { RegistrationPolicyDialog } from "./RegistrationPolicyDialog";

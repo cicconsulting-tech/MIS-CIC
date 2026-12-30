@@ -84,7 +84,7 @@ export function createApp(options: Options = {}): Hono<HttpEnv> {
   app.route("/api/v1", createIdentityRoutes(identityServices));
   app.route("/api/v1/portal", createMemberProfileRoutes(memberProfileServices));
   app.route("/api/v1/portal", createConsultationRequestRoutes(consultationRequestServices));
-  app.route("/api/v1/members", createMemberRoutes(memberServices));
+  app.route("/api/v1/members", createMemberRoutes(memberServices, registration));
   app.route("/api/v1/admin", createMasterDataRoutes(masterDataServices));
   app.route("/api/v1/admin", createAuditRoutes(auditServices));
   app.route("/api/v1/regions", createRegionRoutes(regionServices));

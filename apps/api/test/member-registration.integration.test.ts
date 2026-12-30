@@ -132,6 +132,18 @@ beforeEach(async () => {
 });
 
 describe("pendaftaran publik Member", () => {
+  it("menolak email salah format walau domain Google tampak sah", async () => {
+    await enable();
+    profile = { sub: "google-fixture", email: "bad address@gmail.com", hostedDomain: null };
+    const response = await oauth();
+    expect(response.headers.get("Location")).toBe("/portal/masuk?gagal=email-tidak-didukung");
+    expect(fromCookie(response, "__Host-cic_member_onboarding=")).toBe(
+      "__Host-cic_member_onboarding=",
+    );
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM member_onboarding").first("n")).toBe(0);
+    expect(await counts()).toEqual(empty);
+  });
+
   it("tertutup tanpa persetujuan peluncuran, walau flag D1 terbuka", async () => {
     await enable();
     approved = false;

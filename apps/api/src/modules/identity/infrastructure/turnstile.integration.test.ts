@@ -16,7 +16,7 @@ describe("Turnstile di runtime Workers", () => {
       },
     );
 
-    await expect(verify("fixture-token")).resolves.toBe(true);
+    await expect(verify("fixture-token", "member-registration")).resolves.toBe(true);
   });
 
   it("menolak redirect meski respons berisi hasil verifikasi yang valid", async () => {
@@ -33,6 +33,8 @@ describe("Turnstile di runtime Workers", () => {
       },
     );
 
-    await expect(verify("fixture-token")).rejects.toThrow("Pemeriksaan Turnstile tidak tersedia.");
+    await expect(verify("fixture-token", "member-registration")).rejects.toThrow(
+      "Pemeriksaan Turnstile tidak tersedia.",
+    );
   });
 });

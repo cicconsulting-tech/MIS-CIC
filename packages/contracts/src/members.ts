@@ -52,6 +52,13 @@ export const memberEmailSchema = z
   .max(254)
   .pipe(z.email("Tulis alamat email yang benar."));
 
+/** Tujuan challenge Turnstile. Token untuk satu tujuan ditolak di tujuan lainnya. */
+export const TURNSTILE_ACTIONS = {
+  signUp: "member-registration",
+  openGate: "registration-gate-open",
+} as const;
+export type TurnstileAction = (typeof TURNSTILE_ACTIONS)[keyof typeof TURNSTILE_ACTIONS];
+
 /** Isi formulir. Hanya ada bila pendaftaran terbuka dan bukti dari Google masih sah. */
 const registrationForm = z.strictObject({
   /** Terkunci: berasal dari Google dan tidak pernah diterima kembali dari formulir. */
@@ -97,6 +104,8 @@ export const registrationPolicyResponseSchema = z.object({
   data: z.strictObject({
     ...registrationPolicyShape,
     allowedConsentVersions: z.array(z.string()),
+    /** Untuk challenge saat membuka. Null bila Turnstile belum diatur; menutup tidak membutuhkannya. */
+    turnstileSiteKey: z.string().min(1).nullable(),
   }),
 });
 export const changeRegistrationPolicySchema = z.discriminatedUnion("isOpen", [
@@ -105,6 +114,8 @@ export const changeRegistrationPolicySchema = z.discriminatedUnion("isOpen", [
     isOpen: z.literal(true),
     version: z.number().int().positive(),
     consentVersion: z.string().min(1).max(50),
+    /** Bukti bahwa widget dan secret lingkungan ini berpasangan. */
+    turnstileToken: z.string().min(1).max(2048),
   }),
 ]);
 export type ChangeRegistrationPolicy = z.infer<typeof changeRegistrationPolicySchema>;

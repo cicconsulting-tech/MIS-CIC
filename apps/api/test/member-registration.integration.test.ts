@@ -40,7 +40,6 @@ const app = createApp({
       turnstile: {
         siteKey: "0xfixture",
         verify: () => challenge(),
-        checkSecret: async () => true,
       },
       now: () => clock,
       newId: uuidV7,

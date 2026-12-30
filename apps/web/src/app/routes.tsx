@@ -115,6 +115,10 @@ export const routes: RouteObject[] = [
         children: [{ path: "member", element: <MembersPage /> }],
       },
       {
+        element: <RequirePermission permission="registration.manage" scope="all" />,
+        children: [{ path: "member/pendaftaran", element: <MembersPage /> }],
+      },
+      {
         element: <RequirePermission permission="projects.read" scope="all" />,
         children: [{ path: "proyek/:id?", element: <ProjectsPage /> }],
       },

@@ -1,3 +1,4 @@
+import type { TurnstileAction } from "@cic/contracts";
 import { useEffect, useRef, useState } from "react";
 
 type Widget = {
@@ -46,12 +47,18 @@ function loadWidget(): Promise<Widget> {
   return loading;
 }
 
+/** Halamannya harus diizinkan memuat Turnstile di `public/_headers`. */
 export function TurnstileWidget({
   sitekey,
+  action,
+  misconfigured,
   onToken,
   onRetry,
 }: {
   sitekey: string;
+  action: TurnstileAction;
+  /** Pesan bila site key atau alamatnya salah diatur; mencoba lagi tidak menolong. */
+  misconfigured: string;
   onToken: (token: string) => void;
   onRetry: () => void;
 }) {
@@ -71,7 +78,7 @@ export function TurnstileWidget({
         if (!active || !container.current) return;
         const id = api.render(container.current, {
           sitekey,
-          action: "member-registration",
+          action,
           size: "compact",
           callback: (token) => {
             if (active) onToken(token);
@@ -88,15 +95,14 @@ export function TurnstileWidget({
       active = false;
       remove?.();
     };
-  }, [onToken, sitekey]);
+  }, [action, onToken, sitekey]);
 
   return (
     <div>
       <div ref={container} />
       {failure === "settings" && (
         <p role="alert" className="text-danger">
-          Pendaftaran belum bisa dipakai karena pengaturan pemeriksaan keamanannya bermasalah.
-          Hubungi pihak yang mengundang Anda.
+          {misconfigured}
         </p>
       )}
       {failure === "temporary" && (

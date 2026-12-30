@@ -32,6 +32,8 @@ const READY = {
   TURNSTILE_SECRET: "rahasia-uji",
   MEMBER_REGISTRATION_APPROVED: "true",
 };
+/** Secret milik widget lain: dikenal Cloudflare, tetapi bukan pasangan site key ini. */
+const OTHER_WIDGET = "secret-widget-lain";
 /** Pengaturan yang belum lengkap atau tertukar. Semuanya harus menutup gerbang. */
 const INCOMPLETE: [string, Partial<typeof READY>][] = [
   ["tanpa site key", { MEMBER_TURNSTILE_SITE_KEY: "" }],
@@ -87,7 +89,12 @@ const policy = async (settings?: Settings) =>
       await request(asAdmin, ["GET", POLICY], settings)
     ).json<{ data: { version: number; isOpen: boolean; allowedConsentVersions: string[] } }>()
   ).data;
-const openGate = async (settings?: Settings, consentVersion = VERSION) =>
+/** `pass` adalah token widget tiruan: tujuan dan alamat tempat challenge-nya diselesaikan. */
+const openGate = async (
+  settings?: Settings,
+  consentVersion = VERSION,
+  pass: string | null = `registration-gate-open@${settings?.host ?? HOST}`,
+) =>
   request(
     asAdmin,
     ["PUT", POLICY],
@@ -97,6 +104,7 @@ const openGate = async (settings?: Settings, consentVersion = VERSION) =>
       isOpen: true,
       version: (await policy(settings)).version,
       consentVersion,
+      ...(pass !== null && { turnstileToken: pass }),
     },
   );
 async function google(settings?: Settings) {
@@ -167,17 +175,19 @@ beforeEach(async () => {
     hostedDomain: null,
   };
   turnstile = { success: true, hostname: HOST, action: "member-registration" };
-  // Seperti Siteverify: secret yang tidak dikenal ditolak, dan token yang bukan dari widget salah.
+  // Seperti Siteverify: secret yang tidak dikenal dijawab 400, dan token milik widget lain salah.
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (_url: string, init: { body: URLSearchParams }) => {
+    vi.fn(async (_url: string, { body }: { body: URLSearchParams }) => {
       const error = (code: string, status = 200) =>
         Response.json({ success: false, "error-codes": [code] }, { status });
-      if (init.body.get("secret") !== READY.TURNSTILE_SECRET)
+      const secret = body.get("secret") ?? "";
+      if (![READY.TURNSTILE_SECRET, OTHER_WIDGET].includes(secret))
         return error("invalid-input-secret", 400);
-      return init.body.get("response") === "token"
-        ? Response.json(turnstile)
-        : error("invalid-input-response");
+      const token = body.get("response") ?? "";
+      const [action, hostname] = token.split("@");
+      if (secret === OTHER_WIDGET || token === "rusak") return error("invalid-input-response");
+      return Response.json(token === "token" ? turnstile : { success: true, action, hostname });
     }),
   );
 });
@@ -302,23 +312,70 @@ describe("development", () => {
     expect((await request(asVisitor, ["GET", "/api/v1/me"], READY, left)).status).toBe(401);
   });
 
-  it("secret yang ditolak Cloudflare tidak bisa membuka pendaftaran", async () => {
-    const swapped = {
-      ...READY,
-      MEMBER_TURNSTILE_SITE_KEY: READY.TURNSTILE_SECRET,
-      TURNSTILE_SECRET: SITE_KEY,
-    };
-    for (const settings of [
-      { ...READY, TURNSTILE_SECRET: " " },
-      { ...READY, TURNSTILE_SECRET: "kedaluwarsa" },
-      swapped,
-    ]) {
-      expect((await openGate(settings)).status).toBe(502);
-      expect((await policy(settings)).isOpen).toBe(false);
-    }
+  it.each([
+    ["tanpa challenge", READY, null, 400],
+    ["token rusak", READY, "rusak", 403],
+    ["token pendaftaran Member", READY, `member-registration@${HOST}`, 403],
+    ["token dari alamat production", READY, `registration-gate-open@${PRODUCTION}`, 403],
+    ["secret pasangan widget lain", { ...READY, TURNSTILE_SECRET: OTHER_WIDGET }, undefined, 403],
+    ["secret tidak dikenal", { ...READY, TURNSTILE_SECRET: "kedaluwarsa" }, undefined, 502],
+    ["secret berisi spasi", { ...READY, TURNSTILE_SECRET: " " }, undefined, 502],
+    [
+      "site key dan secret tertukar",
+      { ...READY, MEMBER_TURNSTILE_SITE_KEY: READY.TURNSTILE_SECRET, TURNSTILE_SECRET: SITE_KEY },
+      undefined,
+      502,
+    ],
+  ])("membuka dengan %s ditolak, dan tidak ada yang berubah", async (_, settings, pass, status) => {
+    const before = await policy(settings);
+    expect((await openGate(settings, VERSION, pass)).status).toBe(status);
+    expect(await policy(settings)).toEqual(before);
+    expect(before.isOpen).toBe(false);
+    expect(
+      await env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'member.registration_changed'",
+      ).first("n"),
+    ).toBe(0);
+  });
+
+  it("hasil kunci uji Cloudflare tidak membuka pendaftaran", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      Response.json({
+        success: true,
+        hostname: HOST,
+        action: "registration-gate-open",
+        metadata: { result_with_testing_key: true },
+      }),
+    );
+    expect((await openGate()).status).toBe(403);
+    expect((await policy()).isOpen).toBe(false);
+  });
+
+  it("Cloudflare tidak menjawab: membuka gagal, menutup tetap berhasil", async () => {
+    await openGate();
     vi.mocked(fetch).mockRejectedValue(new Error("putus"));
+    const close = async (settings: Settings) =>
+      request(
+        asAdmin,
+        ["PUT", POLICY],
+        settings,
+        {},
+        {
+          isOpen: false,
+          version: (await policy(settings)).version,
+        },
+      );
+    // Juga saat kedua kunci sudah dihapus dari Worker.
+    expect((await close({ MEMBER_REGISTRATION_APPROVED: "true" })).status).toBe(200);
     expect((await openGate()).status).toBe(502);
     expect((await policy()).isOpen).toBe(false);
+  });
+
+  it("token pembukaan gerbang tidak bisa dipakai mendaftar", async () => {
+    await openGate();
+    const saved = await submit({ turnstileToken: `registration-gate-open@${HOST}` });
+    expect(saved.status).toBe(403);
+    expect(await accounts()).toEqual([]);
   });
 
   it("secret yang rusak sesudah dibuka: kiriman ditolak tanpa akun, dengan pesan layanan", async () => {
@@ -373,7 +430,7 @@ describe("teks uji tidak berlaku di luar development", () => {
     );
     expect(saved.status).toBe(403);
     expect(await accounts()).toEqual([]);
-    // Hanya pemeriksaan secret saat development dibuka; production tidak pernah bertanya.
+    // Hanya challenge saat development dibuka; production tidak pernah bertanya.
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 });

@@ -5,6 +5,8 @@ import {
   memberNameSchema,
   type PublicRegistration,
   type RegisterMember,
+  TURNSTILE_ACTIONS,
+  type TurnstileAction,
 } from "@cic/contracts";
 import type { Actor } from "../../../kernel/actor";
 import {
@@ -81,8 +83,7 @@ type Dependencies = {
   /** Null bila site key atau secret belum lengkap; pendaftaran lalu tertutup. */
   turnstile: {
     siteKey: string;
-    verify: (token: string) => Promise<boolean>;
-    checkSecret: () => Promise<boolean>;
+    verify: (token: string, action: TurnstileAction) => Promise<boolean>;
   } | null;
   approved: boolean;
   now: () => number;
@@ -103,11 +104,17 @@ export function createMemberRegistration(deps: Dependencies) {
     if (actor.permissions.get("registration.manage") !== "all")
       throw new ForbiddenError("Anda tidak punya izin mengelola pendaftaran.");
   };
+  const assertPassed = async (token: string, action: TurnstileAction) => {
+    const accepted = await turnstile?.verify(token, action).catch(() => {
+      throw new ExternalServiceError("Pemeriksaan keamanan tidak tersedia. Coba lagi.");
+    });
+    if (!accepted) throw new ForbiddenError("Pemeriksaan keamanan tidak berhasil. Coba lagi.");
+  };
   const policyOf = async () => {
     if (!deps.approved || !turnstile || deps.consents.length === 0) return null;
     const policy = await store.policy();
     const consent = deps.consents.find(({ version }) => version === policy.consentVersion);
-    return policy.isOpen && consent ? { policy, consent, turnstile } : null;
+    return policy.isOpen && consent ? { policy, consent, siteKey: turnstile.siteKey } : null;
   };
   /** Mengapa orang ini tidak mendapat bukti pendaftaran, sebelum database ditanya. */
   const blocked = (settings: unknown, profile: GoogleProfile): MemberDoorFailure | null => {
@@ -125,7 +132,11 @@ export function createMemberRegistration(deps: Dependencies) {
   return {
     async readPolicy(actor: Actor) {
       assertCanManage(actor);
-      return { ...(await store.policy()), allowedConsentVersions: allowedConsentVersions() };
+      return {
+        ...(await store.policy()),
+        allowedConsentVersions: allowedConsentVersions(),
+        turnstileSiteKey: turnstile?.siteKey ?? null,
+      };
     },
 
     async changePolicy(actor: Actor, input: ChangeRegistrationPolicy) {
@@ -136,10 +147,8 @@ export function createMemberRegistration(deps: Dependencies) {
         throw new ForbiddenError(
           "Pendaftaran belum bisa dibuka tanpa persetujuan resmi dan Turnstile.",
         );
-      if (input.isOpen && !(await turnstile?.checkSecret()))
-        throw new ExternalServiceError(
-          "Pendaftaran belum dibuka: secret Turnstile ditolak, atau Cloudflare tidak menjawab.",
-        );
+      // Challenge sungguhan membuktikan widget dan secret-nya berpasangan di alamat ini.
+      if (input.isOpen) await assertPassed(input.turnstileToken, TURNSTILE_ACTIONS.openGate);
       const consentVersion = input.isOpen ? input.consentVersion : current.consentVersion;
       const next = { isOpen: input.isOpen, consentVersion, version: current.version + 1 };
       await store.changePolicy(actor, next, current.version, now());
@@ -199,7 +208,7 @@ export function createMemberRegistration(deps: Dependencies) {
             email: proof.email,
             googleName: proof.googleName,
             consent: settings.consent,
-            turnstileSiteKey: settings.turnstile.siteKey,
+            turnstileSiteKey: settings.siteKey,
           },
         },
       };
@@ -220,13 +229,7 @@ export function createMemberRegistration(deps: Dependencies) {
 
       const identity = { ...proof, sub: proof.sub, email: proof.email };
       return async (fields: RegisterMember) => {
-        let accepted: boolean;
-        try {
-          accepted = await settings.turnstile.verify(fields.turnstileToken);
-        } catch {
-          throw new ExternalServiceError("Pemeriksaan keamanan tidak tersedia. Coba lagi.");
-        }
-        if (!accepted) throw new ForbiddenError("Pemeriksaan keamanan tidak berhasil. Coba lagi.");
+        await assertPassed(fields.turnstileToken, TURNSTILE_ACTIONS.signUp);
         if (fields.consentVersion !== settings.consent.version)
           throw new ConflictError("Teks persetujuan sudah berubah. Baca dan setujui kembali.");
         if (identity.googleName && fields.name !== undefined)

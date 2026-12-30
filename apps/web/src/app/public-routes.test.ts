@@ -24,5 +24,5 @@ it("tautan pendaftaran lama dipindah server ke halaman yang mengizinkan Turnstil
       ? [headers.slice(0, index).findLast((earlier) => earlier.startsWith("/"))]
       : [],
   );
-  expect(withTurnstile).toEqual(["/portal/masuk"]);
+  expect(withTurnstile).toEqual(["/portal/masuk", "/app/member/pendaftaran"]);
 });

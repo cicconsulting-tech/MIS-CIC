@@ -33,7 +33,6 @@ const app = createApp({
       turnstile: {
         siteKey: "0xfixture",
         verify: async () => true,
-        checkSecret: async () => true,
       },
       now: () => Date.now(),
       newId: uuidV7,

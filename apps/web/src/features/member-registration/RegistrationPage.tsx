@@ -5,6 +5,7 @@ import {
   type PublicRegistration,
   publicRegistrationResponseSchema,
   registerMemberResponseSchema,
+  TURNSTILE_ACTIONS,
 } from "@cic/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
@@ -13,11 +14,11 @@ import { Button } from "@/components/atoms/Button";
 import { ErrorNotice } from "@/components/molecules/ErrorNotice";
 import { GoogleSignInButton } from "@/components/molecules/GoogleSignInButton";
 import { LoginTabs } from "@/components/molecules/LoginTabs";
+import { TurnstileWidget } from "@/components/molecules/TurnstileWidget";
 import { AuthLayout } from "@/components/templates/AuthLayout";
 import { ApiError, apiGetUnbound, apiSend, authGet, authPost } from "@/lib/api-client";
 import { cameFromTab, loginDoors, loginTabs } from "@/lib/login-doors";
 import { memberPanel } from "./content";
-import { TurnstileWidget } from "./TurnstileWidget";
 
 type Form = NonNullable<Extract<PublicRegistration, { isOpen: true }>["form"]>;
 const registrationKey = ["public-member-registration"];
@@ -99,6 +100,8 @@ function JoinMemberForm({
       <TurnstileWidget
         key={challenge}
         sitekey={form.turnstileSiteKey}
+        action={TURNSTILE_ACTIONS.signUp}
+        misconfigured="Pendaftaran belum bisa dipakai karena pengaturan pemeriksaan keamanannya bermasalah. Hubungi pihak yang mengundang Anda."
         onToken={setToken}
         onRetry={() => setChallenge((value) => value + 1)}
       />

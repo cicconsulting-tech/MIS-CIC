@@ -39,11 +39,8 @@ export type LandingStep = { title: string; detail?: string | undefined };
 export type ServiceAccent = "brand" | "accent" | "ink";
 export type LandingService = {
   title: string;
-  points: readonly string[];
   icon: LucideIcon;
   accent: ServiceAccent;
-  badge?: string | undefined;
-  action?: LandingLink | undefined;
 };
 
 export type LandingQuote = { text: string; source: string };

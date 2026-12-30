@@ -328,7 +328,7 @@ Aturan isi dan pembagian file: [SPRINT_LP_01](../06-planning/SPRINT_LP_01.md). `
 | `HeroSection` (`StatCard`) | Judul dengan penutup bergradien, logo resmi, tiga kartu angka | Tanpa kartu angka |
 | `TrustedPartners` | Pita mitra | Tidak tampil |
 | `AboutSection` (`JourneyTimeline`) | Tentang, keunggulan, alur bernomor dari `journey.steps` | Tanpa keunggulan dan rincian tahap |
-| `ServicesSection` (`ServiceCard`) | Kartu layanan dengan ikon dan aksen | Butir dari teks lama; tanpa label dan tombol |
+| `ServicesSection` (`ServiceCard`) | Kartu layanan dengan ikon dan aksen | Delapan nama layanan dari pemilik proyek (31 Desember 2026); tanpa deskripsi sampai teks resminya ada |
 | `ImpactSection` | Kartu angka, kutipan, catatan | Tidak tampil |
 | `ConsultantSection` (`ConsultantMap`, `ConsultantCard`) | Peta yang bisa dipilih, ranking, filter keahlian dan provinsi, paling banyak delapan kartu | Tidak tampil (Q-04) |
 | `ContactSection` (`ContactDetails`) | Panel ajakan; kartu kontak dan media sosial | Keterangan "belum dibuka" dan semua kontak resmi |

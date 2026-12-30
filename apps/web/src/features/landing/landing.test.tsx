@@ -32,7 +32,7 @@ describe("landing page publik", () => {
     ).toEqual(["Tentang CORe ISEC", "Layanan kami", "Siap menata bisnis Anda?"]);
   });
 
-  it("menampilkan alur lima langkah dan tiga layanan", () => {
+  it("menampilkan alur lima langkah dan delapan layanan sesuai urutan, tanpa deskripsi", () => {
     page();
     const steps = within(screen.getByRole("list", { name: "Alur layanan" })).getAllByRole(
       "listitem",
@@ -44,11 +44,21 @@ describe("landing page publik", () => {
       "04Presentasi hasil",
       "05Pendampingan",
     ]);
+    // Seluruh isi kartunya, bukan judulnya saja: deskripsi resmi belum tersedia.
     expect(
       within(screen.getByRole("list", { name: "Layanan" }))
-        .getAllByRole("heading", { level: 3 })
-        .map((h) => h.textContent),
-    ).toEqual(["Initial Business Check", "Pre-Assessment", "Pendampingan"]);
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "Assessment Kesyar'ian Bisnis",
+      "Shariah Corporate Re-Modeling",
+      "Pre-Assessment Business Syariah",
+      "Offline Business Diagnostic Visit",
+      "Opening & Stabilization Program",
+      "Penataan Sistem Bisnis & Pendampingan Eksekusi",
+      "SBMC Kaffah Conversion (30 Hari)",
+      "Review & Redrafting Akad Syariah",
+    ]);
   });
 
   it("setiap link menuju bagian yang ada di halaman atau halaman masuk yang sudah ada", () => {

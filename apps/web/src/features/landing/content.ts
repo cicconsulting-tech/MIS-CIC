@@ -1,4 +1,13 @@
-import { ClipboardCheck, FileCheck, Handshake } from "lucide-react";
+import {
+  Building2,
+  ClipboardCheck,
+  FilePen,
+  FileSearch,
+  MapPinned,
+  RefreshCw,
+  Store,
+  Workflow,
+} from "lucide-react";
 import { publicContact } from "./contact";
 import type { LandingContent } from "./landing.types";
 import { publicStatistics } from "./statistics";
@@ -46,30 +55,16 @@ export const landingContent: LandingContent = {
   services: {
     eyebrow: "LAYANAN",
     title: "Layanan kami",
+    // Nama dan urutan dari pemilik proyek (31 Desember 2026). Deskripsi resminya belum ada.
     items: [
-      {
-        title: "Initial Business Check",
-        icon: ClipboardCheck,
-        accent: "brand",
-        points: [
-          "Pemeriksaan awal kondisi usaha",
-          "Keuangan dan SDM",
-          "Operasional",
-          "Kepatuhan syariah",
-        ],
-      },
-      {
-        title: "Pre-Assessment",
-        icon: FileCheck,
-        accent: "accent",
-        points: ["Penilaian mendalam sebelum pendampingan", "Rekomendasi prioritas"],
-      },
-      {
-        title: "Pendampingan",
-        icon: Handshake,
-        accent: "ink",
-        points: ["Penerapan rekomendasi sampai berjalan", "Follow up rutin"],
-      },
+      { title: "Assessment Kesyar'ian Bisnis", icon: ClipboardCheck, accent: "brand" },
+      { title: "Shariah Corporate Re-Modeling", icon: Building2, accent: "accent" },
+      { title: "Pre-Assessment Business Syariah", icon: FileSearch, accent: "ink" },
+      { title: "Offline Business Diagnostic Visit", icon: MapPinned, accent: "brand" },
+      { title: "Opening & Stabilization Program", icon: Store, accent: "accent" },
+      { title: "Penataan Sistem Bisnis & Pendampingan Eksekusi", icon: Workflow, accent: "ink" },
+      { title: "SBMC Kaffah Conversion (30 Hari)", icon: RefreshCw, accent: "brand" },
+      { title: "Review & Redrafting Akad Syariah", icon: FilePen, accent: "accent" },
     ],
   },
   statistics: publicStatistics,

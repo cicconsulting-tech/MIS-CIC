@@ -10,7 +10,7 @@ export function ServicesSection({ items, ...heading }: LandingContent["services"
         <SectionHeading id="layanan-title" {...heading} />
         <ul
           aria-label="Layanan"
-          className="mt-10 grid gap-6 min-[661px]:grid-cols-2 wide:grid-cols-3"
+          className="mt-10 grid gap-3 min-[661px]:grid-cols-2 min-[661px]:auto-rows-fr min-[661px]:gap-5 wide:grid-cols-4"
         >
           {items.map((service) => (
             <ServiceCard key={service.title} {...service} />

@@ -12,10 +12,15 @@ import { assertWritable } from "../domain/fields";
 import { type ClientImportReferences, checkClientImportRow } from "./client-import-check";
 import type { NewClient } from "./ports";
 
+export type KnownClient = { id: string; businessName: string };
+
 export type ClientImportEntry = NewClient & {
   filled: string[];
-  /** Klien dengan nomor WA yang sama sebelum baris ini, termasuk baris sebelumnya di potongan. */
-  samePhoneBefore: number;
+  /**
+   * Semua klien dengan nomor WA yang sama saat baris ini diperiksa, termasuk baris sebelumnya di
+   * potongan. Keputusan duplikat diambil dari daftar ini, jadi harus masih sama saat disimpan.
+   */
+  samePhoneBefore: readonly KnownClient[];
 };
 
 export interface ClientImportStore extends ImportStore<ClientImportEntry> {
@@ -60,23 +65,26 @@ export function createImportClients({ store, newId, now }: Dependencies) {
       check: async (rows) => {
         const references = await store.loadImportReferences(rows);
         const earlier = new Map<string, Set<string>>();
-        const samePhone = new Map<string, number>();
-        for (const { phoneE164 } of references.samePhone)
-          samePhone.set(phoneE164, (samePhone.get(phoneE164) ?? 0) + 1);
+        const samePhone = new Map<string, readonly KnownClient[]>();
+        const remember = (phoneE164: string, { id, businessName }: KnownClient) =>
+          samePhone.set(phoneE164, [...(samePhone.get(phoneE164) ?? []), { id, businessName }]);
+        for (const known of references.samePhone) remember(known.phoneE164, known);
         return rows.map((row) => {
           const { result, details, inUse } = checkClientImportRow(row, references, earlier);
-          const samePhoneBefore = samePhone.get(row.ownerPhoneE164) ?? 0;
-          if (details) samePhone.set(row.ownerPhoneE164, samePhoneBefore + 1);
+          if (!details) return { result, inUse, entry: null };
+          const samePhoneBefore = samePhone.get(row.ownerPhoneE164) ?? [];
+          const started = startClient(details, {
+            clientId: newId(),
+            entryId: newId(),
+            createdBy: actor.userId,
+            now: now(),
+          });
+          remember(row.ownerPhoneE164, started.client);
           return {
             result,
             inUse,
-            entry: details && {
-              ...startClient(details, {
-                clientId: newId(),
-                entryId: newId(),
-                createdBy: actor.userId,
-                now: now(),
-              }),
+            entry: {
+              ...started,
               filled: IMPORTED_FIELDS.filter((field) => details[field] !== null),
               samePhoneBefore,
             },

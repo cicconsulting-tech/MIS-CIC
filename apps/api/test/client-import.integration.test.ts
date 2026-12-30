@@ -22,6 +22,8 @@ import {
   type Role,
   read,
   request,
+  rowOf,
+  updated,
 } from "./client-api";
 
 let phone = 0;
@@ -198,8 +200,8 @@ describe("impor klien", () => {
     ]);
   });
 
-  /** Orang kedua selesai menyimpan tepat di antara pemeriksaan dan penyimpanan orang pertama. */
-  async function race(mine: ClientImportRow[], theirs: ClientImportRow[]) {
+  /** `rival` selesai tepat di antara pemeriksaan dan penyimpanan impor ini. */
+  async function raceWith(mine: ClientImportRow[], rival: () => Promise<unknown>) {
     const actor: Actor = {
       userId: "operations",
       name: "Operasional",
@@ -212,9 +214,7 @@ describe("impor klien", () => {
     const store = new D1ClientImportStore(env.DB, new D1ClientWriter(env.DB));
     const save = store.createMany.bind(store);
     vi.spyOn(store, "createMany").mockImplementationOnce(async (...input) => {
-      expect(new Set(statuses(await send(theirs, { role: "super-admin" })))).toEqual(
-        new Set(["imported"]),
-      );
+      await rival();
       return save(...input);
     });
     const run = createImportClients({ store, newId: () => crypto.randomUUID(), now: () => 1 });
@@ -225,6 +225,12 @@ describe("impor klien", () => {
     );
     return { outcome, added: Number((await count())?.clients) - before };
   }
+  const race = (mine: ClientImportRow[], theirs: ClientImportRow[]) =>
+    raceWith(mine, async () => {
+      expect(new Set(statuses(await send(theirs, { role: "super-admin" })))).toEqual(
+        new Set(["imported"]),
+      );
+    });
 
   it("dua orang mengimpor berkas yang sama bersamaan tidak menghasilkan klien ganda", async () => {
     const rows = [row({ businessName: "Berebut" }), row({ allowSamePhone: true })];
@@ -253,6 +259,76 @@ describe("impor klien", () => {
     expect(outcome).toBeInstanceOf(StaleVersionError);
     expect(added).toBe(1);
     expect(statuses(await send([make("Usaha A")]))).toEqual(["imported"]);
+  });
+
+  describe("klien yang ada disunting lewat formulir di tengah impor", () => {
+    const client = async (businessName: string, ownerPhoneE164: string) =>
+      (await created("operations", basic({ businessName, ownerPhoneE164, confirmSamePhone: true })))
+        .id;
+    const shared = (businessName: string, ownerPhoneE164: string) =>
+      row({ businessName, ownerPhoneE164, allowSamePhone: true });
+
+    it.each([
+      ["persis sama", "Toko Maju"],
+      ["berbeda spasi dan huruf besar", "TOKO   maju"],
+    ])("namanya menjadi nama di berkas, %s: tidak ada klien ganda", async (_, renamed) => {
+      const phoneE164 = nextPhone();
+      const id = await client("Nama Lama", phoneE164);
+      const result = await raceWith([shared("Toko Maju", phoneE164)], () =>
+        updated("super-admin", id, { businessName: renamed }),
+      );
+      expect(result).toEqual({ outcome: ["exists"], added: 0 });
+      expect((await rowOf(id)).business_name).toBe(renamed);
+    });
+
+    it("bentrok di baris terakhir membatalkan seluruh potongan", async () => {
+      const phoneE164 = nextPhone();
+      const id = await client("Nama Lama", phoneE164);
+      const before = await count();
+      const { outcome } = await raceWith(
+        [row(), shared("Usaha Lain", phoneE164), shared("Toko Maju", phoneE164)],
+        () => updated("super-admin", id, { businessName: "Toko Maju" }),
+      );
+      expect(outcome).toEqual(["ready", "ready", "exists"]);
+      expect(await count()).toEqual(before);
+    });
+
+    it("dua klien bertukar nomor WA, jumlahnya tetap: tidak ada klien ganda", async () => {
+      const [phoneE164, other] = [nextPhone(), nextPhone()];
+      const leaving = await client("Nama Lama", phoneE164);
+      const arriving = await client("Toko Maju", other);
+      const result = await raceWith([shared("Toko Maju", phoneE164)], async () => {
+        await updated("super-admin", leaving, { ownerPhoneE164: nextPhone() });
+        await updated("super-admin", arriving, { ownerPhoneE164: phoneE164 });
+      });
+      expect(result).toEqual({ outcome: ["exists"], added: 0 });
+    });
+
+    it("namanya menjadi usaha lain: ditolak dulu, lalu masuk saat dikirim ulang", async () => {
+      const phoneE164 = nextPhone();
+      const id = await client("Nama Lama", phoneE164);
+      const mine = shared("Toko Maju", phoneE164);
+      const { outcome, added } = await raceWith([mine], () =>
+        updated("super-admin", id, { businessName: "Nama Baru" }),
+      );
+      expect(outcome).toBeInstanceOf(StaleVersionError);
+      expect(added).toBe(0);
+      expect(statuses(await send([mine]))).toEqual(["imported"]);
+      expect(statuses(await send([mine]))).toEqual(["exists"]);
+    });
+
+    it("isian selain identitas tidak menahan impor dan tidak tertimpa", async () => {
+      const phoneE164 = nextPhone();
+      const id = await client("Nama Lama", phoneE164);
+      const result = await raceWith([shared("Toko Maju", phoneE164)], () =>
+        updated("super-admin", id, { ownerName: "Pemilik Disunting" }),
+      );
+      expect(result).toEqual({ outcome: ["imported"], added: 1 });
+      expect(await rowOf(id)).toMatchObject({
+        business_name: "Nama Lama",
+        owner_name: "Pemilik Disunting",
+      });
+    });
   });
 
   it("beberapa usaha dengan WA yang sama di satu potongan tetap masuk semua", async () => {

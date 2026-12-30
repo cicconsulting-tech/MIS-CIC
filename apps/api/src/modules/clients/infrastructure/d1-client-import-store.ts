@@ -19,11 +19,17 @@ const list = (values: Iterable<string | null>) =>
 
 /**
  * Nomor WA klien sengaja tidak unik, jadi database tidak menolak klien ganda. Batch hanya berjalan bila
- * klien dengan nomor itu masih sebanyak saat diperiksa. Nama usaha sengaja tidak dibandingkan di sini:
- * SQL dan `sameName` menormalkan spasi dan huruf secara berbeda, jadi satu-satunya pembandingnya ada
- * di pemeriksaan, yang diulang bila syarat ini gagal.
+ * klien dengan nomor itu masih persis yang diperiksa: ID dan nama usahanya sama, tanpa yang datang atau
+ * pergi. Jumlah saja tidak cukup, karena nama bisa disunting dan klien bisa bertukar nomor. Namanya
+ * dibandingkan apa adanya; hanya `sameName` yang memutuskan apakah dua nama dianggap sama, saat
+ * pemeriksaan diulang sesudah syarat ini gagal.
  */
-const UNCHANGED = "(SELECT COUNT(*) FROM clients known WHERE known.owner_phone_e164 = ?) = ?";
+const UNCHANGED = `(SELECT COUNT(*) FROM clients known WHERE known.owner_phone_e164 = ?) = json_array_length(?)
+  AND NOT EXISTS (
+    SELECT 1 FROM json_each(?) seen WHERE NOT EXISTS (
+      SELECT 1 FROM clients known
+      WHERE known.id = json_extract(seen.value, '$.id') AND known.owner_phone_e164 = ?
+        AND known.business_name = json_extract(seen.value, '$.businessName')))`;
 
 export class D1ClientImportStore implements ClientImportStore {
   constructor(
@@ -53,7 +59,7 @@ export class D1ClientImportStore implements ClientImportStore {
         .bind(list(rows.map((row) => row.cityCode))),
       this.db
         .prepare(
-          `SELECT owner_phone_e164, code, business_name, archived_at IS NOT NULL AS archived
+          `SELECT id, owner_phone_e164, code, business_name, archived_at IS NOT NULL AS archived
            FROM clients WHERE owner_phone_e164 IN (SELECT value FROM json_each(?))
            ORDER BY archived_at IS NOT NULL, created_at, id LIMIT 500`,
         )
@@ -71,6 +77,7 @@ export class D1ClientImportStore implements ClientImportStore {
       sources: lookup(sources),
       cities: new Set((cities?.results ?? []).map((row) => String(row.code))),
       samePhone: (clients?.results ?? []).map((row) => ({
+        id: String(row.id),
         phoneE164: String(row.owner_phone_e164),
         code: String(row.code),
         businessName: String(row.business_name),
@@ -97,9 +104,11 @@ export class D1ClientImportStore implements ClientImportStore {
   ): Promise<string[]> {
     const work = new D1UnitOfWork(this.db);
     for (const { filled, samePhoneBefore, ...input } of entries) {
+      const phone = input.client.ownerPhoneE164;
+      const seen = JSON.stringify(samePhoneBefore);
       this.clients.addCreate(work, input, filled, actor, {
         sql: UNCHANGED,
-        args: [input.client.ownerPhoneE164, samePhoneBefore],
+        args: [phone, seen, seen, phone],
       });
     }
     work.add(

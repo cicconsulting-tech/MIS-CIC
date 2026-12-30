@@ -603,6 +603,8 @@ test("pemasangan development: sakelar, pemeriksaan tujuan, migration, lalu aplik
     "      - run: node scripts/check-target.mjs development",
     "      - run: pnpm install --frozen-lockfile",
     "      - run: pnpm build --mode development-preview",
+    "        env:",
+    "          VITE_MEMBER_TURNSTILE_SITE_KEY: ${{ vars.MEMBER_TURNSTILE_SITE_KEY }}",
     "      - name: Pastikan izin dan klaim masih aktif",
     "        run: node scripts/deploy-permit.mjs development",
     ...STAGING_PERMIT,
@@ -622,6 +624,13 @@ test("pemasangan development: sakelar, pemeriksaan tujuan, migration, lalu aplik
     "        env:",
     "          APP_URL: ${{ vars.DEVELOPMENT_URL }}",
   ]);
+});
+
+test("production tidak pernah membawa widget Turnstile development", () => {
+  assert.doesNotMatch(
+    readFileSync(new URL("deploy-production.yml", WORKFLOWS), "utf8"),
+    /TURNSTILE/,
+  );
 });
 
 test("rilis production: diperiksa, diperiksa lagi, titik pemulihan, migration, aplikasi", () => {

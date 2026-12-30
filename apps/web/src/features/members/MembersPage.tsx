@@ -2,12 +2,14 @@ import type { FullMember } from "@cic/contracts";
 import { useState } from "react";
 import { Button } from "@/components/atoms/Button";
 import { PageHeader } from "@/components/molecules/PageHeader";
+import { useBulkOperation } from "@/lib/import/use-bulk-operation";
 import { useListParams } from "@/lib/list-params";
 import { useAuthorizationKey } from "@/session/private-data";
 import { useCan } from "@/session/session";
 import { useMembers } from "./api";
 import { MemberCreateDialog } from "./components/MemberCreateDialog";
 import { defaultFilters, MemberFilters } from "./components/MemberFilters";
+import { MemberImport } from "./components/MemberImport";
 import { MemberStatusDialog } from "./components/MemberStatusDialog";
 import { MemberTable } from "./components/MemberTable";
 import { RegistrationPolicyDialog } from "./components/RegistrationPolicyDialog";
@@ -20,6 +22,8 @@ export default function MembersPage() {
 function MembersScreen() {
   const can = useCan();
   const seesAll = can("members.contact.read", "all");
+  const importIsOpen = useBulkOperation("import");
+  const canImport = importIsOpen && can("members.manage", "all");
   const { params, update } = useListParams(defaultFilters);
   // Kata pencarian bisa berisi nama atau nomor telepon, jadi hanya di memori layar ini.
   const { q: _ignored, page, pageSize, status, province, sector } = params;
@@ -45,6 +49,7 @@ function MembersScreen() {
                 Pengaturan pendaftaran
               </Button>
             )}
+            {canImport && <MemberImport />}
             {can("members.manage", "all") && (
               <Button onClick={() => setDialog("create")}>Tambah Member</Button>
             )}

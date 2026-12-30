@@ -63,7 +63,9 @@ describe("gerbang impor dan ekspor massal", () => {
     "%s memakai gerbang %s, tertutup sebelum isian dan database dibaca",
     async (route, operation) => {
       const name = operation === "import" ? "Impor massal" : "Ekspor massal";
-      for (const environment of ["production", "PRODUCTION", "staging", "", undefined])
+      const closed = ["production", "PRODUCTION", "staging", "", undefined];
+      if (operation === "export") closed.push("development");
+      for (const environment of closed)
         for (const body of [{}, { dryRun: true, rows: [] }, { cursor: "x" }]) {
           const response = await call(route, environment, body);
           expect(response.status).toBe(403);
@@ -90,6 +92,11 @@ describe("gerbang impor dan ekspor massal", () => {
       }
     },
   );
+
+  it("development hanya membuka impor", () => {
+    expect(isBulkOpen("import", "development")).toBe(true);
+    expect(isBulkOpen("export", "development")).toBe(false);
+  });
 
   it("keduanya tertutup di production", () => {
     for (const operation of ["import", "export"] as const) {

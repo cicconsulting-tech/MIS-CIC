@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useLocation, useParams } from "react-router";
 import { Button } from "@/components/atoms/Button";
 import { PageHeader } from "@/components/molecules/PageHeader";
+import { useBulkOperation } from "@/lib/import/use-bulk-operation";
 import { useListParams } from "@/lib/list-params";
 import { useAccountNavigate, useAuthorizationKey, useRecoveryKey } from "@/session/private-data";
 import { useCan } from "@/session/session";
@@ -10,6 +11,7 @@ import { useClients } from "./api";
 import { ClientDetailPanel } from "./components/ClientDetail";
 import { ClientFilters, defaultFilters } from "./components/ClientFilters";
 import { type Added, ClientForm } from "./components/ClientForm";
+import { ClientImport } from "./components/ClientImport";
 import { ClientTable } from "./components/ClientTable";
 
 /** Rincian dibuka di atas daftar lewat `/app/klien/:id`, dengan saringan tetap di alamat. */
@@ -36,6 +38,9 @@ function ClientsScreen() {
   const seesOwner = can("clients.identity.read", "all");
   const seesFollowUps = can("clients.notes.read", "all");
   const canAdd = can("clients.manage", "all");
+  const importIsOpen = useBulkOperation("import");
+  // Sama dengan server (`assertImportsClients`): yang boleh mengimpor juga harus boleh mengekspor.
+  const canImport = importIsOpen && canAdd && seesOwner && can("clients.export", "all");
   const isFiltered =
     q !== "" ||
     Object.entries(defaultFilters).some(
@@ -50,10 +55,13 @@ function ClientsScreen() {
         description="Calon klien dan klien CORe ISEC."
         actions={
           canAdd && (
-            <Button onClick={() => setAdding(authorization)}>
-              <Plus aria-hidden="true" className="size-4" />
-              Klien
-            </Button>
+            <>
+              {canImport && authorization && <ClientImport key={`import ${authorization}`} />}
+              <Button onClick={() => setAdding(authorization)}>
+                <Plus aria-hidden="true" className="size-4" />
+                Klien
+              </Button>
+            </>
           )
         }
       />

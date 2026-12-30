@@ -41,7 +41,7 @@ function open(path = "/app/konsultan", permissions = MANAGER, extra: Replies = {
         Response.json({
           data: {
             status: "ok",
-            environment: "development",
+            environment: "local",
             version: "test",
             checks: { database: "ok" },
           },

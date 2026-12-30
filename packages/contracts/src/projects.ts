@@ -197,13 +197,23 @@ export const projectFormOptionsQuerySchema = z.strictObject({
   type: projectTypeSchema,
   q: optionSearch,
 });
+const clientOption = {
+  id: z.string(),
+  code: z.string(),
+  businessName: z.string(),
+  /** Terhubung dengan akun Member. Klien yang dimasukkan Tim Pusat tidak punya akun. */
+  hasMember: z.boolean(),
+};
+/** `notReady` masih berjalan tetapi belum Layak; ditampilkan supaya pengelola tahu sebabnya. */
 export const projectFormOptionsResponseSchema = z.object({
   data: z.strictObject({
-    clients: z.array(
-      z.strictObject({ id: z.string(), code: z.string(), businessName: z.string() }),
+    clients: z.array(z.strictObject(clientOption)),
+    notReady: z.array(
+      z.strictObject({ ...clientOption, reason: z.enum(["needs_data", "not_qualified"]) }),
     ),
   }),
 });
+export type ProjectClientOptions = z.infer<typeof projectFormOptionsResponseSchema>["data"];
 export const projectMemberOptionsQuerySchema = z
   .strictObject({
     role: projectRoleSchema,
@@ -218,9 +228,17 @@ export const projectMemberOptionsQuerySchema = z
     path: ["role"],
   });
 export type ProjectMemberOptionsQuery = z.infer<typeof projectMemberOptionsQuerySchema>;
-/** Tanpa WA, email, maupun catatan. */
-export const projectMemberOptionsResponseSchema = z.object({
+/** Tanpa WA, email, maupun catatan. `notReady` adalah konsultan yang belum bisa ditugaskan. */
+export const projectMemberOptionsResponseSchema = z.strictObject({
   data: z.array(
     z.strictObject({ userId: z.string(), name: z.string(), origin: projectMemberOriginSchema }),
   ),
+  notReady: z.array(
+    z.strictObject({
+      consultantId: z.string(),
+      name: z.string(),
+      reason: z.enum(["account_disabled", "role_missing", "unavailable"]),
+    }),
+  ),
 });
+export type ProjectMemberOptions = z.infer<typeof projectMemberOptionsResponseSchema>;

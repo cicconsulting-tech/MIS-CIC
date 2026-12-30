@@ -1,8 +1,10 @@
 import type {
   DelegableGroup,
   Page,
+  ProjectClientOptions,
   ProjectDetail,
   ProjectListQuery,
+  ProjectMemberOptions,
   ProjectMemberOptionsQuery,
   ProjectPage,
 } from "@cic/contracts";
@@ -20,10 +22,10 @@ export interface ProjectReader {
     viewer: Viewer,
     sees: { manages: boolean; delegates: boolean; at: number },
   ): Promise<ProjectDetail | null>;
-  listReadyClients(q: string): Promise<{ id: string; code: string; businessName: string }[]>;
-  listCandidates(query: ProjectMemberOptionsQuery): Promise<CandidateOption[]>;
+  /** Yang bisa dipilih, dan yang belum beserta sebabnya. */
+  listClientOptions(q: string): Promise<ProjectClientOptions>;
+  listCandidates(query: ProjectMemberOptionsQuery): Promise<ProjectMemberOptions>;
 }
-export type CandidateOption = { userId: string; name: string; origin: "central" | "regional" };
 export type { Page };
 
 export type NewProject = {

@@ -1,4 +1,8 @@
 import { env } from "cloudflare:workers";
+import {
+  projectFormOptionsResponseSchema,
+  projectMemberOptionsResponseSchema,
+} from "@cic/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { dateInWib } from "../src/modules/clients/domain/week";
 import {
@@ -10,6 +14,7 @@ import {
   requestRacing,
   rowOf,
   setArchived,
+  updated,
 } from "./client-api";
 import {
   createProject,
@@ -258,14 +263,33 @@ describe("pilihan formulir", () => {
   it("klien Layak tanpa kontak, dan konsultan bersedia tanpa kontak", async () => {
     const name = `Pilihan ${crypto.randomUUID()}`;
     const ready = await readyClient({ businessName: name });
-    await readyClient({ businessName: `${name} B`, qualification: "needs_data" });
+    const waiting = await readyClient({ businessName: `${name} B`, qualification: "needs_data" });
+    const rejected = await readyClient({
+      businessName: `${name} C`,
+      qualification: "not_qualified",
+    });
+    const archived = await readyClient({ businessName: `${name} D`, qualification: "needs_data" });
+    await sql("UPDATE clients SET archived_at = 1 WHERE id = ?", archived).run();
     const clients = await request(
       "operations",
       "GET",
       `/projects/form-options?type=assessment&q=${encodeURIComponent(name)}`,
     );
     expect(await clients.json()).toEqual({
-      data: { clients: [{ id: ready, code: expect.any(String), businessName: name }] },
+      data: {
+        clients: [{ id: ready, code: expect.any(String), businessName: name, hasMember: false }],
+        // Yang terarsip tidak disebut; yang lain disebut sebabnya.
+        notReady: [
+          [waiting, "B", "needs_data"],
+          [rejected, "C", "not_qualified"],
+        ].map(([id, suffix, reason]) => ({
+          id,
+          code: expect.any(String),
+          businessName: `${name} ${suffix}`,
+          hasMember: false,
+          reason,
+        })),
+      },
     });
     const people = async (role: string) =>
       (
@@ -281,6 +305,79 @@ describe("pilihan formulir", () => {
       "k3",
     ]);
     expect(await people("qa")).toEqual([{ userId: "qa", name: "Nama qa", origin: "central" }]);
+  });
+
+  it("konsultan yang belum bisa ditugaskan disebut sebabnya, tanpa kontak dan tanpa yang terarsip", async () => {
+    await sql("DELETE FROM user_roles WHERE user_id = 'k3'").run();
+    try {
+      const response = await request("operations", "GET", "/projects/member-options?role=lead");
+      const { notReady } = projectMemberOptionsResponseSchema.parse(await response.json());
+      expect(notReady).toEqual([
+        { consultantId: "profil-k-nonaktif", name: "Nama k-nonaktif", reason: "account_disabled" },
+        { consultantId: "profil-k3", name: "Nama k3", reason: "role_missing" },
+        { consultantId: "profil-sibuk", name: "Nama sibuk", reason: "unavailable" },
+      ]);
+      const search = await request(
+        "operations",
+        "GET",
+        "/projects/member-options?role=lead&q=sibuk",
+      );
+      expect(await search.json()).toMatchObject({
+        data: [],
+        notReady: [{ reason: "unavailable" }],
+      });
+      const qa = await request("operations", "GET", "/projects/member-options?role=qa");
+      expect(await qa.json()).toMatchObject({ notReady: [] });
+    } finally {
+      await sql(
+        "INSERT INTO user_roles (user_id, role_id, granted_at) VALUES ('k3', 'role-consultant', 0)",
+      ).run();
+    }
+  });
+
+  it("klien dari pengajuan Member: menunggu dinilai, lalu bisa menjadi proyek dengan timnya", async () => {
+    const client = await readyClient({ businessName: "Usaha Member", qualification: "needs_data" });
+    await env.DB.batch([
+      sql(
+        `INSERT INTO users (id, realm, email, email_normalized, full_name, created_at, updated_at)
+         VALUES ('pemilik', 'member', 'pemilik@contoh.test', 'pemilik@contoh.test', 'Pemilik', 0, 0)`,
+      ),
+      sql(
+        "INSERT INTO members (id, user_id, created_at, updated_at) VALUES ('member-pemilik', 'pemilik', 0, 0)",
+      ),
+      sql("UPDATE clients SET member_id = 'member-pemilik' WHERE id = ?", client),
+    ]);
+    const options = async () => {
+      const response = await request(
+        "operations",
+        "GET",
+        "/projects/form-options?type=assessment&q=Usaha%20Member",
+      );
+      return projectFormOptionsResponseSchema.parse(await response.json()).data;
+    };
+    expect(await options()).toMatchObject({
+      clients: [],
+      notReady: [{ id: client, hasMember: true, reason: "needs_data" }],
+    });
+    const body = {
+      members: [
+        { userId: "k2", role: "consultant" },
+        { userId: "qa", role: "qa" },
+      ],
+    };
+    expect((await post("operations", "", projectBody(client, body))).status).toBe(400);
+
+    await updated("operations", client, { qualification: "qualified" });
+    expect(await options()).toMatchObject({
+      clients: [{ id: client, hasMember: true }],
+      notReady: [],
+    });
+    const { id } = await createProject(client, body);
+    expect((await seats(id)).map(({ userId, role }) => [userId, role]).sort()).toEqual([
+      ["consultant", "lead"],
+      ["k2", "consultant"],
+      ["qa", "qa"],
+    ]);
   });
 
   it("menyaring konsultan menurut expertise dan wilayah tugas, bukan domisili", async () => {

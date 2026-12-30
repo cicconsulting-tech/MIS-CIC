@@ -36,7 +36,7 @@ const full = {
     operations: { dailyManager: null },
     financial: { revenueRange: named("r1", "Rp10-25 juta"), capitalSource: null },
     performance: { businessModel: null, operatingPhase: null },
-    system: { qualification: "needs_data", intakeSource: null, pic: null },
+    system: { qualification: "needs_data", intakeSource: null, pic: null, hasMember: false },
     notes: { lostReason: null },
     origin: {
       code: "CIC-C-0001",
@@ -448,5 +448,40 @@ describe("akun atau izin berganti", () => {
       await screen.findByText(/Akun yang masuk berubah, jadi tidak ada yang disimpan/),
     ).toBeTruthy();
     expect(router.state.location.pathname).toBe("/app/klien");
+  });
+});
+
+describe("proyek di rincian klien", () => {
+  const PROJECTS = ["projects.read", "projects.manage"];
+  const openDetail = async (permissions: string[], qualification: string, hasMember = false) => {
+    const data = {
+      ...full,
+      groups: { ...full.groups, system: { ...full.groups.system, qualification, hasMember } },
+    };
+    openApp("/app/klien/k1", replies(permissions, { "GET /api/v1/clients/k1": () => ok(data) }));
+    return within(await screen.findByRole("dialog"));
+  };
+
+  it("klien Layak bisa langsung dibuatkan proyek, dan akun Member-nya terlihat", async () => {
+    const panel = await openDetail([...OPERATIONS, ...PROJECTS], "qualified", true);
+    const create = await panel.findByRole("link", { name: "Buat proyek" });
+    expect(create.getAttribute("href")).toBe("/app/proyek?buat=CIC-C-0001");
+    expect(panel.getByRole("link", { name: "Lihat proyek klien ini" }).getAttribute("href")).toBe(
+      "/app/proyek?klien=k1",
+    );
+    expect(panel.getByText("Akun Member").nextSibling?.textContent).toBe("Terhubung");
+  });
+
+  it("yang belum dinilai dijelaskan langkahnya, tanpa tautan membuat", async () => {
+    const panel = await openDetail([...OPERATIONS, ...PROJECTS], "needs_data");
+    expect(await panel.findByText(/sesudah kelayakan klien ini diisi Layak/)).toBeTruthy();
+    expect(panel.queryByRole("link", { name: "Buat proyek" })).toBeNull();
+    expect(panel.getByText("Akun Member").nextSibling?.textContent).toBe("Tidak ada");
+  });
+
+  it("tanpa izin melihat semua proyek, bagiannya tidak ada", async () => {
+    const panel = await openDetail([...OPERATIONS, "projects.read:assigned"], "qualified");
+    await panel.findByText("Akun Member");
+    expect(panel.queryByRole("region", { name: "Proyek klien" })).toBeNull();
   });
 });

@@ -8,6 +8,7 @@ import {
   consultantFilterOptionsResponseSchema,
   createProjectResponseSchema,
   delegatedClientResponseSchema,
+  type ProjectClientOptions,
   type ProjectMemberOptionsQuery,
   projectDetailResponseSchema,
   projectFormOptionsResponseSchema,
@@ -18,6 +19,7 @@ import {
 } from "@cic/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent } from "react";
+import type { Choice } from "@/components/atoms/Select";
 import { apiGet, apiSend } from "@/lib/api-client";
 import {
   PRIVATE_DATA,
@@ -25,6 +27,13 @@ import {
   useGuardedWrite,
   usePrivateRead,
 } from "@/session/private-data";
+import { clientReasons, consultantReasons } from "./labels";
+
+/** Pilihan formulir. `notReady` tidak bisa dipilih; hanya menjelaskan sebabnya. */
+export type PickerOptions<Option extends Choice = Choice> = {
+  choices: Option[];
+  notReady: { key: string; label: string; reason: string; href: string }[];
+};
 
 const PROJECTS = ["projects"];
 const LIST = [...PROJECTS, "list"];
@@ -147,7 +156,12 @@ export function useDelegatedClient(projectId: string, onExpire: () => void) {
   return client;
 }
 
-/** Klien Layak yang masih berjalan. */
+export type ClientChoice = Choice & { code: string };
+type ClientOption = ProjectClientOptions["clients"][number];
+const clientLabel = ({ businessName, code, hasMember }: ClientOption) =>
+  `${businessName} (${code})${hasMember ? " · Member" : ""}`;
+
+/** Klien Layak yang masih berjalan, dan yang belum beserta sebabnya. */
 export function useProjectClients(q: string) {
   const authorization = useAuthorizationKey();
   const read = usePrivateRead();
@@ -162,11 +176,19 @@ export function useProjectClients(q: string) {
           { headers, signal },
         ),
       ),
-    select: ({ data }) =>
-      data.clients.map(({ id, code, businessName }) => ({
-        value: id,
-        label: `${businessName} (${code})`,
+    select: ({ data }): PickerOptions<ClientChoice> => ({
+      choices: data.clients.map((client) => ({
+        value: client.id,
+        label: clientLabel(client),
+        code: client.code,
       })),
+      notReady: data.notReady.map(({ reason, ...client }) => ({
+        key: client.id,
+        label: clientLabel(client),
+        reason: clientReasons[reason],
+        href: `/app/klien/${client.id}`,
+      })),
+    }),
     enabled: authorization !== null,
   });
 }
@@ -214,11 +236,18 @@ export function useProjectCandidates({ role, q, expertise = "", province = "" }:
           { headers, signal },
         ),
       ),
-    select: ({ data }) =>
-      data.map(({ userId, name, origin }) => ({
+    select: ({ data, notReady }): PickerOptions => ({
+      choices: data.map(({ userId, name, origin }) => ({
         value: userId,
         label: `${name} (${origin === "central" ? "Pusat" : "Daerah"})`,
       })),
+      notReady: notReady.map(({ consultantId, name, reason }) => ({
+        key: consultantId,
+        label: name,
+        reason: consultantReasons[reason],
+        href: `/app/konsultan/${consultantId}`,
+      })),
+    }),
     enabled: authorization !== null,
   });
 }

@@ -36,7 +36,7 @@ Hanya lewat workflow **Rilis production** (`.github/workflows/deploy-production.
 2. **Actions → Rilis production → Run workflow**, dari branch `main`. Isi commit lengkap (40 karakter) dan ketik `coreisecconsulting.my.id`.
 3. Workflow menolak bila salah satu syarat tidak terpenuhi: commit ada di `main` dan CI-nya di sana lulus; `wrangler.jsonc` di commit itu memisahkan kedua lingkungan; setiap lingkungan memakai ID database-nya sendiri; dan Environment `production` ada serta dibatasi hanya untuk branch `main`.
 4. **Rilis langsung berjalan sesudah itu, tanpa jeda.** Semua syarat diperiksa sekali lagi sebelum database disentuh. Untuk membatalkan, segera **batalkan run-nya** di tab Actions; mengubah sakelar saja belum tentu cukup. Sesudah langkah migration dimulai, ikuti bagian 3.
-5. Build, catat titik pemulihan D1, migration, pasang Worker, lalu smoke test yang memastikan `production` yang menjawab.
+5. Build, catat titik pemulihan D1, migration, pasang Worker, periksa readiness publik, lalu jalankan smoke test production.
 6. Kembalikan `DEPLOY_PRODUCTION` menjadi `false`.
 
 Rilis production pertama tetap menunggu Phase R. Boleh tidaknya rilis dicatat di [PRODUCTION_READINESS](PRODUCTION_READINESS.md); langkah lengkap, login, dan penanganan gagalnya di [PRODUCTION_RUNBOOK](PRODUCTION_RUNBOOK.md).
@@ -65,6 +65,7 @@ Mengembalikan **aplikasi** dan memulihkan **database** adalah dua tindakan terpi
 | Kode salah | Rollback Worker; tersedia 100 versi terbaru |
 | Migration gagal di tengah | Jangan memulihkan. File yang gagal dibatalkan utuh dan Worker tidak dipasang; perbaiki dengan file migration baru. *Terbukti di D1 lokal, belum di Cloudflare* |
 | Migration berhasil, pemasangan Worker gagal | Database lebih baru daripada aplikasi. Aman bila mengikuti pola expand lalu contract; perbaiki lalu pasang lagi |
+| Wrangler melaporkan pemasangan berhasil, readiness gagal | Kandidat terpasang menurut Wrangler dan **belum tervalidasi**. Workflow gagal tanpa rollback otomatis. Migration yang sudah berhasil tetap berlaku. Ikuti pemeriksaan di bawah sebelum memilih tindakan pemulihan |
 | Uji otomatis gagal | Versi baru **tetap berjalan**; tidak ada rollback otomatis |
 | Migration salah, sudah ada data baru | Perbaiki dengan migration maju |
 | Data rusak atau terhapus | Pemulihan D1, bila kehilangan data sesudah titik itu bisa diterima |
@@ -87,6 +88,19 @@ Setiap versi Worker hanya memuat asetnya sendiri. Sesudah pemasangan **atau roll
 **Jangan memakai aturan seperti `/build/*` untuk `immutable`.** `_headers` tidak membedakan 200 dan 404, jadi 404 sesaat ikut tersimpan setahun, dan halamannya kosong walau dimuat ulang. Itulah perilaku versi sampai `7cfa0ce`. Folder asetnya dipindah satu kali dari `/assets/` ke `/build/`, supaya 404 yang telanjur tersimpan tidak terpakai lagi.
 
 Bila aset utamanya gagal dimuat, HTML menampilkan pesan dan tautan **Muat ulang** tanpa JavaScript. Bila hanya potongan halaman yang gagal, tombol **Muat ulang** tampil di layar galat. Keduanya tidak pernah memuat ulang sendiri. Dijaga `pnpm test:versions` (butuh Chrome dan hasil `pnpm build`), dan `pnpm smoke:web <alamat>` memeriksanya sesudah pemasangan.
+
+Sesudah Wrangler melaporkan pemasangan, runner memeriksa URL publik sebelum menjalankan smoke test.
+Health harus melaporkan lingkungan dan versi kandidat. Referensi JS/CSS pada HTML publik harus sama
+dengan build yang dipasang, dan setiap aset harus menjawab 200 dengan MIME yang sesuai. Development
+memeriksa landing dan kedua pintu masuk. Production memeriksa landing sesuai cakupan containment.
+Dua putaran berturut-turut harus lulus dalam 120 detik. Hasil ini mengukur jalur publik yang dilihat
+runner. Jika waktu habis, job gagal dengan alasan terakhir.
+
+Jika readiness gagal, cocokkan SHA kandidat dan versi Worker di **Deployments** dengan catatan run.
+Periksa hasil migration dari log, lalu periksa ulang health, referensi HTML, serta status dan MIME
+aset publik dari build kandidat. Bila sudah stabil, jalankan smoke yang sesuai dengan lingkungan
+secara terpisah dan catat hasilnya. Bila kegagalan menetap, pemilik proyek menentukan perbaikan
+maju atau rollback Worker setelah memastikan kompatibilitas dengan migration yang berlaku.
 
 ### Memulihkan D1
 

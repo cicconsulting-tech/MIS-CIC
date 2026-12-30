@@ -134,9 +134,6 @@ describe("Tim Pusat", () => {
       },
       SETTINGS,
     );
-    // Link biasa: hanya dokumen yang dimuat dari alamat ini yang boleh memuat Turnstile.
-    const link = await screen.findByRole("link", { name: "Pengaturan pendaftaran" });
-    expect(link.getAttribute("href")).toBe(SETTINGS);
     const dialog = within(await screen.findByRole("dialog"));
     const button = await dialog.findByRole("button", { name: "Buka pendaftaran" });
     expect((button as HTMLButtonElement).disabled).toBe(true);
@@ -239,6 +236,39 @@ describe("Tim Pusat", () => {
     expect(await screen.findByText("Pendaftaran ditutup.")).toBeTruthy();
     const put = calls(path).find(([, init]) => init?.method === "PUT");
     expect(JSON.parse(String(put?.[1]?.body))).toEqual({ isOpen: false, version: 2 });
+    expect(render).not.toHaveBeenCalled();
+  });
+
+  it("dari daftar Member: status dan Batal di tempat, Turnstile hanya di halamannya", async () => {
+    const render = vi.fn();
+    vi.stubGlobal("turnstile", { render, remove: vi.fn() });
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    open([...MANAGER, "registration.manage"], {
+      [`POST ${SEARCH}`]: () => page("full", []),
+      "GET /api/v1/members/registration-policy": () =>
+        Response.json({
+          data: {
+            isOpen: false,
+            consentVersion: null,
+            version: 1,
+            allowedConsentVersions: ["v1"],
+            turnstileSiteKey: "0xkunci",
+          },
+        }),
+    });
+    const opener = await screen.findByRole("button", { name: "Pengaturan pendaftaran" });
+    await userEvent.click(opener);
+    const dialog = within(await screen.findByRole("dialog"));
+    // Link biasa: hanya dokumen yang dimuat dari alamat ini yang boleh memuat Turnstile.
+    const next = await dialog.findByRole("link", { name: "Lanjut membuka" });
+    expect(next.getAttribute("href")).toBe(SETTINGS);
+    expect(dialog.queryByRole("combobox")).toBeNull();
+    expect(dialog.queryByRole("button", { name: "Buka pendaftaran" })).toBeNull();
+    await userEvent.click(dialog.getByRole("button", { name: "Batal" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(opener);
+    expect(assign).not.toHaveBeenCalled();
     expect(render).not.toHaveBeenCalled();
   });
 

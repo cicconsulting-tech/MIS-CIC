@@ -1,6 +1,6 @@
 import { TURNSTILE_ACTIONS } from "@cic/contracts";
 import { useState } from "react";
-import { Button } from "@/components/atoms/Button";
+import { Button, ButtonLink } from "@/components/atoms/Button";
 import { ErrorNotice } from "@/components/molecules/ErrorNotice";
 import { SelectField } from "@/components/molecules/FormField";
 import { useToast } from "@/components/molecules/Toast";
@@ -10,7 +10,16 @@ import { ApiError } from "@/lib/api-client";
 import { ACTOR_MISMATCH_MESSAGE, isActorMismatch } from "@/session/private-data";
 import { useChangeRegistrationPolicy, useRegistrationPolicy } from "../../api";
 
-export function RegistrationPolicyDialog({ onClose }: { onClose: () => void }) {
+type Props = {
+  onClose: () => void;
+  /**
+   * Diisi bila dokumen ini tidak boleh memuat Turnstile. Pembukaan lalu dilanjutkan di alamat itu;
+   * melihat status dan menutup pendaftaran tetap di sini, tanpa memuat ulang halaman.
+   */
+  challengeHref?: string;
+};
+
+export function RegistrationPolicyDialog({ onClose, challengeHref }: Props) {
   const policy = useRegistrationPolicy();
   const change = useChangeRegistrationPolicy();
   const toast = useToast();
@@ -27,6 +36,8 @@ export function RegistrationPolicyDialog({ onClose }: { onClose: () => void }) {
     if (!change.isPending) onClose();
   };
   const current = policy.data;
+  const hasVersions = !!current && current.allowedConsentVersions.length > 0;
+  const continuesElsewhere = challengeHref !== undefined && hasVersions && !current.isOpen;
   const canOpen = !!current?.allowedConsentVersions.includes(version) && token !== "";
 
   async function save() {
@@ -69,8 +80,14 @@ export function RegistrationPolicyDialog({ onClose }: { onClose: () => void }) {
           ) : (
             <p>Pendaftaran publik ditutup.</p>
           )}
+          {continuesElsewhere && (
+            <p className="text-ink-soft">
+              Membukanya memerlukan pemeriksaan keamanan, yang dilakukan di halaman tersendiri.
+            </p>
+          )}
           {!current.isOpen &&
-            (current.allowedConsentVersions.length > 0 ? (
+            !continuesElsewhere &&
+            (hasVersions ? (
               <SelectField
                 label="Versi persetujuan"
                 value={version}
@@ -101,9 +118,13 @@ export function RegistrationPolicyDialog({ onClose }: { onClose: () => void }) {
             </p>
           )}
           <DialogActions onClose={close}>
-            <Button busy={change.isPending} disabled={!current.isOpen && !canOpen} onClick={save}>
-              {current.isOpen ? "Tutup pendaftaran" : "Buka pendaftaran"}
-            </Button>
+            {continuesElsewhere ? (
+              <ButtonLink href={challengeHref}>Lanjut membuka</ButtonLink>
+            ) : (
+              <Button busy={change.isPending} disabled={!current.isOpen && !canOpen} onClick={save}>
+                {current.isOpen ? "Tutup pendaftaran" : "Buka pendaftaran"}
+              </Button>
+            )}
           </DialogActions>
         </div>
       )}

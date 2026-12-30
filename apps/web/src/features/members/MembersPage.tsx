@@ -1,12 +1,12 @@
 import type { FullMember } from "@cic/contracts";
 import { useState } from "react";
 import { useLocation } from "react-router";
-import { Button, ButtonLink } from "@/components/atoms/Button";
+import { Button } from "@/components/atoms/Button";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { useBulkOperation } from "@/lib/import/use-bulk-operation";
 import { useListParams } from "@/lib/list-params";
 import { TURNSTILE_SETTINGS } from "@/lib/turnstile-settings";
-import { useAccountNavigate, useAuthorizationKey } from "@/session/private-data";
+import { useAuthorizationKey } from "@/session/private-data";
 import { useCan } from "@/session/session";
 import { useMembers } from "./api";
 import { MemberCreateDialog } from "./components/MemberCreateDialog";
@@ -15,6 +15,13 @@ import { MemberImport } from "./components/MemberImport";
 import { MemberStatusDialog } from "./components/MemberStatusDialog";
 import { MemberTable } from "./components/MemberTable";
 import { RegistrationPolicyDialog } from "./components/RegistrationPolicyDialog";
+
+/**
+ * Aturan keamanan pengaturan pendaftaran melekat pada dokumennya, jadi keluar dari sana selalu memuat
+ * dokumen baru. Dimuat langsung, bukan lewat router: `keepDocumentPolicy` akan mengosongkan layar
+ * dulu, sedangkan browser menahan gambar terakhir sampai halaman barunya siap.
+ */
+const leaveSettings = () => window.location.assign("/app/member");
 
 /** Seluruh layar, termasuk konfirmasi yang terbuka, dibuang saat pengguna atau izinnya berganti. */
 export default function MembersPage() {
@@ -34,8 +41,7 @@ function MembersScreen() {
   const filters = { status, province, sector, sort };
   const [q, setQ] = useState("");
   const [changing, setChanging] = useState<FullMember | null>(null);
-  const [dialog, setDialog] = useState<"create" | null>(null);
-  const navigate = useAccountNavigate();
+  const [dialog, setDialog] = useState<"create" | "registration" | null>(null);
   const showsRegistration = useLocation().pathname === TURNSTILE_SETTINGS;
   const [problem, setProblem] = useState<string | null>(null);
   const members = useMembers({ ...filters, page, pageSize, q });
@@ -49,9 +55,9 @@ function MembersScreen() {
         actions={
           <>
             {can("registration.manage", "all") && (
-              <ButtonLink variant="secondary" href={TURNSTILE_SETTINGS}>
+              <Button variant="secondary" onClick={() => setDialog("registration")}>
                 Pengaturan pendaftaran
-              </ButtonLink>
+              </Button>
             )}
             {canImport && <MemberImport />}
             {can("members.manage", "all") && (
@@ -61,8 +67,15 @@ function MembersScreen() {
         }
       />
       {dialog === "create" && <MemberCreateDialog onClose={() => setDialog(null)} />}
-      {showsRegistration && (
-        <RegistrationPolicyDialog onClose={() => navigate({ pathname: "/app/member" })} />
+      {showsRegistration ? (
+        <RegistrationPolicyDialog onClose={leaveSettings} />
+      ) : (
+        dialog === "registration" && (
+          <RegistrationPolicyDialog
+            challengeHref={TURNSTILE_SETTINGS}
+            onClose={() => setDialog(null)}
+          />
+        )
       )}
       <MemberFilters
         filters={filters}

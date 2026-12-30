@@ -13,7 +13,13 @@ import {
 } from "../application/member-registration";
 import type { GoogleProfile } from "../application/ports";
 import { normalizeEmail } from "../domain/email";
-import { newMemberAccount } from "./member-account-statements";
+import { newMemberAccount, PENDING_MEMBER_CONSENT } from "./member-account-statements";
+
+const AWAITING_CONSENT = `users.realm = 'member' AND users.status = 'disabled'
+  AND users.google_sub IS NULL AND users.disabled_reason = ?
+  AND EXISTS (SELECT 1 FROM user_roles WHERE user_id = users.id AND role_id = 'role-member')`;
+const onboardingConflict = () =>
+  new ConflictError("Pendaftaran tidak dapat diteruskan. Coba masuk melalui pintu Member.");
 
 export class D1MemberRegistration implements RegistrationStore {
   constructor(private readonly db: D1Database) {}
@@ -66,8 +72,32 @@ export class D1MemberRegistration implements RegistrationStore {
       .commit();
   }
 
-  async issue(profile: GoogleProfile, hash: string, at: number, policy: RegistrationPolicy) {
+  findPendingUser(email: string): Promise<string | null> {
+    return this.db
+      .prepare(
+        `SELECT users.id FROM users JOIN members ON members.user_id = users.id
+         WHERE users.email_normalized = ? AND ${AWAITING_CONSENT}`,
+      )
+      .bind(normalizeEmail(email), PENDING_MEMBER_CONSENT)
+      .first<string>("id");
+  }
+
+  async issue(
+    profile: GoogleProfile,
+    hash: string,
+    at: number,
+    policy: RegistrationPolicy,
+    pendingUserId: string | null,
+  ) {
     const email = normalizeEmail(profile.email);
+    const eligible = pendingUserId
+      ? `EXISTS (SELECT 1 FROM users JOIN members ON members.user_id = users.id
+           WHERE users.id = ? AND users.email_normalized = ? AND ${AWAITING_CONSENT})
+         AND NOT EXISTS (SELECT 1 FROM users WHERE google_sub = ?)`
+      : "NOT EXISTS (SELECT 1 FROM users WHERE google_sub = ? OR email_normalized = ?)";
+    const identity = pendingUserId
+      ? [pendingUserId, email, PENDING_MEMBER_CONSENT, profile.sub]
+      : [profile.sub, email];
     const batch = new D1UnitOfWork(this.db)
       .add(this.db.prepare("DELETE FROM member_onboarding WHERE google_sub = ?").bind(profile.sub))
       .add(
@@ -90,7 +120,7 @@ export class D1MemberRegistration implements RegistrationStore {
             `INSERT INTO member_onboarding (token_hash, google_sub, email, google_name, issued_at, expires_at)
          SELECT ?, ?, ?, ?, ?, ? FROM member_registration
          WHERE id = 1 AND is_open = 1 AND version = ? AND consent_version = ?
-           AND NOT EXISTS (SELECT 1 FROM users WHERE google_sub = ? OR email_normalized = ?)`,
+           AND ${eligible}`,
           )
           .bind(
             hash,
@@ -101,8 +131,7 @@ export class D1MemberRegistration implements RegistrationStore {
             at + ONBOARDING_SECONDS * 1000,
             policy.version,
             policy.consentVersion,
-            profile.sub,
-            email,
+            ...identity,
           ),
       );
     try {
@@ -137,8 +166,16 @@ export class D1MemberRegistration implements RegistrationStore {
     return result.meta.changes === 1;
   }
 
-  async register(input: RegistrationSubmission): Promise<void> {
-    const { proof, policy, name, consentVersion, at, memberId, userId, consentId } = input;
+  async register(input: RegistrationSubmission): Promise<string> {
+    const { proof, policy, name, consentVersion, at, pendingUserId, consentId } = input;
+    const userId = pendingUserId ?? input.userId;
+    const memberId = pendingUserId
+      ? await this.db
+          .prepare("SELECT id FROM members WHERE user_id = ?")
+          .bind(pendingUserId)
+          .first<string>("id")
+      : input.memberId;
+    if (!memberId) throw onboardingConflict();
     const batch = new D1UnitOfWork(this.db)
       .addVersioned(
         this.db
@@ -156,12 +193,31 @@ export class D1MemberRegistration implements RegistrationStore {
           )
           .bind(policy.version, consentVersion),
       );
-    for (const statement of newMemberAccount(
-      this.db,
-      { id: memberId, userId, email: proof.email, name, at },
-      { googleSub: proof.sub },
-    ))
-      batch.add(statement);
+    if (pendingUserId) {
+      batch
+        .addVersioned(
+          this.db
+            .prepare(
+              `UPDATE users SET status = 'active', disabled_reason = NULL, google_sub = ?,
+                 last_login_at = ?, updated_at = ?, version = version + 1
+               WHERE id = ? AND email_normalized = ? AND ${AWAITING_CONSENT}
+                 AND EXISTS (SELECT 1 FROM members WHERE id = ? AND user_id = users.id)`,
+            )
+            .bind(proof.sub, at, at, userId, proof.email, PENDING_MEMBER_CONSENT, memberId),
+        )
+        .add(
+          this.db
+            .prepare("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL")
+            .bind(at, userId),
+        );
+    } else {
+      for (const statement of newMemberAccount(
+        this.db,
+        { id: memberId, userId, email: proof.email, name, at },
+        { googleSub: proof.sub },
+      ))
+        batch.add(statement);
+    }
     batch
       .add(
         this.db
@@ -182,7 +238,7 @@ export class D1MemberRegistration implements RegistrationStore {
       .add(
         auditLog(this.db, {
           actor: { userId },
-          action: "member.registered",
+          action: pendingUserId ? "member.enabled" : "member.registered",
           entityType: "member",
           entityId: memberId,
           at,
@@ -190,6 +246,7 @@ export class D1MemberRegistration implements RegistrationStore {
       );
     try {
       await batch.commit();
+      return memberId;
     } catch (error) {
       if (error instanceof StaleVersionError) {
         const [current, latest] = await Promise.all([this.policy(), this.proof(proof.hash)]);
@@ -199,12 +256,11 @@ export class D1MemberRegistration implements RegistrationStore {
           throw new UnauthenticatedError("Mulai lagi pendaftaran melalui Google.");
         if (current.version !== policy.version || current.consentVersion !== consentVersion)
           throw new ConflictError("Teks persetujuan sudah berubah. Baca dan setujui kembali.");
+        if (pendingUserId) throw onboardingConflict();
       }
       for (let cause = error; cause instanceof Error; cause = cause.cause) {
         if (/UNIQUE constraint failed: users\.(?:email_normalized|google_sub)/.test(cause.message))
-          throw new ConflictError(
-            "Pendaftaran tidak dapat diteruskan. Coba masuk melalui pintu Member.",
-          );
+          throw onboardingConflict();
       }
       throw error;
     }

@@ -126,15 +126,22 @@ export function createAuthRoutes(
       }
       const result = await loginWithGoogle(profile, door);
       if (!result.ok) {
-        if (door === "member" && result.reason === "pendaftaran-ditutup" && registration) {
+        const activation = result.reason === "akun-nonaktif";
+        if (
+          door === "member" &&
+          registration &&
+          (activation || result.reason === "pendaftaran-ditutup")
+        ) {
           const onboarding = registration(c.env, c.req.raw);
           // Alasannya hanya untuk ditampilkan; boleh tidaknya mendaftar punya penentunya sendiri.
-          const outcome = result.mayRegister
-            ? await onboarding.begin(profile)
-            : await onboarding.refuse(profile);
+          const outcome = activation
+            ? await onboarding.begin(profile, "activate")
+            : result.mayRegister
+              ? await onboarding.begin(profile)
+              : await onboarding.refuse(profile);
           if ("reason" in outcome) {
             clearMemberProof(c);
-            return failed(c, outcome.reason, door);
+            return failed(c, activation ? result.reason : outcome.reason, door);
           }
           writeMemberProof(c, outcome.token);
           return c.redirect("/portal/masuk?lanjut=daftar");

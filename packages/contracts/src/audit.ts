@@ -33,6 +33,8 @@ export const auditActionSchema = z.enum([
   "client.data-opened",
   "consultation-request.created",
   "member.registered",
+  "member.created",
+  "member.registration_changed",
   "member.profile-updated",
   "member.disabled",
   "member.enabled",

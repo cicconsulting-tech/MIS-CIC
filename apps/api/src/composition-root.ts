@@ -98,6 +98,7 @@ import { createMemberRegistration } from "./modules/identity/application/member-
 import {
   createChangeMemberStatus,
   createListMemberFilterOptions,
+  createManualMember,
   createSearchMembers,
 } from "./modules/identity/application/members";
 import {
@@ -216,6 +217,7 @@ export function memberServices(env: Env): MemberServices {
     searchMembers: createSearchMembers({ members }),
     listFilterOptions: createListMemberFilterOptions({ members }),
     changeStatus: createChangeMemberStatus({ members, now }),
+    createManual: createManualMember({ members, now, newId: uuidV7 }),
   };
 }
 

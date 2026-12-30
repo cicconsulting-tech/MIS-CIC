@@ -1,14 +1,18 @@
 import {
+  type ChangeRegistrationPolicy,
   type MemberDoorFailure,
+  memberEmailSchema,
   memberNameSchema,
   type PublicRegistration,
   type RegisterMember,
 } from "@cic/contracts";
+import type { Actor } from "../../../kernel/actor";
 import {
   ConflictError,
   ExternalServiceError,
   ForbiddenError,
   RateLimitedError,
+  StaleVersionError,
   UnauthenticatedError,
   ValidationError,
 } from "../../../kernel/app-error";
@@ -51,6 +55,12 @@ type Submission = {
 
 export interface RegistrationStore {
   policy(): Promise<RegistrationPolicy>;
+  changePolicy(
+    actor: Actor,
+    policy: RegistrationPolicy,
+    expectedVersion: number,
+    at: number,
+  ): Promise<void>;
   issue(
     profile: GoogleProfile,
     hash: string,
@@ -79,6 +89,12 @@ const closed = () => new ForbiddenError("Pendaftaran Member sedang ditutup.");
 
 export function createMemberRegistration(deps: Dependencies) {
   const { store, now, verify } = deps;
+  const allowedConsentVersions = () =>
+    deps.approved && verify ? deps.consents.map(({ version }) => version) : [];
+  const assertCanManage = (actor: Actor) => {
+    if (actor.permissions.get("registration.manage") !== "all")
+      throw new ForbiddenError("Anda tidak punya izin mengelola pendaftaran.");
+  };
   const policyOf = async () => {
     if (!deps.approved || !verify || deps.consents.length === 0) return null;
     const policy = await store.policy();
@@ -88,7 +104,8 @@ export function createMemberRegistration(deps: Dependencies) {
   /** Mengapa orang ini tidak mendapat bukti pendaftaran, sebelum database ditanya. */
   const blocked = (settings: unknown, profile: GoogleProfile): MemberDoorFailure | null => {
     if (!settings) return "pendaftaran-ditutup";
-    return isGoogleAuthoritative(profile.email, profile.hostedDomain)
+    return memberEmailSchema.safeParse(profile.email).success &&
+      isGoogleAuthoritative(profile.email, profile.hostedDomain)
       ? null
       : "email-tidak-didukung";
   };
@@ -96,6 +113,25 @@ export function createMemberRegistration(deps: Dependencies) {
     token && token.length === 43 ? store.proof(await hashToken(token)) : null;
 
   return {
+    async readPolicy(actor: Actor) {
+      assertCanManage(actor);
+      return { ...(await store.policy()), allowedConsentVersions: allowedConsentVersions() };
+    },
+
+    async changePolicy(actor: Actor, input: ChangeRegistrationPolicy) {
+      assertCanManage(actor);
+      const current = await store.policy();
+      if (current.version !== input.version) throw new StaleVersionError();
+      if (input.isOpen && !allowedConsentVersions().includes(input.consentVersion))
+        throw new ForbiddenError(
+          "Pendaftaran belum bisa dibuka tanpa persetujuan resmi dan Turnstile.",
+        );
+      const consentVersion = input.isOpen ? input.consentVersion : current.consentVersion;
+      const next = { isOpen: input.isOpen, consentVersion, version: current.version + 1 };
+      await store.changePolicy(actor, next, current.version, now());
+      return next;
+    },
+
     async begin(
       profile: GoogleProfile,
     ): Promise<{ token: string } | { reason: MemberDoorFailure }> {

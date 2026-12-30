@@ -10,3 +10,7 @@ allowBuilds:
   esbuild: false
   lefthook: false
   workerd: false
+
+# GHSA-rx28-c24h-x234: miniflare mengunci ws 8.23.1. Hapus sesudah Wrangler memakai versi yang aman.
+overrides:
+  ws@8: 8.23.2

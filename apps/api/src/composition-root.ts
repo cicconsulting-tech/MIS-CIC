@@ -33,6 +33,7 @@ import {
   createGetFollowUps,
   createScheduleFollowUp,
 } from "./modules/clients/application/follow-ups";
+import { createImportClients } from "./modules/clients/application/import-clients";
 import {
   createListClientFilterOptions,
   createSearchClients,
@@ -44,6 +45,7 @@ import {
 import { dateInWib } from "./modules/clients/domain/week";
 import { D1ClientEditor } from "./modules/clients/infrastructure/d1-client-editor";
 import { D1ClientFollowUps } from "./modules/clients/infrastructure/d1-client-follow-ups";
+import { D1ClientImportStore } from "./modules/clients/infrastructure/d1-client-import-store";
 import { D1ClientListReader } from "./modules/clients/infrastructure/d1-client-list-reader";
 import { D1ClientReader } from "./modules/clients/infrastructure/d1-client-reader";
 import { D1ClientStages } from "./modules/clients/infrastructure/d1-client-stages";
@@ -53,6 +55,7 @@ import { D1ConsultationRequests } from "./modules/clients/infrastructure/d1-cons
 import { D1CrmBoard } from "./modules/clients/infrastructure/d1-crm-board";
 import { D1CrmSettings } from "./modules/clients/infrastructure/d1-crm-settings";
 import { requestEntryId } from "./modules/clients/infrastructure/request-entry-id";
+import type { ClientImportServices } from "./modules/clients/presentation/client-import.routes";
 import type { ClientServices } from "./modules/clients/presentation/clients.routes";
 import type { ConsultationRequestServices } from "./modules/clients/presentation/consultation-requests.routes";
 import type { CrmServices } from "./modules/clients/presentation/crm.routes";
@@ -283,6 +286,11 @@ export function regionServices(env: Env): RegionServices {
 
 export function auditServices(env: Env): AuditServices {
   return { listAuditLogs: createListAuditLogs({ logs: new D1AuditLogReader(env.DB) }) };
+}
+
+export function clientImportServices(env: Env): ClientImportServices {
+  const store = new D1ClientImportStore(env.DB, new D1ClientWriter(env.DB));
+  return { importClients: createImportClients({ store, newId: uuidV7, now }) };
 }
 
 export function clientServices(env: Env): ClientServices {

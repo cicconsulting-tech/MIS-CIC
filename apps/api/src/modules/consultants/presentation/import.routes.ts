@@ -7,7 +7,7 @@ import { Hono } from "hono";
 import type { Actor } from "../../../kernel/actor";
 import { requires } from "../../../platform/http/authenticate";
 import type { HttpEnv } from "../../../platform/http/http-env";
-import { requireConsultantBulkData } from "../../../platform/http/require-consultant-bulk-data";
+import { requireBulkData } from "../../../platform/http/require-bulk-data";
 import { sameActor } from "../../../platform/http/same-actor";
 import { validate } from "../../../platform/http/validate";
 
@@ -25,7 +25,7 @@ export function createConsultantImportRoutes(
     "/",
     requires("consultants.manage"),
     sameActor,
-    requireConsultantBulkData,
+    requireBulkData("konsultan"),
     validate("json", consultantImportRequestSchema),
     async (c) =>
       c.json({

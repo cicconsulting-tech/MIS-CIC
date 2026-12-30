@@ -14,7 +14,8 @@ type Dependencies = {
   now: () => number;
 };
 
-const EMPTY = {
+/** Isian yang tidak wajib, sebelum dilengkapi. */
+export const EMPTY_DETAILS = {
   ownerPosition: null,
   sectorOptionId: null,
   ownershipOptionId: null,
@@ -52,7 +53,7 @@ export function createCreateClient({ clients, newId, entryIdFor, now }: Dependen
     const earlier = await clients.findByFirstEntry(entryId);
     if (earlier) return { status: "existing", ...earlier };
 
-    const details = { ...EMPTY, ...sent } as ClientDetails;
+    const details = { ...EMPTY_DETAILS, ...sent } as ClientDetails;
     validateReferences(details, await clients.loadReferences(details));
     if (!confirmSamePhone) {
       const matches = await clients.findSamePhone(details.ownerPhoneE164);

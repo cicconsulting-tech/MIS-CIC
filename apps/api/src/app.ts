@@ -2,6 +2,7 @@ import { type Context, Hono } from "hono";
 import {
   auditServices,
   authServices,
+  clientImportServices,
   clientServices,
   consultantImportServices,
   consultantServices,
@@ -22,6 +23,7 @@ import {
 } from "./composition-root";
 import type { Actor, SessionActor } from "./kernel/actor";
 import { createAuditRoutes } from "./modules/audit/presentation/audit.routes";
+import { createClientImportRoutes } from "./modules/clients/presentation/client-import.routes";
 import { createClientRoutes } from "./modules/clients/presentation/clients.routes";
 import { createConsultationRequestRoutes } from "./modules/clients/presentation/consultation-requests.routes";
 import { createCrmRoutes } from "./modules/clients/presentation/crm.routes";
@@ -92,6 +94,7 @@ export function createApp(options: Options = {}): Hono<HttpEnv> {
   app.route("/api/v1/admin", createAuditRoutes(auditServices));
   app.route("/api/v1/regions", createRegionRoutes(regionServices));
   app.route("/api/v1/clients", createClientRoutes(clientServices));
+  app.route("/api/v1/clients/import", createClientImportRoutes(clientImportServices));
   app.route("/api/v1/crm", createCrmRoutes(crmServices));
   app.route("/api/v1/projects", createProjectRoutes(projectServices));
   app.route("/api/v1/dashboard", createDashboardRoutes(dashboardServices));

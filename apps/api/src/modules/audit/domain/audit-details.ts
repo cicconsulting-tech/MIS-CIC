@@ -274,6 +274,13 @@ export function auditDetails(
         add("Ketersediaan", metadata.isAvailable ? "Bersedia" : "Tidak bersedia");
       break;
     }
+    case "client.import-checked":
+      if (typeof metadata.rows === "number") add("Baris diperiksa", String(metadata.rows));
+      if (typeof metadata.inUse === "number") add("WA sudah dipakai", String(metadata.inUse));
+      break;
+    case "client.imported":
+      if (typeof metadata.created === "number") add("Klien dibuat", String(metadata.created));
+      break;
     case "consultant.import-checked":
       if (typeof metadata.rows === "number") add("Baris diperiksa", String(metadata.rows));
       if (typeof metadata.inUse === "number")

@@ -20,6 +20,8 @@ export const actionLabels: Record<AuditAction, string> = {
   "consultant.export-finished": "Halaman terakhir ekspor konsultan terkirim",
   "consultant.restored": "Profil konsultan dipulihkan",
   "client.created": "Klien ditambahkan",
+  "client.import-checked": "Berkas impor klien diperiksa",
+  "client.imported": "Klien diimpor",
   "client.updated": "Data klien diubah",
   "client.archived": "Klien diarsipkan",
   "client.restored": "Klien dipulihkan",
@@ -59,6 +61,7 @@ const targetLabels: Record<string, string> = {
   "crm-column": "Kolom papan CRM",
   "consultant-export": "Ekspor konsultan",
   "consultant-import": "Impor konsultan",
+  "client-import": "Impor klien",
 };
 
 export const actionLabel = (action: string) =>

@@ -48,6 +48,19 @@ Rilis production pertama tetap menunggu Phase R. Boleh tidaknya rilis dicatat di
 - **Jangan mengulang run rilis lama** (*Re-run*). GitHub memakai commit dan konfirmasi yang lama tanpa bertanya lagi, sehingga kode lama bisa terpasang di atas database yang lebih baru. Mulai run baru, dan periksa dulu bila commit-nya lebih lama daripada yang sedang berjalan.
 - Bila pengembang kedua bergabung, nyalakan lagi *Required reviewers* dan *Prevent self-review* di Environment `production`. Workflow tidak perlu diubah.
 
+### Satu perintah untuk langkah yang berulang
+
+Dijalankan pemilik proyek di PowerShell sendiri, untuk development maupun production:
+
+```sh
+pnpm release check production <SHA lengkap>                           # hanya membaca
+pnpm release run production <SHA lengkap> coreisecconsulting.my.id    # memasang satu kali
+```
+
+`check` menyebut semua syarat yang kurang, versi yang sedang terpasang, dan migration yang baru. `run` memeriksa hal yang sama, menyalakan sakelar, memulai pemasangan, **selalu mengembalikan sakelar ke `false`**, lalu merangkum titik pemulihan D1, versi Worker, readiness, dan smoke test. Untuk development, ia menjalankan job **Deploy ke development** yang terlewat, jadi sakelarnya tidak perlu menyala sebelum penggabungan.
+
+Ini tidak menggantikan izin tertulis, pembekuan, backup, latihan migration, pemeriksaan WAF, dan SQL pascarilis di [PRODUCTION_RUNBOOK](PRODUCTION_RUNBOOK.md). Langkah manual di atas tetap berlaku sebagai cadangan.
+
 ## 3. Rollback dan pemulihan
 
 Mengembalikan **aplikasi** dan memulihkan **database** adalah dua tindakan terpisah. Yang satu tidak pernah ikut menjalankan yang lain.

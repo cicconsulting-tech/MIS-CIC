@@ -106,6 +106,7 @@ describe("dua halaman masuk", () => {
                 email: "uji@contoh.test",
                 googleName: "Uji",
                 consent: { version: "v1", body: "Teks sintetis." },
+                turnstileSiteKey: "0xfixture",
               },
             },
           },

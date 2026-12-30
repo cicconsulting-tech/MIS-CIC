@@ -30,7 +30,10 @@ const app = createApp({
       store: new D1MemberRegistration(bindings.DB),
       consents: [{ version: "uji", body: "Teks sintetis." }],
       approved,
-      verify: async () => true,
+      turnstile: {
+        siteKey: "0xfixture",
+        verify: async () => true,
+      },
       now: () => Date.now(),
       newId: uuidV7,
       userAgent: null,

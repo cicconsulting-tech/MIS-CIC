@@ -5,6 +5,7 @@ import {
   type PublicRegistration,
   publicRegistrationResponseSchema,
   registerMemberResponseSchema,
+  TURNSTILE_ACTIONS,
 } from "@cic/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
@@ -13,11 +14,11 @@ import { Button } from "@/components/atoms/Button";
 import { ErrorNotice } from "@/components/molecules/ErrorNotice";
 import { GoogleSignInButton } from "@/components/molecules/GoogleSignInButton";
 import { LoginTabs } from "@/components/molecules/LoginTabs";
+import { TurnstileWidget } from "@/components/molecules/TurnstileWidget";
 import { AuthLayout } from "@/components/templates/AuthLayout";
 import { ApiError, apiGetUnbound, apiSend, authGet, authPost } from "@/lib/api-client";
 import { cameFromTab, loginDoors, loginTabs } from "@/lib/login-doors";
 import { memberPanel } from "./content";
-import { TurnstileWidget } from "./TurnstileWidget";
 
 type Form = NonNullable<Extract<PublicRegistration, { isOpen: true }>["form"]>;
 const registrationKey = ["public-member-registration"];
@@ -47,7 +48,6 @@ function JoinMemberForm({
   const client = useQueryClient();
   const [token, setToken] = useState("");
   const [challenge, setChallenge] = useState(0);
-  const sitekey = import.meta.env.VITE_MEMBER_TURNSTILE_SITE_KEY as string | undefined;
   const submit = useMutation({
     mutationFn: (input: Record<string, unknown>) =>
       apiSend("POST", "/public/members", input, registerMemberResponseSchema, {
@@ -97,16 +97,14 @@ function JoinMemberForm({
           Saya setuju dengan pemrosesan data sesuai teks di atas.
         </label>
       </section>
-      {sitekey ? (
-        <TurnstileWidget
-          key={challenge}
-          sitekey={sitekey}
-          onToken={setToken}
-          onRetry={() => setChallenge((value) => value + 1)}
-        />
-      ) : (
-        <p role="status">Pemeriksaan keamanan belum tersedia.</p>
-      )}
+      <TurnstileWidget
+        key={challenge}
+        sitekey={form.turnstileSiteKey}
+        action={TURNSTILE_ACTIONS.signUp}
+        misconfigured="Pendaftaran belum bisa dipakai karena pengaturan pemeriksaan keamanannya bermasalah. Hubungi pihak yang mengundang Anda."
+        onToken={setToken}
+        onRetry={() => setChallenge((value) => value + 1)}
+      />
       {submit.isError && <ErrorNotice error={submit.error} />}
       <Button type="submit" size="lg" disabled={!token || submit.isPending || submit.isSuccess}>
         {submit.isPending ? "Mengirim\u2026" : "Daftar Member"}

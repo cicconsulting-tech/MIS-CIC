@@ -118,5 +118,5 @@ features/users/
 - [ ] Pemeriksaan menurut [kelas risikonya](GIT_WORKFLOW.md#7-pemeriksaan-menurut-risiko) lulus, dan CI hijau.
 - [ ] Skenarionya masuk daftar Batch UAT sprint-nya.
 - [ ] Sudah dicoba di `pnpm dev` dengan akun yang berhak dan yang tidak berhak.
-- [ ] Rapi di lebar 375 px.
+- [ ] Untuk perubahan UI, penuhi [UI Definition of Done](UI_ENGINEERING_STANDARDS.md#ui-definition-of-done).
 - [ ] Endpoint baru ditulis di [API_STANDARDS](API_STANDARDS.md). [PROGRESS](../06-planning/PROGRESS.md) diperbarui saat milestone ditutup.

@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { consultantMap } from "@/features/landing/consultant-map";
 import { loadPublicDirectory } from "@/features/landing/directory-api";
 import { LandingPage } from "@/features/landing/LandingPage";
 import type { LandingDirectorySource, LandingPreview } from "@/features/landing/landing.types";
@@ -24,7 +25,11 @@ const directory: Promise<LandingDirectorySource | undefined> =
     ? import("@/features/landing/fixtures/directory-mock").then(
         (module) => module.mockDirectorySource,
       )
-    : Promise.resolve(import.meta.env.MODE === "demo" ? undefined : { load: loadPublicDirectory });
+    : Promise.resolve(
+        import.meta.env.MODE === "demo"
+          ? undefined
+          : { load: loadPublicDirectory, map: consultantMap },
+      );
 
 void Promise.all([preview, directory]).then(([data, directorySource]) => {
   createRoot(root).render(

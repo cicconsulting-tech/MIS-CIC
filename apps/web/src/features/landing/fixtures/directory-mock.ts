@@ -1,4 +1,5 @@
 import type { PublicConsultantsResponse } from "@cic/contracts";
+import { consultantMap } from "../consultant-map";
 import { loadPublicDirectory } from "../directory-api";
 import type { LandingDirectorySource } from "../landing.types";
 
@@ -39,6 +40,7 @@ const data: PublicConsultantsResponse = {
 export const mockDirectorySource: LandingDirectorySource = {
   notice:
     "Data Demo — Peta, peringkat, dan profil konsultan pada pratinjau ini memakai data fiktif.",
+  map: consultantMap,
   load: async (signal) => ({
     ...(await loadPublicDirectory(signal, async () => Response.json(data))),
     note: "Data Demo — Profil dan persebaran di atas adalah contoh.",

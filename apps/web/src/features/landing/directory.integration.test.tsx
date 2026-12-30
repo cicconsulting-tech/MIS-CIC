@@ -50,12 +50,15 @@ describe("integrasi direktori landing", () => {
 
     await screen.findByText("Memuat direktori konsultan…");
     expect(screen.getAllByRole("link", { name: "Kontak" }).length).toBeGreaterThan(0);
-    expect(transport).toHaveBeenCalledWith("/api/v1/public/landing/consultants", {
-      method: "GET",
-      credentials: "omit",
-      headers: { Accept: "application/json" },
-      signal: expect.any(AbortSignal),
-    });
+    // Teksnya digambar lebih dulu; permintaannya baru dikirim oleh efek sesudahnya.
+    await vi.waitFor(() =>
+      expect(transport).toHaveBeenCalledWith("/api/v1/public/landing/consultants", {
+        method: "GET",
+        credentials: "omit",
+        headers: { Accept: "application/json" },
+        signal: expect.any(AbortSignal),
+      }),
+    );
 
     await act(async () => pending.resolve(Response.json(body)));
     const directory = screen.getByRole("region", {
@@ -122,6 +125,7 @@ describe("integrasi direktori landing", () => {
     const transport = mockDirectory(() => pending.promise);
     const page = renderDirectory();
     await screen.findByText("Memuat direktori konsultan…");
+    await vi.waitFor(() => expect(transport).toHaveBeenCalled());
     const signal = transport.mock.calls[0]?.[1]?.signal;
     page.unmount();
     expect(signal?.aborted).toBe(true);

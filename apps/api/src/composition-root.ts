@@ -129,10 +129,12 @@ import type { IdentityServices } from "./modules/identity/presentation/identity.
 import type { MemberServices } from "./modules/identity/presentation/members.routes";
 import { readSessionToken } from "./modules/identity/presentation/session-cookie";
 import { createCreateOption } from "./modules/master-data/application/create-option";
+import { createImportOptions } from "./modules/master-data/application/import-options";
 import { createListOptions } from "./modules/master-data/application/list-options";
 import { createMoveOption } from "./modules/master-data/application/move-option";
 import { createListCities, createListProvinces } from "./modules/master-data/application/regions";
 import { createUpdateOption } from "./modules/master-data/application/update-option";
+import { D1OptionImportStore } from "./modules/master-data/infrastructure/d1-option-import-store";
 import { D1OptionRepository } from "./modules/master-data/infrastructure/d1-option-repository";
 import { D1RegionRepository } from "./modules/master-data/infrastructure/d1-region-repository";
 import type { MasterDataServices } from "./modules/master-data/presentation/master-data.routes";
@@ -277,6 +279,11 @@ export function masterDataServices(env: Env): MasterDataServices {
   return {
     listOptions: createListOptions({ options }),
     createOption: createCreateOption({ options, newId: uuidV7, now }),
+    importOptions: createImportOptions({
+      store: new D1OptionImportStore(env.DB, options),
+      newId: uuidV7,
+      now,
+    }),
     moveOption: createMoveOption({ options, now }),
     updateOption: createUpdateOption({ options, now }),
   };

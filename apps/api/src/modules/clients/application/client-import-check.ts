@@ -21,6 +21,7 @@ export type ClientImportReferences = {
   cities: ReadonlySet<string>;
   /** Klien yang memakai salah satu nomor WA di potongan ini, termasuk yang terarsip. */
   samePhone: readonly {
+    id: string;
     phoneE164: string;
     code: string;
     businessName: string;

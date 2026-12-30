@@ -166,6 +166,8 @@ export const clientDetailSchema = z.strictObject({
         qualification: gradualFields.qualification,
         intakeSource: named,
         pic: named,
+        /** Pemilik usahanya punya akun Member yang terhubung. */
+        hasMember: z.boolean(),
       })
       .optional(),
     notes: z.strictObject({ lostReason: z.string().nullable() }).optional(),

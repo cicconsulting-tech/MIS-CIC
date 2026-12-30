@@ -14,10 +14,10 @@ export type ImportCheckAudit = { rows: number; inUse: number };
 export interface ImportStore<Entry> {
   /**
    * Menyimpan semuanya beserta auditnya dalam satu batch, atau tidak sama sekali, dan mengembalikan
-   * kodenya dengan urutan yang sama. Gagal dengan StaleVersionError bila datanya berubah sejak
+   * kodenya dengan urutan yang sama, atau null bila datanya tidak punya kode. Gagal dengan StaleVersionError bila datanya berubah sejak
    * diperiksa.
    */
-  createMany(entries: readonly Entry[], actor: Actor, at: number): Promise<string[]>;
+  createMany(entries: readonly Entry[], actor: Actor, at: number): Promise<(string | null)[]>;
   /** Satu catatan per permintaan yang hanya memeriksa: jumlah saja, tanpa isi barisnya. */
   recordCheck(check: ImportCheckAudit, actor: Actor, at: number): Promise<void>;
 }
@@ -59,7 +59,7 @@ export function createImportRows<Row, Entry, Key extends string>({
     const entries = checked.flatMap(({ entry }) => (entry === null ? [] : [entry]));
     if (entries.length === 0) return recorded(checked, actor);
 
-    let codes: string[];
+    let codes: (string | null)[];
     try {
       codes = await store.createMany(entries, actor, now());
     } catch (error) {

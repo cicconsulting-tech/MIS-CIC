@@ -34,6 +34,10 @@ export const actionLabels: Record<AuditAction, string> = {
   "consultation-request.created": "Pengajuan konsultasi dikirim",
   "member.registered": "Member mendaftar",
   "member.created": "Member ditambahkan oleh pengelola",
+  "member.import-checked": "Berkas impor Member diperiksa",
+  "member.imported": "Member diimpor",
+  "user.import-checked": "Berkas impor pengguna diperiksa",
+  "user.imported": "Pengguna diimpor",
   "member.registration_changed": "Pengaturan pendaftaran Member diubah",
   "member.profile-updated": "Profil Member diubah",
   "member.disabled": "Member dinonaktifkan",
@@ -65,6 +69,8 @@ const targetLabels: Record<string, string> = {
   "consultant-export": "Ekspor konsultan",
   "consultant-import": "Impor konsultan",
   "client-import": "Impor klien",
+  "member-import": "Impor Member",
+  "user-import": "Impor pengguna",
 };
 
 export const actionLabel = (action: string) =>

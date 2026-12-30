@@ -27,13 +27,21 @@ export type AccountForLinking = {
   version: number;
 };
 
-/**
- * Akun internal baru yang **nonaktif**, beserta peran Konsultan dan catatan audit. Bila email atau
- * WA sudah dipakai, batch gagal karena index unik; akun yang ada tidak pernah diubah.
- */
-export function newConsultantAccount(
+export const newConsultantAccount = (
   db: D1Database,
   account: NewAccount,
+  actor: Actor,
+  at: number,
+): D1PreparedStatement[] => newPendingAccount(db, account, [CONSULTANT_ROLE_ID], actor, at);
+
+/**
+ * Akun internal baru yang **nonaktif**, beserta peran dan catatan audit. Bila email atau WA sudah
+ * dipakai, batch gagal karena index unik; akun yang ada tidak pernah diubah.
+ */
+export function newPendingAccount(
+  db: D1Database,
+  account: NewAccount,
+  roleIds: readonly string[],
   actor: Actor,
   at: number,
 ): D1PreparedStatement[] {
@@ -54,17 +62,19 @@ export function newConsultantAccount(
         at,
         at,
       ),
-    db
-      .prepare(
-        "INSERT INTO user_roles (user_id, role_id, granted_by, granted_at) VALUES (?, ?, ?, ?)",
-      )
-      .bind(account.id, CONSULTANT_ROLE_ID, actor.userId, at),
+    ...roleIds.map((roleId) =>
+      db
+        .prepare(
+          "INSERT INTO user_roles (user_id, role_id, granted_by, granted_at) VALUES (?, ?, ?, ?)",
+        )
+        .bind(account.id, roleId, actor.userId, at),
+    ),
     auditLog(db, {
       actor,
       action: "user.created",
       entityType: "user",
       entityId: account.id,
-      metadata: { roleIds: [CONSULTANT_ROLE_ID], status: "disabled" },
+      metadata: { roleIds, status: "disabled" },
       at,
     }),
   ];

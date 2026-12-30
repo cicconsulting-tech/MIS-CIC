@@ -1,3 +1,6 @@
+import type { Actor } from "../../../kernel/actor";
+import { auditLog } from "../../../platform/database/audit-log";
+import type { NewManualMember } from "../application/members";
 import { normalizeEmail } from "../domain/email";
 
 export const PENDING_MEMBER_CONSENT = "persetujuan-member-belum-ada";
@@ -39,3 +42,19 @@ export function newMemberAccount(
       .bind(member.id, member.userId, member.at, member.at),
   ];
 }
+
+/** Akun yang ditambahkan pengelola beserta auditnya, satu per satu maupun lewat impor. */
+export const manualMemberStatements = (
+  db: D1Database,
+  member: NewManualMember,
+  actor: Actor,
+): D1PreparedStatement[] => [
+  ...newMemberAccount(db, member, { grantedBy: actor.userId }),
+  auditLog(db, {
+    actor,
+    action: "member.created",
+    entityType: "member",
+    entityId: member.id,
+    at: member.at,
+  }),
+];

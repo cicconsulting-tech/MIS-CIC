@@ -124,6 +124,9 @@ Nilai gelap untuk `line-strong`, `danger`, `danger-strong`, dan `success` adalah
 
 ## 5. Tata letak dan breakpoint
 
+Untuk menerapkan dan memeriksa panduan ini di browser, gunakan
+[UI Engineering Standards](../05-development/UI_ENGINEERING_STANDARDS.md).
+
 | Breakpoint prototipe | Perilaku | Token yang diusulkan |
 |---|---|---|
 | 960 px | Grid dua kolom (`2.2fr 1fr`) menjadi satu kolom | `--breakpoint-wide: 961px` (baru) |

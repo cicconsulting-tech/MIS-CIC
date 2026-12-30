@@ -11,6 +11,7 @@
 | API | Vitest dan plugin Cloudflare | Route sampai D1, sesi, CSRF, bentuk error | Setiap PR |
 | Migration | Vitest | Semua migration dari nol, dan dari versi sebelumnya dengan data contoh | PR yang mengubah `database/` |
 | Komponen | Testing Library | Form, tabel, empat keadaan halaman | Setiap PR |
+| Inspeksi visual | Browser dan screenshot oleh agen | Layout, responsivitas, interaksi, dan regresi komponen bersama | Sebelum penyerahan PR UI |
 | End-to-end | Batch UAT; Playwright di CI **belum ada** (2B.5B ditunda) | Alur inti di 375 px dan desktop | Akhir sprint |
 | Performa | k6, `rows_read`, CPU | Endpoint utama | Phase R dan sebelum rilis besar |
 | Keamanan | Test otorisasi, `pnpm audit`, pemeriksaan OWASP manual | - | Setiap PR dan Phase R |
@@ -71,3 +72,5 @@ Di komputer sendiri cukup test yang terkait. Tingkat pemeriksaannya mengikuti [G
 | Kontrak bersama | Test pemakainya di API dan web |
 
 Test yang kadang gagal harus diperbaiki, bukan dilewati.
+
+Inspeksi visual dan bukti screenshot mengikuti [UI Engineering Standards](UI_ENGINEERING_STANDARDS.md).

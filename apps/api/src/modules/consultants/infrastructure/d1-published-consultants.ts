@@ -11,19 +11,25 @@ import type {
  */
 const PUBLISHED = "c.archived_at IS NULL AND c.is_hidden_on_landing = 0";
 
-/** Kolomnya daftar tertutup. Kontak, kode, dan catatan tidak pernah dibaca di sini. */
-const LIST = `SELECT c.id, u.full_name AS displayName, ci.name AS city,
+/**
+ * Kolomnya daftar tertutup. Kontak, kode, dan catatan tidak pernah dibaca di sini.
+ *
+ * Orang di halaman itu ditentukan dulu, supaya wilayah dan keahlian hanya dibaca untuk mereka.
+ * `CROSS JOIN` mengunci urutannya: mulai dari pilihan milik konsultan, bukan dari semua pilihan.
+ */
+const LIST = `WITH page AS (
+    SELECT c.id, c.city_code, u.full_name FROM consultants c JOIN users u ON u.id = c.user_id
+    WHERE ${PUBLISHED} ORDER BY u.full_name, c.id LIMIT ? OFFSET ?)
+  SELECT page.id, page.full_name AS displayName, ci.name AS city,
     p.code AS provinceCode, p.name AS provinceName,
     (SELECT json_group_array(label) FROM (
-      SELECT o.label FROM consultant_options co JOIN master_options o ON o.id = co.option_id
-      WHERE co.consultant_id = c.id AND o.set_key = 'expertise' AND o.is_active = 1
+      SELECT o.label FROM consultant_options co CROSS JOIN master_options o ON o.id = co.option_id
+      WHERE co.consultant_id = page.id AND o.set_key = 'expertise' AND o.is_active = 1
       ORDER BY o.sort_order, o.id LIMIT ${PUBLIC_EXPERTISE_LIMIT})) AS expertise
-  FROM consultants c
-  JOIN users u ON u.id = c.user_id
-  JOIN cities ci ON ci.code = c.city_code
+  FROM page
+  JOIN cities ci ON ci.code = page.city_code
   JOIN provinces p ON p.code = ci.province_code
-  WHERE ${PUBLISHED}
-  ORDER BY u.full_name, c.id LIMIT ? OFFSET ?`;
+  ORDER BY page.full_name, page.id`;
 
 type Row = {
   id: string;

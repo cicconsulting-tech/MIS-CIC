@@ -150,7 +150,7 @@ Keputusan pemilik proyek, 31 Desember 2026 (Q-04). Menggantikan syarat persetuju
 - **`is_hidden_on_landing`** tetap berlaku sebagai pengecualian per orang, misalnya bila konsultannya keberatan. Bawaannya `0` dan belum ada tombolnya di layar; hanya lewat API oleh pengelola konsultan.
 - **Kesediaan menerima proyek** tetap dipakai untuk penugasan (BR-06), bukan untuk publikasi.
 - `consent_records` untuk Member dan pengajuan konsultasi tidak berubah. Tujuan `public_profile` tetap ada di skema, tetapi tidak lagi dibaca.
-- **Jumlah:** API membagi hasil per 200 orang (`nextPage`), dan landing membaca semua halaman sebelum menghitung peta, ranking, saringan, dan kartu. Bila satu halaman gagal, tidak ada angka yang ditampilkan.
+- **Jumlah:** API membagi hasil per 200 orang (`nextPage`), dan landing membaca semua halaman sebelum menghitung peta, ranking, saringan, dan kartu. Bila satu halaman gagal, tidak ada angka yang ditampilkan. Di atas 200 orang, perubahan data di sela pembacaan bisa melewatkan satu orang sampai halaman dimuat ulang.
 
 **Gerbang darurat.** `PUBLIC_DIRECTORY` di `wrangler.jsonc`: hanya nilai persis `open` yang membuka. Selain itu API menjawab daftar kosong tanpa membaca database.
 

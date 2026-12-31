@@ -222,6 +222,33 @@ describe("direktori konsultan publik", () => {
     expect(second.nextPage).toBeNull();
     const ids = [...first.profiles, ...second.profiles].map(({ publicId }) => publicId);
     expect(new Set(ids).size).toBe(total);
+    // Kuota harian D1 dipakai bersama seluruh aplikasi: banyaknya pilihan tidak boleh menambah biaya.
+    await env.DB.batch(
+      Array.from({ length: 40 }, (_, i) =>
+        env.DB.prepare(
+          `INSERT INTO master_options (id, set_key, code, label, created_at, updated_at)
+           VALUES (?1, 'expertise', ?1, ?1, 0, 0)`,
+        ).bind(`uji-banyak-${i}`),
+      ),
+    );
+    let rowsRead = 0;
+    const counted = {
+      prepare: (sql: string) => ({
+        bind: (...values: unknown[]) => ({
+          all: async () => {
+            const result = await env.DB.prepare(sql)
+              .bind(...values)
+              .all();
+            rowsRead += result.meta.rows_read;
+            return result;
+          },
+        }),
+      }),
+    } as unknown as D1Database;
+    await read({ DB: counted });
+    expect(rowsRead).toBeGreaterThan(0);
+    expect(rowsRead).toBeLessThan(total * 10);
+    await env.DB.prepare("DELETE FROM master_options WHERE id LIKE 'uji-banyak-%'").run();
     // Tepat satu halaman penuh: tidak menjanjikan halaman kosong.
     await env.DB.prepare(
       "UPDATE consultants SET archived_at = 1 WHERE id IN ('p2', 'p3', 'p4')",

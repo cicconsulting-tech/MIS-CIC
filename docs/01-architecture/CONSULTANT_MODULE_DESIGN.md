@@ -174,8 +174,27 @@ Keputusan pemilik proyek, 31 Desember 2026 (Q-04). Menggantikan syarat persetuju
 | Local, development | `open` (data fiktif) |
 | Production | `closed` |
 
-- **Membuka production** membutuhkan izin tertulis pemilik proyek, lalu Pull Request yang mengubah nilainya di `wrangler.jsonc` dan `scripts/deploy-config.mjs`. Sebelumnya, pembatas lajunya terbukti terpasang di development (TD-36), dan aturan WAF disesuaikan pemilik proyek.
+- **Membuka production** mengikuti syarat di bawah.
 - **Menutup saat insiden:** ubah variabel itu menjadi `closed` di dashboard Cloudflare (Worker production, Settings, Variables), lalu samakan lewat Pull Request supaya pemasangan berikutnya tidak membukanya lagi. Peta tetap tampil, tanpa nama dan angka.
+
+### Syarat membuka direktori di production
+
+Dicatat saat LP-06 ditutup, 31 Desember 2026. Semuanya wajib, dan **belum ada yang terpenuhi**.
+
+| Syarat | Bukti | Oleh |
+|---|---|---|
+| Pembatas laju diterima Cloudflare di paket Free | Pemasangan development berhasil, dan permintaan ke-61 dalam semenit dijawab 429 | Pemasangan atas izin pemilik proyek |
+| Simpanan bekerja di Cloudflare, tidak hanya di komputer lokal | Di development, konsultan fiktif yang diarsipkan langsung hilang dari jawaban API | Pengembang |
+| Diulang bila akun Cloudflare berganti | Dua bukti di atas berlaku untuk akun tempat aplikasi akhirnya berjalan | Pengembang, sesudah migrasi akun |
+| WAF: satu aturan rate limiting untuk `/auth/` dan `/api/v1/public/` | Aturan aktif di dashboard | Pemilik proyek |
+| WAF: `GET /api/v1/public/landing/consultants` boleh dibuka pengunjung | Dijawab 200 dari jaringan luar | Pemilik proyek |
+| Nama Bidang usaha dan Expertise yang aktif di production sudah diperiksa | Tidak ada catatan internal atau nama orang | Pemilik proyek |
+| Jumlah konsultan masih jauh di bawah 275 | Bila mendekati, hitung ulang batasnya (TD-36) | Pengembang |
+| Izin tertulis yang menyebut pembukaan direktori | Dicatat di dokumen rilis | Pemilik proyek |
+
+Sesudah semuanya terpenuhi: Pull Request yang mengubah `PUBLIC_DIRECTORY` di `wrangler.jsonc` dan `scripts/deploy-config.mjs`, lalu pemasangan production dengan izinnya sendiri. Syarat rilis production yang lain, termasuk TD-35, tetap berlaku.
+
+**Risiko yang tersisa** ada di [TD-36](../06-planning/TECHNICAL_DEBT.md) dan daftar di atas: kuota Worker dan D1, galat sesaat saat banyak konsultan diubah berturut-turut, batas bersama satu alamat, dan jeda paling lama 1 jam untuk perubahan lewat SQL langsung.
 
 ## 11. Impor dan ekspor CSV
 

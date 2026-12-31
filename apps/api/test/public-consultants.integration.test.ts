@@ -1,7 +1,17 @@
 import { env } from "cloudflare:workers";
-import { publicConsultantsResponseSchema } from "@cic/contracts";
+import {
+  createdConsultantResponseSchema,
+  EXPECTED_ACTOR_HEADER,
+  PUBLIC_CONSULTANT_PAGE_SIZE,
+  publicConsultantsResponseSchema,
+} from "@cic/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
+import type { Actor } from "../src/kernel/actor";
+import {
+  createListPublicConsultants,
+  type PublishedConsultant,
+} from "../src/modules/consultants/application/list-public-consultants";
 import { addUser, clearIdentity } from "./fixtures";
 
 const URL_PATH = "https://contoh.test/api/v1/public/landing/consultants";
@@ -15,32 +25,25 @@ async function names(response: Response | Promise<Response>) {
   return data.profiles.map(({ displayName }) => displayName);
 }
 
-type Options = { status?: "active" | "disabled"; roles?: string[]; consent?: string | null };
+type Options = { status?: "active" | "disabled"; roles?: string[]; isAvailable?: boolean };
 
 async function addConsultant(id: string, options: Options = {}) {
-  const { status = "active", roles = ["role-consultant"], consent = "public_profile" } = options;
+  const { status = "active", roles = ["role-consultant"], isAvailable = true } = options;
   await addUser({ id, status, roles });
   const number = await env.DB.prepare("SELECT COUNT(*) + 1 AS next FROM consultants").first("next");
   await env.DB.batch([
     env.DB.prepare("UPDATE users SET phone_e164 = ? WHERE id = ?").bind(`${CONTACT}${number}`, id),
     env.DB.prepare(
       `INSERT INTO consultants (id, code, user_id, nickname, gender, city_code,
-         class_origin_option_id, cohort_option_id, joined_on, availability_confirmed_at,
+         class_origin_option_id, cohort_option_id, joined_on, is_available,
+         availability_confirmed_at,
          internal_notes, personal_meeting_url, current_activity, created_at, updated_at)
-       VALUES (?, ?, ?, 'Panggilan', 'male', '3273', 'uji-kelas', 'uji-angkatan', '2026-01-01', 0,
+       VALUES (?, ?, ?, 'Panggilan', 'male', '3273', 'uji-kelas', 'uji-angkatan', '2026-01-01', ?, 0,
          'Catatan rahasia', 'https://rapat.contoh.test', 'Aktivitas pribadi', 0, 0)`,
-    ).bind(`profil-${id}`, `CIC-K-${String(number).padStart(4, "0")}`, id),
+    ).bind(`profil-${id}`, `CIC-K-${String(number).padStart(4, "0")}`, id, isAvailable ? 1 : 0),
     ...["uji-sdm", "uji-lama", "uji-sektor"].map((option) =>
       env.DB.prepare("INSERT INTO consultant_options VALUES (?, ?)").bind(`profil-${id}`, option),
     ),
-    ...(consent
-      ? [
-          env.DB.prepare(
-            `INSERT INTO consent_records (id, user_id, purpose, policy_version, granted_at)
-             VALUES (?, ?, ?, 'uji', 0)`,
-          ).bind(`setuju-${id}`, id, consent),
-        ]
-      : []),
   ]);
 }
 
@@ -84,63 +87,194 @@ describe("direktori konsultan publik", () => {
             expertise: ["SDM uji"],
           },
         ],
+        nextPage: null,
       },
     });
     for (const secret of [CONTACT, "@contoh", "CIC-K", "profil-a", "rahasia", "rapat", "pribadi"])
       expect(text).not.toContain(secret);
   });
 
-  it("tidak menerbitkan siapa pun tanpa persetujuan publikasi yang masih berlaku", async () => {
-    await addConsultant("tanpa-persetujuan", { consent: null });
-    await addConsultant("tujuan-lain", { consent: "service_processing" });
+  it("kolom tambahan dari pembaca database tidak pernah ikut keluar", async () => {
+    const list = createListPublicConsultants({
+      consultants: {
+        listPublished: async () => ({
+          consultants: [
+            {
+              id: "id-internal",
+              displayName: "Nama",
+              city: "Kota",
+              province: { code: "32", name: "Jawa Barat", rahasia: "x" },
+              expertise: [],
+              email: "a@contoh.test",
+              isAvailable: false,
+            } as PublishedConsultant,
+          ],
+          hasMore: false,
+        }),
+      },
+      publicIdOf: async () => "0".repeat(32),
+    });
+    expect(await list(1)).toEqual({
+      profiles: [
+        {
+          publicId: "0".repeat(32),
+          displayName: "Nama",
+          city: "Kota",
+          province: { code: "32", name: "Jawa Barat" },
+          expertise: [],
+        },
+      ],
+      nextPage: null,
+    });
+  });
+
+  it("semua yang tercatat tampil, tanpa persetujuan, kesediaan, atau akun aktif", async () => {
+    await addConsultant("biasa");
+    await addConsultant("belum-diaktifkan", { status: "disabled" });
+    await addConsultant("tidak-bersedia", { isAvailable: false });
+    await addConsultant("tanpa-peran", { roles: [] });
     await addConsultant("ditarik");
     await env.DB.prepare(
-      "UPDATE consent_records SET withdrawn_at = 1 WHERE user_id = 'ditarik'",
+      `INSERT INTO consent_records (id, user_id, purpose, policy_version, granted_at, withdrawn_at)
+       VALUES ('setuju', 'ditarik', 'public_profile', 'uji', 0, 1)`,
     ).run();
+    expect(await names(read())).toEqual([
+      "Nama belum-diaktifkan",
+      "Nama biasa",
+      "Nama ditarik",
+      "Nama tanpa-peran",
+      "Nama tidak-bersedia",
+    ]);
+  });
+
+  it("konsultan yang dibuat lewat API langsung tampil, dan hilang sesudah diarsipkan", async () => {
+    await addUser({ id: "pengelola", roles: ["role-operations"] });
+    const actor: Actor = {
+      userId: "pengelola",
+      name: "Pengelola uji",
+      permissions: new Map([
+        ["consultants.read", "all"],
+        ["consultants.manage", "all"],
+        ["consultants.private.read", "all"],
+      ]),
+    };
+    const send = (path: string, body: object) =>
+      createApp({ resolveActor: async () => actor }).request(
+        `/api/v1/consultants${path}`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Sec-Fetch-Site": "same-origin",
+            [EXPECTED_ACTOR_HEADER]: actor.userId,
+          },
+          body: JSON.stringify(body),
+        },
+        env,
+      );
+    expect(await names(read())).toEqual([]);
+    const response = await send("", {
+      name: "Konsultan Baru Uji",
+      email: "baru@contoh.test",
+      phoneE164: CONTACT,
+      nickname: "Baru",
+      gender: "female",
+      cityCode: "3273",
+      classOriginOptionId: "uji-kelas",
+      cohortOptionId: "uji-angkatan",
+      expertiseIds: ["uji-sdm"],
+      serviceProvinceCodes: ["32"],
+      joinedOn: "2026-01-15",
+    });
+    expect(response.status).toBe(201);
+    const { id } = createdConsultantResponseSchema.parse(await response.json()).data;
+    expect(await names(read())).toEqual(["Konsultan Baru Uji"]);
+
+    expect((await send(`/${id}/archive`, { version: 1 })).status).toBe(200);
     expect(await names(read())).toEqual([]);
   });
 
-  it("persetujuan tidak cukup bila disembunyikan, diarsipkan, nonaktif, atau bukan konsultan", async () => {
-    await addConsultant("tampil");
-    await addConsultant("disembunyikan");
-    await addConsultant("arsip");
-    await addConsultant("nonaktif", { status: "disabled" });
-    await addConsultant("bukan-konsultan", { roles: ["role-qa"] });
-    await env.DB.batch([
+  it("melewati satu halaman tanpa ada yang hilang atau ganda", async () => {
+    await addConsultant("a");
+    const total = PUBLIC_CONSULTANT_PAGE_SIZE + 3;
+    const more = (sql: string) =>
       env.DB.prepare(
-        "UPDATE consultants SET is_hidden_on_landing = 1 WHERE user_id = 'disembunyikan'",
-      ),
-      env.DB.prepare("UPDATE consultants SET archived_at = 1 WHERE user_id = 'arsip'"),
+        `WITH RECURSIVE n(i) AS (SELECT 2 UNION ALL SELECT i + 1 FROM n WHERE i < ${total}) ${sql}`,
+      );
+    await env.DB.batch([
+      // Nama yang sama untuk semua: urutannya harus tetap pasti di batas halaman.
+      more(`INSERT INTO users
+        (id, realm, email, email_normalized, full_name, status, created_at, updated_at)
+        SELECT 'u' || i, 'internal', 'u' || i || '@contoh.test', 'u' || i || '@contoh.test',
+          'Nama sama', 'disabled', 0, 0 FROM n`),
+      more(`INSERT INTO consultants
+        (id, code, user_id, nickname, gender, city_code, class_origin_option_id, cohort_option_id,
+          joined_on, availability_confirmed_at, created_at, updated_at)
+        SELECT 'p' || i, 'CIC-K-' || (1000 + i), 'u' || i, 'P', 'male', '3273', 'uji-kelas',
+          'uji-angkatan', '2026-01-01', 0, 0, 0 FROM n`),
     ]);
-    expect(await names(read())).toEqual(["Nama tampil"]);
+    const page = async (query: string) =>
+      publicConsultantsResponseSchema.parse(await (await read({}, query)).json()).data;
+    const first = await page("");
+    const second = await page("?page=2");
+    expect(first.profiles).toHaveLength(PUBLIC_CONSULTANT_PAGE_SIZE);
+    expect(first.nextPage).toBe(2);
+    expect(second.nextPage).toBeNull();
+    const ids = [...first.profiles, ...second.profiles].map(({ publicId }) => publicId);
+    expect(new Set(ids).size).toBe(total);
+    // Tepat satu halaman penuh: tidak menjanjikan halaman kosong.
+    await env.DB.prepare(
+      "UPDATE consultants SET archived_at = 1 WHERE id IN ('p2', 'p3', 'p4')",
+    ).run();
+    expect((await page("")).nextPage).toBeNull();
   });
 
-  it("kosong di production tanpa menyentuh database", async () => {
+  it.each(["0", "-1", "1.5", "abc", "51"])(
+    "menolak page=%s tanpa membaca database",
+    async (page) => {
+      expect((await read({ DB: untouchable }, `?page=${page}`)).status).toBe(400);
+    },
+  );
+
+  it.each([
+    ["production bawaan", { APP_ENV: "production", PUBLIC_DIRECTORY: "closed" }],
+    ["variabelnya hilang", { PUBLIC_DIRECTORY: undefined }],
+    ["salah ketik", { PUBLIC_DIRECTORY: "Open" }],
+  ])("gerbang darurat tertutup (%s): kosong tanpa menyentuh database", async (_, bindings) => {
     await addConsultant("a");
     expect(await names(read())).toEqual(["Nama a"]);
-    const response = await read({ APP_ENV: "production", DB: untouchable });
+    const response = await read({ ...bindings, DB: untouchable });
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(await names(response)).toEqual([]);
   });
 
+  it("production menerbitkan bila gerbangnya dibuka", async () => {
+    await addConsultant("a", { status: "disabled" });
+    const open = { APP_ENV: "production", PUBLIC_DIRECTORY: "open" };
+    expect(await names(read(open))).toEqual(["Nama a"]);
+  });
+
   it.each([
-    ["persetujuan ditarik", "UPDATE consent_records SET withdrawn_at = 1 WHERE user_id = 'a'"],
-    ["profil disembunyikan", "UPDATE consultants SET is_hidden_on_landing = 1 WHERE user_id = 'a'"],
-    ["akun dinonaktifkan", "UPDATE users SET status = 'disabled' WHERE id = 'a'"],
-  ])("%s langsung hilang di permintaan berikutnya", async (_, change) => {
+    ["diarsipkan", "archived_at = 1", "archived_at = NULL"],
+    ["disembunyikan Tim Pusat", "is_hidden_on_landing = 1", "is_hidden_on_landing = 0"],
+  ])("yang %s langsung hilang, dan kembali sesudah dipulihkan", async (_, hide, restore) => {
     await addConsultant("a");
     await addConsultant("b");
     expect(await names(read())).toEqual(["Nama a", "Nama b"]);
-    await env.DB.prepare(change).run();
+    const set = (change: string) =>
+      env.DB.prepare(`UPDATE consultants SET ${change} WHERE user_id = 'a'`).run();
+    await set(hide);
     const response = await read();
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(await names(response)).toEqual(["Nama b"]);
+    await set(restore);
+    expect(await names(read())).toEqual(["Nama a", "Nama b"]);
   });
 
   it("tidak membaca simpanan lama dan tidak menulis yang baru", async () => {
     await addConsultant("a");
     const old = Response.json(
-      { data: { profiles: [] } },
+      { data: { profiles: [], nextPage: null } },
       { headers: { "Cache-Control": "max-age=300" } },
     );
     await caches.default.put(URL_PATH, old);

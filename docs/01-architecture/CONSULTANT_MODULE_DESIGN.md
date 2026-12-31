@@ -132,8 +132,35 @@ L = lihat, U = ubah, – = tidak dikirim dan tidak di-`SELECT`.
 - Hak ubah kontak dan catatan: `consultants.manage` scope all **dan** `consultants.private.read` (tidak bisa mengubah yang tidak bisa dilihat). Aturan ini juga berlaku di server saat membuat profil dengan akun baru, karena isinya memuat kontak (disetujui pemilik proyek 23 Desember 2026). Semua peran yang punya `consultants.manage` scope all saat ini juga punya `consultants.private.read`.
 - Konsultan melihat dan mengubah kontaknya sendiri lewat endpoint profil sendiri (scope own) tanpa `consultants.private.read`, dan tidak pernah menerima catatan internal.
 - Nama, email, dan WA disimpan lewat modul `identity` (bagian 1).
-- **`is_hidden_on_landing` bukan persetujuan publikasi (syarat pemilik proyek, 23 Desember 2026).** Bawaan `false` hanya diterima selama publikasi profil konsultan nonaktif. Nilai `false` berarti "Tim Pusat tidak menyembunyikan", tidak pernah berarti konsultan setuju data pribadinya dipublikasikan. Tidak ada endpoint atau halaman publik yang boleh memakai kolom ini sebagai dasar tampil sebelum Q-04 diputuskan. `GET /public/landing/consultants` (LP-02B) karena itu mensyaratkan baris `consent_records` bertujuan `public_profile`; kolom ini hanya bisa menyembunyikan. Layar untuk memberi persetujuan itu belum ada.
+- **Digantikan bagian 10A sejak 31 Desember 2026; dipertahankan sebagai riwayat.** **`is_hidden_on_landing` bukan persetujuan publikasi (syarat pemilik proyek, 23 Desember 2026).** Bawaan `false` hanya diterima selama publikasi profil konsultan nonaktif. Nilai `false` berarti "Tim Pusat tidak menyembunyikan", tidak pernah berarti konsultan setuju data pribadinya dipublikasikan. Tidak ada endpoint atau halaman publik yang boleh memakai kolom ini sebagai dasar tampil sebelum Q-04 diputuskan. `GET /public/landing/consultants` (LP-02B) karena itu mensyaratkan baris `consent_records` bertujuan `public_profile`; kolom ini hanya bisa menyembunyikan. Layar untuk memberi persetujuan itu belum ada.
 - Test wajib di implementasi: setiap peran pada rincian, daftar, pencarian, dan ekspor; peran dengan ekspor tanpa `consultants.private.read` tidak menerima kolom pribadi; konsultan tidak menerima catatan.
+
+## 10A. Publikasi di landing page
+
+Keputusan pemilik proyek, 31 Desember 2026 (Q-04). Menggantikan syarat persetujuan `public_profile` dari LP-02B.
+
+| Hal | Aturan |
+|---|---|
+| Siapa yang tampil | Semua konsultan yang tercatat, otomatis, termasuk yang baru ditambah atau diimpor |
+| Siapa yang tidak | Yang diarsipkan. Langsung hilang, dan kembali bila dipulihkan |
+| Tidak diperiksa | Persetujuan publikasi, kesediaan menerima proyek, status akun, dan peran akun |
+| Kolom yang keluar | Nama, keahlian yang masih aktif, kota/kabupaten, provinsi, dan penanda publik acak-tetap. Daftarnya tertutup di server (`publicConsultantSchema`) |
+
+- **Status akun tidak dipakai**, karena akun konsultan baru selalu nonaktif sampai diaktifkan Super Admin (Q-33). Akibatnya, **menonaktifkan akun tidak menghapus seseorang dari landing page; arsipkan profilnya.**
+- **`is_hidden_on_landing`** tetap berlaku sebagai pengecualian per orang, misalnya bila konsultannya keberatan. Bawaannya `0` dan belum ada tombolnya di layar; hanya lewat API oleh pengelola konsultan.
+- **Kesediaan menerima proyek** tetap dipakai untuk penugasan (BR-06), bukan untuk publikasi.
+- `consent_records` untuk Member dan pengajuan konsultasi tidak berubah. Tujuan `public_profile` tetap ada di skema, tetapi tidak lagi dibaca.
+- **Jumlah:** API membagi hasil per 200 orang (`nextPage`), dan landing membaca semua halaman sebelum menghitung peta, ranking, saringan, dan kartu. Bila satu halaman gagal, tidak ada angka yang ditampilkan.
+
+**Gerbang darurat.** `PUBLIC_DIRECTORY` di `wrangler.jsonc`: hanya nilai persis `open` yang membuka. Selain itu API menjawab daftar kosong tanpa membaca database.
+
+| Lingkungan | Nilai |
+|---|---|
+| Local, development | `open` (data fiktif) |
+| Production | `closed` |
+
+- **Membuka production** membutuhkan izin tertulis pemilik proyek, lalu Pull Request yang mengubah nilainya di `wrangler.jsonc` dan `scripts/deploy-config.mjs`. Sebelumnya, TD-36 diselesaikan dan aturan WAF disesuaikan pemilik proyek.
+- **Menutup saat insiden:** ubah variabel itu menjadi `closed` di dashboard Cloudflare (Worker production, Settings, Variables), lalu samakan lewat Pull Request supaya pemasangan berikutnya tidak membukanya lagi. Peta tetap tampil, tanpa nama dan angka.
 
 ## 11. Impor dan ekspor CSV
 

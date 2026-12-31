@@ -58,8 +58,7 @@ export type ConsultantProfile = {
 export type LandingMap = { url: string; credit: string; creditHref: string };
 
 /**
- * Direktori profil yang disetujui tampil. Peta dan ranking dihitung dari `people`, jadi bisa lebih kecil
- * daripada `LandingStatistics.consultants` bila tidak semua konsultan bersedia tampil.
+ * Direktori konsultan. Peta, ranking, saringan, dan kartu semuanya dihitung dari `people`.
  */
 export type ConsultantDirectory = {
   expertise: readonly string[];

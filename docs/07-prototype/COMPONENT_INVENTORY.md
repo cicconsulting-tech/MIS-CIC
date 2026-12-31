@@ -330,7 +330,7 @@ Aturan isi dan pembagian file: [SPRINT_LP_01](../06-planning/SPRINT_LP_01.md). `
 | `AboutSection` (`JourneyTimeline`) | Tentang, keunggulan, alur bernomor dari `journey.steps` | Tanpa keunggulan dan rincian tahap |
 | `ServicesSection` (`ServiceCard`) | Kartu layanan dengan ikon dan aksen | Delapan nama layanan dari pemilik proyek (31 Desember 2026); tanpa deskripsi sampai teks resminya ada |
 | `ImpactSection` | Kartu angka, kutipan, catatan | Tidak tampil |
-| `ConsultantSection` (`ConsultantMap`, `ConsultantCard`) | Peta yang bisa dipilih, ranking, filter keahlian dan provinsi, paling banyak delapan kartu | Peta selalu tampil; ranking, saringan, dan kartu hanya bila ada profil publik (Q-04) |
+| `ConsultantSection` (`ConsultantMap`, `ConsultantCard`) | Peta yang bisa dipilih, ranking, filter keahlian dan provinsi, delapan kartu pertama dan tombol untuk menampilkan sisanya | Peta selalu tampil; ranking, saringan, dan kartu hanya bila API mengirim profil (Q-04) |
 | `ContactSection` (`ContactDetails`) | Panel ajakan; kartu kontak dan media sosial | Keterangan "belum dibuka" dan semua kontak resmi |
 | `LandingFooter` (`FooterContact`) | Merek, tautan bagian, pintu masuk, kontak dari data yang sama | Tampil |
 

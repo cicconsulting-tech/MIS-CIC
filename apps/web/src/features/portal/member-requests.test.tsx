@@ -182,6 +182,11 @@ describe("pengajuan konsultasi Member", () => {
       screen.getByRole<HTMLProgressElement>("progressbar", { name: "Posisi tahap formulir" });
     expect(progress().value).toBe(1);
     expect(progress().max).toBe(5);
+    expect(
+      progress().compareDocumentPosition(
+        screen.getByLabelText("Nama lengkap pemilik usaha (wajib)"),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     const name = screen.getByLabelText<HTMLInputElement>("Nama lengkap pemilik usaha (wajib)");
     expect(name.value).toBe("Nama Pemilik");
     expect(name.required).toBe(true);

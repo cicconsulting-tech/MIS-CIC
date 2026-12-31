@@ -112,6 +112,44 @@ describe("kebijakan production operasional", () => {
     ]);
   });
 
+  it("menolak aturan WAF yang hanya memberi challenge", async () => {
+    const { request, ...rest } = setup();
+    const challenged = async (url: URL, init: RequestInit) =>
+      url.pathname === "/api/v1/public/members"
+        ? new Response(BLOCKED, { status: 403, headers: { "cf-mitigated": "challenge" } })
+        : request(url, init);
+    expect(await operationalProblems({ ...rest, request: challenged })).toEqual([
+      expect.stringContaining("challenge, bukan Block"),
+    ]);
+  });
+
+  /** Jawaban login asli, dengan cookie Cloudflare di depan dan cookie aplikasi yang bisa dirusak. */
+  const withCloudflareCookie = (change: (cookie: string) => string) => ({
+    tamper: (path: string, response: Response) => {
+      if (path !== "/auth/google/start") return response;
+      const headers = new Headers(response.headers);
+      const [cookie = ""] = response.headers.getSetCookie();
+      headers.delete("Set-Cookie");
+      headers.append("Set-Cookie", "__cf_bm=x; Path=/; HttpOnly; Secure; SameSite=None");
+      headers.append("Set-Cookie", change(cookie));
+      return new Response(null, { status: 302, headers });
+    },
+  });
+
+  it("tidak terkecoh cookie tambahan dari Cloudflare pada login yang sehat", async () => {
+    expect(await check(withCloudflareCookie((cookie) => cookie))).toEqual([]);
+  });
+
+  it.each(["HttpOnly", "Secure"])(
+    "menolak cookie login tanpa %s, walau cookie Cloudflare memilikinya",
+    async (attribute) => {
+      const strip = (cookie: string) => cookie.replace(new RegExp(`; ${attribute}`, "i"), "");
+      const problems = await check(withCloudflareCookie(strip));
+      expect(problems).toHaveLength(2);
+      expect(problems[0]).toContain("cookie login tidak dilindungi");
+    },
+  );
+
   it("menolak direktori konsultan yang terbuka", async () => {
     const limiter = { limit: async () => ({ success: true }) };
     const open = {

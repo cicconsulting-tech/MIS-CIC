@@ -21,6 +21,7 @@ export const PRIVATE_READS = [
   "/api/v1/admin/options",
   "/api/v1/admin/audit-logs",
   "/api/v1/portal/profile",
+  "/api/v1/portal/requests",
 ];
 /** Impor, ekspor, dan sakelar pendaftaran: tanpa login ditolak sebelum isinya dibaca. */
 export const PRIVATE_WRITES = [
@@ -32,6 +33,8 @@ export const PRIVATE_WRITES = [
   "POST /api/v1/admin/options/import",
 ];
 
+/** Sama dengan nama di modul identity; test-nya memakai aplikasi yang sebenarnya. */
+const LOGIN_COOKIE = "__Host-cic_oauth=";
 const REGISTRATION = "/api/v1/public/members";
 const CONTAINED = [
   "/auth/options",
@@ -115,8 +118,12 @@ async function loginProblems(get, base) {
       target.searchParams.get("redirect_uri") !== callback
     )
       problems.push(`${path}: tidak menuju Google dengan alamat kembali production`);
-    const cookie = start.headers.get("Set-Cookie") ?? "";
-    if (!/^__Host-/.test(cookie) || !/;\s*HttpOnly/i.test(cookie) || !/;\s*Secure/i.test(cookie))
+    // Cloudflare bisa menambahkan cookie sendiri, jadi hanya cookie aplikasi yang dinilai.
+    const cookies = start.headers
+      .getSetCookie()
+      .filter((cookie) => cookie.startsWith(LOGIN_COOKIE));
+    const isProtected = ([cookie]) => /;\s*HttpOnly/i.test(cookie) && /;\s*Secure/i.test(cookie);
+    if (cookies.length !== 1 || !isProtected(cookies))
       problems.push(`${path}: cookie login tidak dilindungi`);
   }
   return problems;
@@ -166,9 +173,11 @@ async function gateProblems(get) {
     method: "POST",
     headers: { Origin: "https://smoke.invalid" },
   });
-  if (submission.status !== 403 || isFromApp(submission))
+  // Challenge masih bisa dilewati orang; aturan yang disetujui adalah Block.
+  const isChallenge = submission.headers.has("cf-mitigated");
+  if (submission.status !== 403 || isFromApp(submission) || isChallenge)
     problems.push(
-      `POST ${REGISTRATION}: harus dihentikan WAF sebelum aplikasi, aktual ${describe(submission)}`,
+      `POST ${REGISTRATION}: harus dihentikan WAF sebelum aplikasi, aktual ${isChallenge ? "challenge, bukan Block" : describe(submission)}`,
     );
   return problems;
 }

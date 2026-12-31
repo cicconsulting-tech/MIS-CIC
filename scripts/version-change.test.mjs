@@ -111,7 +111,7 @@ function operationalAnswer({ method, url }) {
   if (pathname === "/auth/google/start") {
     const target = new URL("https://accounts.google.com/o/oauth2/v2/auth");
     target.searchParams.set("redirect_uri", `${base}/auth/google/callback`);
-    const cookie = "__Host-uji=x; Path=/; HttpOnly; Secure";
+    const cookie = "__Host-cic_oauth=x; Path=/; HttpOnly; Secure";
     return { status: 302, body: "", headers: { Location: target.href, "Set-Cookie": cookie } };
   }
   if (answers[pathname]) return answers[pathname];

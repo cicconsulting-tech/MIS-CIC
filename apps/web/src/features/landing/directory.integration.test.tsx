@@ -16,12 +16,14 @@ const body: PublicConsultantsResponse = {
         province: { code: "32", name: "Jabar" },
         city: "Bandung",
         expertise: ["SDM"],
+        industries: ["Kuliner"],
       },
       {
         publicId: "00000000000000000000000000000002",
         displayName: "Profil Contoh Timur",
         province: { code: "35", name: "Jawa Timur" },
         expertise: ["Strategi Bisnis"],
+        industries: [],
       },
     ],
     nextPage: null,
@@ -73,6 +75,16 @@ describe("integrasi direktori landing", () => {
       within(directory).getByRole("button", { name: "Jabar: 1 konsultan dalam ranking" }),
     ).toBeTruthy();
 
+    expect(within(directory).getByText("Bidang Industri").parentElement?.textContent).toBe(
+      "Bidang IndustriKuliner",
+    );
+    const filter = within(within(directory).getByRole("group", { name: "Spesialisasi" }));
+    expect(filter.getAllByRole("button").map(({ textContent }) => textContent)).toEqual([
+      "Semua",
+      "SDM",
+      "Strategi Bisnis",
+    ]);
+
     await user.click(west);
     expect(within(directory).getByText("Profil Contoh Barat")).toBeTruthy();
     expect(within(directory).queryByText("Profil Contoh Timur")).toBeNull();
@@ -97,6 +109,7 @@ describe("integrasi direktori landing", () => {
         index % 3 === 0 ? { code: "35", name: "Jawa Timur" } : { code: "32", name: "Jawa Barat" },
       city: "Kota Contoh",
       expertise: [index % 2 === 0 ? "SDM" : "Pemasaran"],
+      industries: [],
     });
     const people = Array.from({ length: PUBLIC_CONSULTANT_PAGE_SIZE + 40 }, (_, i) =>
       person(i + 1),

@@ -234,7 +234,7 @@ Bila MVP perlu lebih kecil, kandidat pertama untuk ditunda adalah integrasi rapa
 | Dependencies (fase) | 4, 7, 8 |
 | Tasks | Berbagi hasil; portal; landing statis dengan data cache; persetujuan profil publik; metadata SEO. |
 | Deliverables | Modul portal dan landing. |
-| Acceptance criteria | Hanya hasil yang dibagikan terlihat; response publik tanpa data pribadi; konsultan tanpa persetujuan tidak tampil. |
+| Acceptance criteria | Hanya hasil yang dibagikan terlihat; response publik tanpa data pribadi; konsultan yang diarsipkan tidak tampil (Q-04, 31 Desember 2026; semula: konsultan tanpa persetujuan tidak tampil). |
 | Testing | TC-PORTAL, TC-PUBLIC. |
 | Risks | Konten belum siap; data pribadi bocor lewat cache. |
 | Kompleksitas | M |

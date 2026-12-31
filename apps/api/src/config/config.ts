@@ -4,6 +4,7 @@ const schema = z
   .object({
     APP_ENV: z.enum(["local", "development", "production"]),
     APP_VERSION: z.string().min(1),
+    PUBLIC_DIRECTORY: z.unknown().optional(),
     GOOGLE_CLIENT_ID: z.string().min(1).optional(),
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   })
@@ -14,6 +15,8 @@ const schema = z
 export type AppConfig = {
   environment: z.infer<typeof schema>["APP_ENV"];
   version: string;
+  /** Hanya nilai persis `open` yang membuka; kosong atau salah ketik berarti tertutup. */
+  isPublicDirectoryOpen: boolean;
   google: { clientId: string; clientSecret: string } | null;
 };
 
@@ -24,10 +27,12 @@ export function loadConfig(env: unknown): AppConfig {
     const names = parsed.error.issues.map((issue) => issue.path.join(".")).join(", ");
     throw new Error(`Konfigurasi tidak valid: ${names}`);
   }
-  const { APP_ENV, APP_VERSION, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = parsed.data;
+  const { APP_ENV, APP_VERSION, PUBLIC_DIRECTORY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } =
+    parsed.data;
   return {
     environment: APP_ENV,
     version: APP_VERSION,
+    isPublicDirectoryOpen: PUBLIC_DIRECTORY === "open",
     google:
       GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
         ? { clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET }

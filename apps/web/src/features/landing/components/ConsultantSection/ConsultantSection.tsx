@@ -9,6 +9,9 @@ import { SectionHeading } from "../SectionHeading";
 import { ConsultantCard } from "./ConsultantCard";
 import { ConsultantMap } from "./ConsultantMap";
 
+const FIRST_CARDS = 8;
+const MORE_CARDS = 24;
+
 /** Fixture saat ini memakai format "Kota, Provinsi" atau nama provinsi saja. */
 function provinceOf(place: string) {
   return place.slice(place.lastIndexOf(",") + 1).trim();
@@ -49,6 +52,7 @@ export function ConsultantSection({
 }) {
   const [expertise, setExpertise] = useState("");
   const [province, setProvince] = useState("");
+  const [cardLimit, setCardLimit] = useState(FIRST_CARDS);
   const provinceSelect = useRef<HTMLSelectElement>(null);
   const regions = new Map(
     directory.people.map((person) => {
@@ -80,13 +84,23 @@ export function ConsultantSection({
 
   const isEmpty = directory.people.length === 0;
 
-  function toggleProvince(name: string) {
-    setProvince((current) => (current === name ? "" : name));
+  function chooseExpertise(name: string) {
+    setExpertise(name);
+    setCardLimit(FIRST_CARDS);
+  }
+
+  function chooseProvince(code: string) {
+    setProvince(code);
+    setCardLimit(FIRST_CARDS);
+  }
+
+  function toggleProvince(code: string) {
+    chooseProvince(province === code ? "" : code);
   }
 
   function resetFilters() {
-    setExpertise("");
-    setProvince("");
+    chooseExpertise("");
+    chooseProvince("");
     provinceSelect.current?.focus();
   }
 
@@ -162,7 +176,7 @@ export function ConsultantSection({
                 className="rounded-full! px-3.5"
                 variant={expertise === name ? "primary" : "secondary"}
                 aria-pressed={expertise === name}
-                onClick={() => setExpertise(name)}
+                onClick={() => chooseExpertise(name)}
               >
                 {name || "Semua"}
               </Button>
@@ -183,7 +197,7 @@ export function ConsultantSection({
                   ...provinces.map(([value, label]) => ({ value, label })),
                 ]}
                 value={province}
-                onChange={(event) => setProvince(event.currentTarget.value)}
+                onChange={(event) => chooseProvince(event.currentTarget.value)}
               />
             </label>
             <Button variant="secondary" size="base" disabled={!hasFilters} onClick={resetFilters}>
@@ -191,8 +205,8 @@ export function ConsultantSection({
             </Button>
           </div>
           <p role="status" className="mt-5 text-center text-small text-ink-soft">
-            {shown.length > 8
-              ? `Menampilkan 8 dari ${shown.length} profil.`
+            {shown.length > cardLimit
+              ? `Menampilkan ${cardLimit} dari ${shown.length} profil.`
               : shown.length > 0
                 ? `${shown.length} profil ditemukan.`
                 : "Tidak ada profil yang cocok."}
@@ -202,13 +216,24 @@ export function ConsultantSection({
               aria-label="Profil konsultan"
               className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
             >
-              {shown.slice(0, 8).map((person) => (
+              {shown.slice(0, cardLimit).map((person) => (
                 <ConsultantCard
                   key={person.publicId ?? `${person.name}-${person.place}`}
                   person={person}
                 />
               ))}
             </ul>
+          )}
+          {shown.length > cardLimit && (
+            <div className="mt-4 flex justify-center">
+              <Button
+                variant="secondary"
+                size="base"
+                onClick={() => setCardLimit((current) => current + MORE_CARDS)}
+              >
+                Tampilkan lebih banyak
+              </Button>
+            </div>
           )}
           <p className="mt-5 text-center text-small text-ink-soft">{directory.note}</p>
         </>

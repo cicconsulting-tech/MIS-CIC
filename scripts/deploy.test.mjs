@@ -93,6 +93,9 @@ const mixups = {
   "APP_ENV local di production": (env) => {
     env.production.vars.APP_ENV = "local";
   },
+  "direktori publik terbuka di production tanpa izin": (env) => {
+    env.production.vars.PUBLIC_DIRECTORY = "open";
+  },
   "secret ditulis di berkas": (env) => {
     env.production.vars.GOOGLE_CLIENT_SECRET = "contoh";
   },

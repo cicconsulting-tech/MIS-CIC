@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
+import { FieldRow } from "@/components/molecules/FormField";
 
 type Props = {
   title: string;
@@ -26,7 +27,9 @@ export function FormSection({ title, hint, hasError, startsOpen, children }: Pro
         {title}
         <span className="block text-sm font-normal text-ink-soft">{hint}</span>
       </summary>
-      <div className="grid gap-3 pt-1 pb-4">{children}</div>
+      <div className="pt-1 pb-4">
+        <FieldRow>{children}</FieldRow>
+      </div>
     </details>
   );
 }

@@ -82,35 +82,44 @@ export function AuditTable({ query, paged, onActor, onMove }: Props) {
       {rows.length === 0 ? (
         <EmptyState title="Belum ada aktivitas yang cocok." />
       ) : (
-        <table className="w-full rounded-card border border-line bg-surface text-left max-desktop:block">
-          <caption className="sr-only">Riwayat aktivitas, terbaru lebih dulu</caption>
-          <thead className="border-b border-line text-small text-ink-soft max-desktop:sr-only">
-            <tr>
-              {headers.map((header) => (
-                <th key={header} scope="col" className="px-4 py-3 font-semibold">
-                  {header}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line max-desktop:block">
-            {rows.map((entry) => (
-              <tr key={entry.id} className="max-desktop:block max-desktop:p-4">
-                {cells(entry, onActor).map((cell, index) => (
-                  <td
-                    key={headers[index]}
-                    className="break-words align-top desktop:px-4 desktop:py-2 max-desktop:flex max-desktop:justify-between max-desktop:gap-4 max-desktop:py-1"
+        <div className="desktop:overflow-x-auto desktop:rounded-card desktop:border desktop:border-line desktop:bg-surface">
+          <table className="w-full text-left max-desktop:block desktop:text-sm">
+            <caption className="sr-only">Riwayat aktivitas, terbaru lebih dulu</caption>
+            <thead className="border-b border-line bg-canvas text-xs text-ink-soft max-desktop:sr-only">
+              <tr>
+                {headers.map((header) => (
+                  <th
+                    key={header}
+                    scope="col"
+                    className="px-4 py-2.5 font-semibold whitespace-nowrap"
                   >
-                    <span aria-hidden="true" className="text-sm text-ink-soft desktop:hidden">
-                      {headers[index]}
-                    </span>
-                    <span className="max-desktop:text-right">{cell}</span>
-                  </td>
+                    {header}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="desktop:divide-y desktop:divide-line max-desktop:grid max-desktop:gap-3">
+              {rows.map((entry) => (
+                <tr
+                  key={entry.id}
+                  className="max-desktop:block max-desktop:rounded-card max-desktop:border max-desktop:border-line max-desktop:bg-surface max-desktop:p-4"
+                >
+                  {cells(entry, onActor).map((cell, index) => (
+                    <td
+                      key={headers[index]}
+                      className="break-words align-top desktop:px-4 desktop:py-2 max-desktop:flex max-desktop:justify-between max-desktop:gap-4 max-desktop:py-1"
+                    >
+                      <span aria-hidden="true" className="text-sm text-ink-soft desktop:hidden">
+                        {headers[index]}
+                      </span>
+                      <span className="max-desktop:text-right">{cell}</span>
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <nav aria-label="Halaman riwayat" className="mt-4 flex flex-wrap justify-end gap-2">
         {paged && (

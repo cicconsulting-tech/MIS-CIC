@@ -24,7 +24,7 @@ Keputusan pemilik proyek. **Berlaku di atas** keputusan lama yang berbeda, di do
 | Impor massal Klien, Konsultan, Pengguna, Member, serta Kategori & Pilihan | **Dibuka** untuk peran yang berwenang. Dari utang yang dulu menahannya hanya TD-06 yang menyangkut impor |
 | Ekspor massal konsultan | **Tertutup**, backlog. Menunggu TD-04, TD-07, TD-09, dan INC-01 |
 | Pengajuan konsultasi | **Tertutup** sampai pengelolaan pengajuan untuk Tim Pusat selesai (Q-63) |
-| Direktori konsultan publik | Tidak menampilkan data asli sampai ada mekanisme persetujuan konsultan (Q-04) |
+| Direktori konsultan publik | Semula: tidak menampilkan data asli sampai ada mekanisme persetujuan konsultan. **Diperbarui 31 Desember 2026 (Q-04):** tampil otomatis tanpa persetujuan per konsultan. Gerbangnya di production tetap **tertutup** sampai ada izin tertulis |
 | Pendaftaran Member | Dibuka lagi sesudah rilis stabil, **hanya untuk peserta pilot yang diundang** |
 | Pembatasan alamat IP sementara di WAF | Dipersempit sesudah rilis stabil, supaya pengguna bisa masuk dari mana saja. Pembatasan pendaftaran pilot dan proteksi lain tetap |
 | INC-01 | Tetap **OPEN** |

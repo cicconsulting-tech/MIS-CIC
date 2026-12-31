@@ -59,7 +59,7 @@ export function ConsultantTable({ query, detailOf, onOpen, ...paging }: Props) {
       header: "Status",
       cell: (row) => (
         <span className="inline-flex flex-wrap gap-1 max-desktop:justify-end">
-          <StatusBadge tone={row.isAvailable ? "neutral" : "attention"}>
+          <StatusBadge tone={row.isAvailable ? "success" : "attention"}>
             {row.isAvailable ? "Bersedia" : "Tidak bersedia"}
           </StatusBadge>
           {row.archivedAt && <StatusBadge tone="attention">Terarsip</StatusBadge>}

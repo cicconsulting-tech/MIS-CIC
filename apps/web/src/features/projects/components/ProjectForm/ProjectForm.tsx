@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { type Resolver, useForm } from "react-hook-form";
 import { Button } from "@/components/atoms/Button";
 import type { Choice } from "@/components/atoms/Select";
-import { TextField } from "@/components/molecules/FormField";
+import { FieldRow, TextField } from "@/components/molecules/FormField";
 import { useToast } from "@/components/molecules/Toast";
 import { Dialog, DialogActions } from "@/components/organisms/Dialog";
 import { applyServerErrors } from "@/lib/form-errors";
@@ -128,18 +128,20 @@ export function ProjectForm({
           }}
           error={errors.members?.message ?? errors.members?.root?.message}
         />
-        <TextField
-          label="Tanggal mulai"
-          type="date"
-          error={errors.startsOn?.message}
-          {...form.register("startsOn", orNull)}
-        />
-        <TextField
-          label="Target selesai"
-          type="date"
-          error={errors.targetEndsOn?.message}
-          {...form.register("targetEndsOn", orNull)}
-        />
+        <FieldRow>
+          <TextField
+            label="Tanggal mulai"
+            type="date"
+            error={errors.startsOn?.message}
+            {...form.register("startsOn", orNull)}
+          />
+          <TextField
+            label="Target selesai"
+            type="date"
+            error={errors.targetEndsOn?.message}
+            {...form.register("targetEndsOn", orNull)}
+          />
+        </FieldRow>
         {problem && (
           <p role="alert" className="text-danger">
             {problem}

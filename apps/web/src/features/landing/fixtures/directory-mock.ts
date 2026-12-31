@@ -34,6 +34,7 @@ const data: PublicConsultantsResponse = {
         expertise: ["SDM", "Strategi Bisnis"],
       },
     ],
+    nextPage: null,
   },
 };
 

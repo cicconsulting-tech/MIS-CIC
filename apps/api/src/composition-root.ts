@@ -423,13 +423,12 @@ export function consultantImportServices(env: Env): ConsultantImportServices {
 }
 
 /**
- * Direktori publik hanya terbuka untuk data contoh di local dan development. Membukanya di production
- * membutuhkan keputusan Q-04 dan persetujuan pemilik proyek.
+ * Gerbang darurat untuk seluruh direktori publik: `PUBLIC_DIRECTORY` di wrangler.jsonc. Tanpa
+ * persetujuan per konsultan (Q-04). Membukanya di production membutuhkan izin pemilik proyek.
  */
 export function publicConsultantServices(env: Env): PublicConsultantServices {
-  const { environment } = loadConfig(env);
   return {
-    isOpen: environment === "local" || environment === "development",
+    isOpen: loadConfig(env).isPublicDirectoryOpen,
     listPublicConsultants: createListPublicConsultants({
       consultants: new D1PublishedConsultants(env.DB),
       publicIdOf: publicConsultantId,

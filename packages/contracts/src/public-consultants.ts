@@ -1,7 +1,9 @@
 import { z } from "zod";
 
-/** Batas yang sama dipakai landing. Bila kelak lebih banyak, angka peta harus dihitung server. */
-export const PUBLIC_CONSULTANT_LIMIT = 100;
+/** Isi satu halaman jawaban. Landing membaca semua halaman, jadi tidak ada yang terpotong. */
+export const PUBLIC_CONSULTANT_PAGE_SIZE = 200;
+/** Pengaman pembacaan berantai: 10.000 konsultan. */
+export const PUBLIC_CONSULTANT_MAX_PAGE = 50;
 export const PUBLIC_EXPERTISE_LIMIT = 20;
 
 /**
@@ -19,10 +21,16 @@ export const publicConsultantSchema = z.strictObject({
 });
 export type PublicConsultant = z.infer<typeof publicConsultantSchema>;
 
-/** `GET /api/v1/public/landing/consultants`. Kosong juga selama publikasi ditutup. */
+export const publicConsultantsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(PUBLIC_CONSULTANT_MAX_PAGE).default(1),
+});
+
+/** `GET /api/v1/public/landing/consultants?page=1`. Kosong juga selama publikasi ditutup. */
 export const publicConsultantsResponseSchema = z.strictObject({
   data: z.strictObject({
-    profiles: z.array(publicConsultantSchema).max(PUBLIC_CONSULTANT_LIMIT),
+    profiles: z.array(publicConsultantSchema).max(PUBLIC_CONSULTANT_PAGE_SIZE),
+    /** Halaman berikutnya, atau `null` bila ini yang terakhir. */
+    nextPage: z.int().min(2).max(PUBLIC_CONSULTANT_MAX_PAGE).nullable(),
   }),
 });
 export type PublicConsultantsResponse = z.infer<typeof publicConsultantsResponseSchema>;

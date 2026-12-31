@@ -48,7 +48,12 @@ const expectedEnv = (name, { name: worker, domain, database, databaseId }) => ({
   workers_dev: false,
   preview_urls: false,
   // Secret diisi di Cloudflare dan tidak pernah ditulis di berkas ini.
-  vars: { APP_ENV: name, APP_VERSION: "dev" },
+  vars: {
+    APP_ENV: name,
+    APP_VERSION: "dev",
+    // Direktori konsultan publik tetap tertutup di production sampai ada izin tertulis.
+    PUBLIC_DIRECTORY: name === "production" ? "closed" : "open",
+  },
   observability: { enabled: true, redact_query_string: true },
   d1_databases: [
     {
@@ -80,7 +85,11 @@ export function isolationProblems(config) {
   };
   expect("Isian bersama", Object.keys(config).sort(), TOP_LEVEL);
   expect("Daftar lingkungan", Object.keys(config.env ?? {}).sort(), Object.keys(TARGETS).sort());
-  expect("Variabel bawaan", config.vars, { APP_ENV: "local", APP_VERSION: "dev" });
+  expect("Variabel bawaan", config.vars, {
+    APP_ENV: "local",
+    APP_VERSION: "dev",
+    PUBLIC_DIRECTORY: "open",
+  });
   expect("Database bawaan", config.d1_databases, [
     {
       binding: "DB",

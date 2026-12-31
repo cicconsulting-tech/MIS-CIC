@@ -1,5 +1,5 @@
 import type { OwnRequests, PortalStep, RequestStatus } from "@cic/contracts";
-import { ClipboardList } from "lucide-react";
+import { CheckCircle2, ClipboardList, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { StatusBadge } from "@/components/atoms/Badge";
@@ -32,6 +32,14 @@ const statuses: Record<RequestStatus, string> = {
   cancelled: "Dibatalkan",
 };
 
+const statusTones = {
+  submitted: "info",
+  in_review: "attention",
+  scheduled: "info",
+  closed: "success",
+  cancelled: "neutral",
+} as const;
+
 const date = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" });
 
 export default function MemberRequestsPage() {
@@ -60,9 +68,10 @@ function MemberRequests() {
       {saved && (
         <p
           role="status"
-          className="rounded-control border border-line bg-brand-soft p-3 font-medium text-success"
+          className="flex items-start gap-2 rounded-control border border-line bg-brand-soft p-4 font-medium text-success"
         >
-          Pengajuan berhasil dikirim.
+          <CheckCircle2 aria-hidden="true" className="size-5 shrink-0" /> Pengajuan berhasil
+          dikirim.
         </p>
       )}
       {requests.isPending && <p role="status">Memuat pengajuan…</p>}
@@ -86,7 +95,13 @@ function MemberRequests() {
         <EmptyState title="Formulir pengajuan belum tersedia." description="Coba lagi nanti." />
       )}
       {form && profile.data?.complete && !open && (
-        <div>
+        <section
+          aria-label="Pengajuan baru"
+          className="grid gap-3 rounded-panel border border-line bg-surface p-4 sm:grid-cols-[1fr_auto] sm:items-center sm:p-5"
+        >
+          <p className="text-sm leading-relaxed text-ink-soft">
+            Pilih layanan dan isi formulir sesuai kebutuhan usaha Anda.
+          </p>
           <Button
             className="w-full sm:w-auto"
             onClick={() => {
@@ -94,9 +109,9 @@ function MemberRequests() {
               setOpen(true);
             }}
           >
-            Buat pengajuan
+            <Plus aria-hidden="true" className="size-4" /> Buat pengajuan
           </Button>
-        </div>
+        </section>
       )}
       {form && data && profile.data?.complete && open && (
         <ConsultationForm
@@ -123,22 +138,22 @@ function RequestHistory({ data }: { data: OwnRequests }) {
         Riwayat pengajuan
       </h2>
       {data.step && (
-        <p className="rounded-control border border-line bg-brand-soft p-3 text-sm">
+        <p className="rounded-control border border-line bg-brand-soft px-4 py-3 text-sm font-medium text-brand-strong">
           Tahap saat ini: {stages[data.step]}
         </p>
       )}
       {data.requests.length === 0 ? (
         <EmptyState title="Belum ada pengajuan." icon={ClipboardList} />
       ) : (
-        <ul className="grid gap-3">
+        <ul className="divide-y divide-line rounded-panel border border-line bg-surface">
           {data.requests.map((request) => (
             <li
               key={request.id}
-              className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-2 rounded-panel border border-line bg-surface p-4 max-sm:grid-cols-1"
+              className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5 p-4 max-sm:grid-cols-1 sm:p-5"
             >
               <h3 className="wrap-anywhere font-semibold">{request.programName}</h3>
               <div>
-                <StatusBadge tone={request.status === "in_review" ? "attention" : "neutral"}>
+                <StatusBadge tone={statusTones[request.status]}>
                   {statuses[request.status]}
                 </StatusBadge>
               </div>

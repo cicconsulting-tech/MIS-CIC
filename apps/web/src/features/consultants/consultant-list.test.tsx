@@ -326,9 +326,13 @@ describe("ekspor konsultan", () => {
   });
 });
 
-it.each(["production", "unknown", undefined])(
-  "menutup operasi massal bila lingkungan %s, tetapi tambah satu konsultan tetap ada",
-  async (environment) => {
+it.each([
+  ["production", true],
+  ["unknown", false],
+  [undefined, false],
+])(
+  "lingkungan %s: ekspor tertutup, impor terbuka=%s, dan tambah satu konsultan tetap ada",
+  async (environment, importIsOpen) => {
     const { client } = open("/app/konsultan", [...MANAGER, "consultants.export"], {
       "GET /api/v1/health": () =>
         Response.json({
@@ -339,7 +343,9 @@ it.each(["production", "unknown", undefined])(
     await waitFor(() =>
       expect(client.getQueryState(["system", "health"])?.fetchStatus).toBe("idle"),
     );
-    expect(screen.queryByRole("button", { name: "Impor CSV" })).toBeNull();
+    expect(screen.queryAllByRole("button", { name: "Impor CSV" })).toHaveLength(
+      importIsOpen ? 1 : 0,
+    );
     expect(screen.queryByRole("button", { name: "Ekspor CSV" })).toBeNull();
   },
 );

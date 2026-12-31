@@ -1,5 +1,4 @@
 import { publicConsultantsResponseSchema } from "@cic/contracts";
-import { consultantMap } from "./consultant-map";
 import type { ConsultantDirectory } from "./landing.types";
 
 export async function loadPublicDirectory(
@@ -34,6 +33,5 @@ export async function loadPublicDirectory(
       a.localeCompare(b, "id"),
     ),
     note: "Direktori ini memuat profil yang tersedia untuk publik.",
-    map: consultantMap,
   };
 }

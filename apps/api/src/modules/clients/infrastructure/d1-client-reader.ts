@@ -97,11 +97,13 @@ const GROUPS: {
     columns: `c.qualification, c.intake_source_id,
       (SELECT label FROM intake_sources WHERE id = c.intake_source_id) AS intake_source_id_label,
       c.pic_user_id,
-      (SELECT full_name FROM users WHERE id = c.pic_user_id) AS pic_user_id_label`,
+      (SELECT full_name FROM users WHERE id = c.pic_user_id) AS pic_user_id_label,
+      c.member_id IS NOT NULL AS has_member`,
     read: (row) => ({
       qualification: row.qualification as "qualified" | "not_qualified" | "needs_data",
       intakeSource: reference(row, "intake_source_id"),
       pic: reference(row, "pic_user_id"),
+      hasMember: row.has_member === 1,
     }),
   },
   notes: {

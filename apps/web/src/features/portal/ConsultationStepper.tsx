@@ -43,7 +43,7 @@ export function ConsultationStepper({ step }: { step: number }) {
             <span
               className={
                 active
-                  ? "text-xs font-semibold text-ink sm:text-sm"
+                  ? "sr-only font-semibold text-ink sm:not-sr-only sm:text-sm"
                   : "sr-only text-ink-soft sm:not-sr-only sm:text-sm"
               }
             >

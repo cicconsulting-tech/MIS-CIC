@@ -26,13 +26,20 @@ function ProjectsScreen() {
   const { search: address } = useLocation();
   const navigate = useAccountNavigate();
   const can = useCan();
-  const { params, update } = useListParams({ status: "all" });
+  const { params, update } = useListParams({ status: "all", klien: "", buat: "" });
   // Kata pencarian bisa berisi nama klien, jadi hanya di memori layar ini, tidak di alamat halaman.
-  const { page, pageSize, status } = params;
+  const { page, pageSize, status, klien, buat } = params;
   const [q, setQ] = useState("");
-  const [adding, setAdding] = useState(false);
-  const projects = useProjects({ page, pageSize, status, q });
-  const detailOf = (target: string) => ({ pathname: `/app/proyek/${target}`, search: address });
+  const canManage = can("projects.manage", "all");
+  const [isAdding, setAdding] = useState(false);
+  // `buat` berisi kode klien, dari tautan di rincian klien.
+  const adding = canManage && (isAdding || buat !== "");
+  const projects = useProjects({ page, pageSize, status, q, ...(klien && { clientId: klien }) });
+  const detailOf = (target: string) => {
+    const search = new URLSearchParams(address);
+    search.delete("buat");
+    return { pathname: `/app/proyek/${target}`, search: search.toString() };
+  };
 
   return (
     <>
@@ -40,7 +47,7 @@ function ProjectsScreen() {
         title="Proyek"
         description="Tim yang mengerjakan setiap klien, beserta statusnya."
         actions={
-          can("projects.manage", "all") && (
+          canManage && (
             <Button onClick={() => setAdding(true)}>
               <Plus aria-hidden="true" className="size-4" />
               Proyek
@@ -65,9 +72,19 @@ function ProjectsScreen() {
           onChange={(next) => update({ status: next })}
         />
       </Toolbar>
+      {klien && (
+        <p className="mb-3 flex flex-wrap items-center gap-x-3 text-ink-soft">
+          Menampilkan proyek satu klien.
+          <Button variant="secondary" size="sm" onClick={() => update({ klien: "" })}>
+            Tampilkan semua
+          </Button>
+        </p>
+      )}
       <ProjectTable
         query={projects}
-        emptyMessage={q || status !== "all" ? "Tidak ada proyek yang cocok." : "Belum ada proyek."}
+        emptyMessage={
+          q || status !== "all" || klien ? "Tidak ada proyek yang cocok." : "Belum ada proyek."
+        }
         detailOf={detailOf}
         onOpen={(target) => navigate(detailOf(target))}
         onPageChange={(next) => update({ page: next })}
@@ -75,7 +92,11 @@ function ProjectsScreen() {
       />
       {adding && (
         <ProjectForm
-          onClose={() => setAdding(false)}
+          clientCode={buat}
+          onClose={() => {
+            setAdding(false);
+            if (buat) update({ buat: "" });
+          }}
           onCreated={(created) => {
             setAdding(false);
             navigate(detailOf(created));

@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import html from "../../../index.html?raw";
+import { landingContent } from "./content";
 import { LandingPage } from "./LandingPage";
 import { heroFigures, landingFigures, publicStatistics } from "./statistics";
 
@@ -32,7 +34,7 @@ describe("landing page publik", () => {
     ).toEqual(["Tentang CORe ISEC", "Layanan kami", "Siap menata bisnis Anda?"]);
   });
 
-  it("menampilkan alur lima langkah dan tiga layanan", () => {
+  it("menampilkan alur lima langkah dan delapan layanan sesuai urutan, tanpa deskripsi", () => {
     page();
     const steps = within(screen.getByRole("list", { name: "Alur layanan" })).getAllByRole(
       "listitem",
@@ -44,11 +46,21 @@ describe("landing page publik", () => {
       "04Presentasi hasil",
       "05Pendampingan",
     ]);
+    // Seluruh isi kartunya, bukan judulnya saja: deskripsi resmi belum tersedia.
     expect(
       within(screen.getByRole("list", { name: "Layanan" }))
-        .getAllByRole("heading", { level: 3 })
-        .map((h) => h.textContent),
-    ).toEqual(["Initial Business Check", "Pre-Assessment", "Pendampingan"]);
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "Assessment Kesyar'ian Bisnis",
+      "Shariah Corporate Re-Modeling",
+      "Pre-Assessment Business Syariah",
+      "Offline Business Diagnostic Visit",
+      "Opening & Stabilization Program",
+      "Penataan Sistem Bisnis & Pendampingan Eksekusi",
+      "SBMC Kaffah Conversion (30 Hari)",
+      "Review & Redrafting Akad Syariah",
+    ]);
   });
 
   it("setiap link menuju bagian yang ada di halaman atau halaman masuk yang sudah ada", () => {
@@ -119,6 +131,13 @@ describe("landing page publik", () => {
     // Klaim dan mitra pada gambar acuan belum disetujui.
     expect(screen.queryByText(/terakreditasi|dipercaya|100%|paling diminati|contoh/i)).toBeNull();
     expect(screen.queryByRole("list", { name: "Angka ringkas" })).toBeNull();
+  });
+
+  it("deskripsi untuk mesin pencari sama dengan kalimat pembuka", () => {
+    const head = new DOMParser().parseFromString(html, "text/html");
+    expect(head.querySelector('meta[name="description"]')?.getAttribute("content")).toBe(
+      landingContent.hero.lead,
+    );
   });
 
   it("terbuka tanpa login dan tanpa permintaan ke server", () => {

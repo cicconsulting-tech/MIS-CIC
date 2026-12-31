@@ -1,12 +1,12 @@
 import { type MemberProfileData, updateMemberProfileSchema } from "@cic/contracts";
 import { type FormEvent, useState } from "react";
+import { StatusBadge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
 import { ErrorNotice } from "@/components/molecules/ErrorNotice";
+import { SelectField, TextAreaField, TextField } from "@/components/molecules/FormField";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { useAuthorizationKey } from "@/session/private-data";
 import { useMemberProfile, useMemberRegions, useSaveMemberProfile } from "./member-profile-api";
-
-const control = "min-h-11 rounded-control border border-line-strong bg-surface px-3 py-2 text-base";
 
 export default function MemberProfilePage() {
   const authorization = useAuthorizationKey();
@@ -22,6 +22,16 @@ export default function MemberProfilePage() {
       {profile.isSuccess && (
         <ProfileForm key={`${authorization}:${profile.data.version}`} profile={profile.data} />
       )}
+      <details className="mt-4 max-w-lg rounded-panel border border-line bg-surface px-4">
+        <summary className="min-h-11 cursor-pointer py-3 font-medium text-brand-strong">
+          Persetujuan dan data pribadi
+        </summary>
+        <p className="pb-4 text-sm leading-relaxed text-ink-soft">
+          Untuk meminta penarikan persetujuan, hubungi pihak CORe ISEC Consulting yang mengundang
+          Anda. Setelah diproses, akun dinonaktifkan dan Anda keluar dari semua perangkat.
+          Permintaan penghapusan data disampaikan secara terpisah.
+        </p>
+      </details>
     </>
   );
 }
@@ -62,106 +72,88 @@ function ProfileForm({ profile }: { profile: MemberProfileData }) {
   return (
     <form
       onSubmit={submit}
-      className="mt-4 grid max-w-lg gap-4 rounded-panel border border-line bg-surface p-4 sm:p-6"
+      className="mt-4 grid min-w-0 max-w-lg gap-5 rounded-panel border border-line bg-surface p-4 sm:p-6"
     >
       <p role="status">
-        {profile.complete ? "Profil dasar lengkap." : "Profil dasar belum lengkap."}
+        <StatusBadge tone={profile.complete ? "success" : "attention"}>
+          {profile.complete ? "Profil dasar lengkap." : "Profil dasar belum lengkap."}
+        </StatusBadge>
       </p>
-      <label className="grid gap-1">
-        Nama lengkap
-        <input
+      <fieldset className="grid min-w-0 gap-3">
+        <legend className="mb-2 font-display text-lg font-semibold text-brand-strong">
+          Data akun
+        </legend>
+        <TextField
+          label="Nama lengkap"
           name="name"
-          className={control}
           required
           autoComplete="name"
           maxLength={120}
           defaultValue={profile.name}
         />
-      </label>
-      <label className="grid gap-1">
-        Email Google
-        <input className={control} type="email" value={profile.email} readOnly />
-      </label>
-      <label className="grid gap-1">
-        WhatsApp
-        <input
+        <TextField label="Email Google" type="email" value={profile.email} readOnly />
+        <TextField
+          label="WhatsApp"
           name="phoneE164"
-          className={control}
           type="tel"
           autoComplete="tel"
-          placeholder="+62812…"
+          placeholder="+62812?"
           required
           defaultValue={profile.phoneE164 ?? ""}
         />
-      </label>
-      <label className="grid gap-1">
-        Provinsi
-        <select
-          className={control}
+      </fieldset>
+      <fieldset className="grid min-w-0 gap-3 border-t border-line pt-3">
+        <legend className="pr-2 font-display text-lg font-semibold text-brand-strong">
+          Lokasi dan usaha
+        </legend>
+        <SelectField
+          label="Provinsi"
           required
           value={province}
+          choices={[
+            { value: "", label: "Pilih provinsi" },
+            ...(provinces.data ?? []).map(({ code, name }) => ({ value: code, label: name })),
+          ]}
           onChange={(event) => {
             setProvince(event.target.value);
             setCity("");
           }}
-        >
-          <option value="">Pilih provinsi</option>
-          {provinces.data?.map(({ code, name }) => (
-            <option key={code} value={code}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {provinces.isError && (
-        <ErrorNotice error={provinces.error} onRetry={() => provinces.refetch()} />
-      )}
-      <label className="grid gap-1">
-        Kota atau kabupaten
-        <select
-          className={control}
+        />
+        {provinces.isError && (
+          <ErrorNotice error={provinces.error} onRetry={() => provinces.refetch()} />
+        )}
+        <SelectField
+          label="Kota atau kabupaten"
           required
           value={city}
           disabled={!province || cities.isPending}
+          choices={[
+            { value: "", label: "Pilih kota atau kabupaten" },
+            ...(cities.data ?? []).map(({ code, name }) => ({ value: code, label: name })),
+          ]}
           onChange={(event) => setCity(event.target.value)}
-        >
-          <option value="">Pilih kota atau kabupaten</option>
-          {cities.data?.map(({ code, name }) => (
-            <option key={code} value={code}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {cities.isError && <ErrorNotice error={cities.error} onRetry={() => cities.refetch()} />}
-      <label className="grid gap-1">
-        Kecamatan (opsional)
-        <input
+        />
+        {cities.isError && <ErrorNotice error={cities.error} onRetry={() => cities.refetch()} />}
+        <TextField
+          label="Kecamatan (opsional)"
           name="districtName"
-          className={control}
           maxLength={120}
           defaultValue={profile.districtName ?? ""}
         />
-      </label>
-      <label className="grid gap-1">
-        Nama usaha (opsional)
-        <input
+        <TextField
+          label="Nama usaha (opsional)"
           name="businessName"
-          className={control}
           maxLength={160}
           defaultValue={profile.businessName ?? ""}
         />
-      </label>
-      <label className="grid gap-1">
-        Alamat usaha (opsional)
-        <textarea
+        <TextAreaField
+          label="Alamat usaha (opsional)"
           name="businessAddress"
-          className={control}
           maxLength={500}
           rows={3}
           defaultValue={profile.businessAddress ?? ""}
         />
-      </label>
+      </fieldset>
       {invalid && (
         <p role="alert" className="text-danger-strong">
           {invalid}

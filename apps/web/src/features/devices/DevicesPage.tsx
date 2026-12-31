@@ -72,7 +72,7 @@ export default function DevicesPage() {
       />
       <p className="mb-4 text-sm text-ink-soft">
         Aktivitas dicatat saat masuk, lalu paling cepat 15 menit setelah catatan sebelumnya. Untuk
-        mengakhiri sesi ini, pilih Keluar di menu akun.
+        mengakhiri sesi ini, pilih Keluar.
       </p>
       {revoke.error &&
         (revoke.error instanceof ApiError && revoke.error.status === 404 ? (

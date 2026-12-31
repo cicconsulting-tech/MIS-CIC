@@ -457,6 +457,31 @@ const openManager = async (path, isOpen = false) => {
   return page;
 };
 
+/** Dari daftar Member: statusnya dulu, lalu halaman yang boleh memuat Turnstile. */
+const openSettings = async (page) => {
+  await press(page, button("Pengaturan pendaftaran"));
+  await press(page, button("Lanjut membuka"));
+  await arrives(page, SETTINGS);
+};
+
+test("pengaturan pendaftaran: Batal dan menutup pendaftaran dari daftar Member tidak memuat ulang", async () => {
+  const page = await openManager("/app/member", true);
+  await page.evaluate("window.dokumen = 1");
+  await page.waitFor(`!!${button("Pengaturan pendaftaran")}`);
+  // `click()` dari skrip tidak memindahkan fokus seperti tetikus atau keyboard.
+  await page.evaluate(`${button("Pengaturan pendaftaran")}.focus()`);
+  await press(page, button("Pengaturan pendaftaran"));
+  await press(page, button("Tutup pendaftaran"));
+  await visible(page, "Pendaftaran ditutup.");
+  await visible(page, "Lanjut membuka");
+  await press(page, button("Batal"));
+  assert.ok(await page.waitFor('!document.querySelector("dialog")'));
+  assert.equal(await page.evaluate("window.dokumen"), 1);
+  assert.equal(await page.evaluate("document.activeElement.textContent"), "Pengaturan pendaftaran");
+  assert.equal(await allowsTurnstile(page), "ditolak");
+  await page.close();
+});
+
 test("pengaturan pendaftaran: Turnstile jalan di sana, lalu tertutup lagi lewat setiap jalan keluar", async () => {
   const exits = {
     "tombol Batal": ["/app/member", (page) => press(page, button("Batal"))],
@@ -476,8 +501,7 @@ test("pengaturan pendaftaran: Turnstile jalan di sana, lalu tertutup lagi lewat 
   for (const [name, [target, leave]] of Object.entries(exits)) {
     const page = await openManager("/app/member");
     assert.equal(await allowsTurnstile(page), "ditolak", `${name}: sebelum masuk`);
-    await press(page, button("Pengaturan pendaftaran"));
-    await arrives(page, SETTINGS);
+    await openSettings(page);
     assert.equal(await allowsTurnstile(page), "diizinkan", `${name}: di pengaturan`);
 
     await leave(page);
@@ -493,8 +517,7 @@ test("pengaturan pendaftaran: Turnstile jalan di sana, lalu tertutup lagi lewat 
 
 test("pengaturan pendaftaran: Kembali dan Maju selalu memakai aturan halaman yang tampil", async () => {
   const page = await openManager("/app/member");
-  await press(page, button("Pengaturan pendaftaran"));
-  await arrives(page, SETTINGS);
+  await openSettings(page);
   await visible(page, "Pendaftaran publik ditutup.");
   await press(page, button("Batal"));
   await arrives(page, "/app/member");

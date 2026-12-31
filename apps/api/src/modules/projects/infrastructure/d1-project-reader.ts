@@ -1,19 +1,28 @@
 import {
   type ActiveDelegation,
   delegableGroupSchema,
+  type ProjectClientOptions,
   type ProjectDetail,
   type ProjectListQuery,
+  type ProjectMemberOptions,
   type ProjectMemberOptionsQuery,
   type ProjectPage,
 } from "@cic/contracts";
 import { ACTIVE_ACCESS, NOT_ENDED } from "../../client-access/public";
-import { CLIENT_IS_CLOSED, READY_FOR_ASSESSMENT } from "../../clients/public";
-import { hasExpertise, servesProvince } from "../../consultants/public";
-import type { CandidateOption, ProjectReader } from "../application/ports";
+import { CLIENT_IS_CLOSED, NOT_YET_QUALIFIED, READY_FOR_ASSESSMENT } from "../../clients/public";
+import {
+  hasExpertise,
+  servesProvince,
+  UNASSIGNABLE_CONSULTANT,
+  UNASSIGNABLE_REASON,
+} from "../../consultants/public";
+import type { ProjectReader } from "../application/ports";
 import { nextStatuses, type ProjectRole, type Viewer } from "../domain/project";
 import { eligibleFor, ORIGIN } from "./people";
 
 const OPTION_LIMIT = 50;
+/** Yang belum bisa dipilih hanya petunjuk; sisanya ditemukan lewat pencarian. */
+const NOT_READY_LIMIT = 10;
 /** Riwayat anggota yang sudah keluar tidak dibaca. */
 const MEMBER_LIMIT = 200;
 
@@ -212,18 +221,25 @@ export class D1ProjectReader implements ProjectReader {
     };
   }
 
-  async listReadyClients(q: string) {
-    const { results } = await this.db
-      .prepare(
-        `SELECT c.id, c.code, c.business_name AS businessName FROM clients c
-         WHERE ${READY_FOR_ASSESSMENT}
-           AND (?1 = '' OR instr(lower(c.business_name), lower(?1)) > 0
-             OR instr(lower(c.code), lower(?1)) > 0)
-         ORDER BY c.business_name COLLATE NOCASE, c.id LIMIT ?2`,
-      )
-      .bind(q, OPTION_LIMIT)
-      .all<{ id: string; code: string; businessName: string }>();
-    return results;
+  async listClientOptions(q: string): Promise<ProjectClientOptions> {
+    const search = (condition: string, columns: string, limit: number) =>
+      this.db
+        .prepare(
+          `SELECT c.id, c.code, c.business_name AS businessName, c.member_id IS NOT NULL AS hasMember
+             ${columns}
+           FROM clients c WHERE ${condition}
+             AND (?1 = '' OR instr(lower(c.business_name), lower(?1)) > 0
+               OR instr(lower(c.code), lower(?1)) > 0)
+           ORDER BY c.business_name COLLATE NOCASE, c.id LIMIT ?2`,
+        )
+        .bind(q, limit);
+    const [ready, waiting] = await this.db.batch<Record<string, unknown>>([
+      search(READY_FOR_ASSESSMENT, "", OPTION_LIMIT),
+      search(NOT_YET_QUALIFIED, ", c.qualification AS reason", NOT_READY_LIMIT),
+    ]);
+    const read = <Option>(found: typeof ready) =>
+      (found?.results ?? []).map((row) => ({ ...row, hasMember: row.hasMember === 1 })) as Option[];
+    return { clients: read(ready), notReady: read(waiting) };
   }
 
   async listCandidates({
@@ -231,16 +247,33 @@ export class D1ProjectReader implements ProjectReader {
     q,
     expertise,
     province,
-  }: ProjectMemberOptionsQuery): Promise<CandidateOption[]> {
-    const { results } = await this.db
-      .prepare(
+  }: ProjectMemberOptionsQuery): Promise<ProjectMemberOptions> {
+    const matches = `(?1 = '' OR instr(lower(u.full_name), lower(?1)) > 0)
+      AND (?3 = '' OR ${hasExpertise("?3")}) AND (?4 = '' OR ${servesProvince("?4")})
+      ORDER BY u.full_name COLLATE NOCASE, u.id LIMIT ?2`;
+    const search = (select: string, limit: number) =>
+      this.db.prepare(`${select} AND ${matches}`).bind(q, limit, expertise, province);
+    const [ready, waiting] = await this.db.batch<Record<string, unknown>>([
+      search(
         `SELECT u.id AS userId, u.full_name AS name, ${ORIGIN} AS origin FROM users u
-         WHERE ${eligibleFor(role)} AND (?1 = '' OR instr(lower(u.full_name), lower(?1)) > 0)
-           AND (?3 = '' OR ${hasExpertise("?3")}) AND (?4 = '' OR ${servesProvince("?4")})
-         ORDER BY u.full_name COLLATE NOCASE, u.id LIMIT ?2`,
-      )
-      .bind(q, OPTION_LIMIT, expertise, province)
-      .all<CandidateOption>();
-    return results;
+         WHERE ${eligibleFor(role)}`,
+        OPTION_LIMIT,
+      ),
+      // QA dipilih dari peran sistemnya, bukan dari profil konsultan.
+      ...(role === "qa"
+        ? []
+        : [
+            search(
+              `SELECT k.id AS consultantId, u.full_name AS name, ${UNASSIGNABLE_REASON} AS reason
+               FROM consultants k JOIN users u ON u.id = k.user_id
+               WHERE ${UNASSIGNABLE_CONSULTANT}`,
+              NOT_READY_LIMIT,
+            ),
+          ]),
+    ]);
+    return {
+      data: (ready?.results ?? []) as ProjectMemberOptions["data"],
+      notReady: (waiting?.results ?? []) as ProjectMemberOptions["notReady"],
+    };
   }
 }

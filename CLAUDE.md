@@ -123,6 +123,8 @@ Ikuti `docs/05-development/FEATURE_RECIPE.md`, dan tiru fitur Kategori & Pilihan
 
 ## Testing
 
+- Untuk perubahan UI, agen bertanggung jawab memeriksa browser dan mengevaluasi screenshot sebelum
+  menyatakan PR selesai. Ikuti [UI Engineering Standards](docs/05-development/UI_ENGINEERING_STANDARDS.md).
 Wajib untuk setiap endpoint: berhasil, input salah, tanpa login, peran salah, dan data milik orang lain. Uang, transisi tahap, delegasi, dan jadwal diuji di semua cabang. Layanan luar selalu palsu. Jangan melemahkan atau melewati test agar CI hijau.
 
 ## Gaya

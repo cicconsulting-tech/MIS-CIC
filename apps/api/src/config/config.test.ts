@@ -5,12 +5,28 @@ const local = { APP_ENV: "local", APP_VERSION: "1.2.3" };
 
 describe("loadConfig", () => {
   it("membaca konfigurasi yang valid", () => {
-    expect(loadConfig(local)).toEqual({ environment: "local", version: "1.2.3", google: null });
+    expect(loadConfig(local)).toEqual({
+      environment: "local",
+      version: "1.2.3",
+      isPublicDirectoryOpen: false,
+      google: null,
+    });
     const google = { GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "rahasia" };
     expect(loadConfig({ ...local, ...google }).google).toEqual({
       clientId: "id",
       clientSecret: "rahasia",
     });
+  });
+
+  it.each([undefined, "", "closed", "OPEN", " open", "true", true, 1])(
+    "PUBLIC_DIRECTORY=%j berarti direktori publik tertutup, tanpa mematikan aplikasi",
+    (value) => {
+      expect(loadConfig({ ...local, PUBLIC_DIRECTORY: value }).isPublicDirectoryOpen).toBe(false);
+    },
+  );
+
+  it("hanya PUBLIC_DIRECTORY=open yang membuka direktori publik", () => {
+    expect(loadConfig({ ...local, PUBLIC_DIRECTORY: "open" }).isPublicDirectoryOpen).toBe(true);
   });
 
   it("menyebut nama variabel yang salah tanpa membocorkan nilainya", () => {

@@ -10,7 +10,7 @@
     // Hanya path ini yang menjalankan Worker. Request file statis gratis.
     "run_worker_first": ["/api/*", "/auth/*"]
   },
-  "vars": { "APP_ENV": "local", "APP_VERSION": "dev" },
+  "vars": { "APP_ENV": "local", "APP_VERSION": "dev", "PUBLIC_DIRECTORY": "open" },
   "d1_databases": [
     {
       "binding": "DB",
@@ -29,7 +29,7 @@
       // Satu alamat saja, supaya login, cookie, dan noindex tidak punya jalan kedua.
       "workers_dev": false,
       "preview_urls": false,
-      "vars": { "APP_ENV": "development", "APP_VERSION": "dev" },
+      "vars": { "APP_ENV": "development", "APP_VERSION": "dev", "PUBLIC_DIRECTORY": "open" },
       // Alamat callback login memuat `code` dan `state`, jadi query string tidak boleh tercatat.
       "observability": { "enabled": true, "redact_query_string": true },
       "d1_databases": [
@@ -48,7 +48,9 @@
       "routes": [{ "pattern": "coreisecconsulting.my.id", "custom_domain": true }],
       "workers_dev": false,
       "preview_urls": false,
-      "vars": { "APP_ENV": "production", "APP_VERSION": "dev" },
+      // Gerbang darurat direktori konsultan (CONSULTANT_MODULE_DESIGN bagian 10A). Membukanya
+      // membutuhkan izin tertulis pemilik proyek, dan nilai yang sama di scripts/deploy-config.mjs.
+      "vars": { "APP_ENV": "production", "APP_VERSION": "dev", "PUBLIC_DIRECTORY": "closed" },
       "observability": { "enabled": true, "redact_query_string": true },
       "d1_databases": [
         {

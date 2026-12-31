@@ -184,7 +184,7 @@ Dicatat saat LP-06 ditutup, 31 Desember 2026. Semuanya wajib. Per 31 Desember 20
 | Syarat | Bukti | Oleh |
 |---|---|---|
 | ✅ Pembatas laju diterima Cloudflare di paket Free (`a037ce6`) | Pemasangan development berhasil, dan permintaan ke-61 dalam semenit dijawab 429 | Pemasangan atas izin pemilik proyek |
-| Simpanan bekerja di Cloudflare, tidak hanya di komputer lokal (**sebagian**: arsip terbukti; ubah, pulihkan, dan gerbang belum) | Di development, konsultan fiktif yang diarsipkan langsung hilang dari jawaban API | Pengembang |
+| Simpanan bekerja di Cloudflare, tidak hanya di komputer lokal (**sebagian**: arsip, ubah, dan pulihkan PASS; gerbang yang ditutup belum diuji) | Di development, konsultan fiktif yang diarsipkan langsung hilang dari jawaban API | Pengembang |
 | Diulang bila akun Cloudflare berganti | Dua bukti di atas berlaku untuk akun tempat aplikasi akhirnya berjalan | Pengembang, sesudah migrasi akun |
 | WAF: satu aturan rate limiting untuk `/auth/` dan `/api/v1/public/` | Aturan aktif di dashboard | Pemilik proyek |
 | WAF: `GET /api/v1/public/landing/consultants` boleh dibuka pengunjung | Dijawab 200 dari jaringan luar | Pemilik proyek |

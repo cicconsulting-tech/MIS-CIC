@@ -39,7 +39,7 @@ export function FollowUpsSection({ clientId, draft, onDraft }: Props) {
     });
 
   return (
-    <section aria-labelledby={titleId} className="mt-5">
+    <section aria-labelledby={titleId} className="mt-5 border-t border-line pt-4">
       <h4 id={titleId} className="mb-2.5 font-display font-bold text-brand">
         Follow up
       </h4>

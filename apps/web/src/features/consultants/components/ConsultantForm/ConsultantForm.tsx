@@ -6,6 +6,7 @@ import { LoadingSkeleton } from "@/components/atoms/Skeleton";
 import { ErrorNotice } from "@/components/molecules/ErrorNotice";
 import {
   CheckboxGroup,
+  FieldRow,
   SelectField,
   TextAreaField,
   TextField,
@@ -200,7 +201,7 @@ export function ConsultantForm(props: Props) {
   });
 
   return (
-    <Dialog title={editing ? "Ubah konsultan" : "Konsultan baru"} onClose={onClose}>
+    <Dialog title={editing ? "Ubah konsultan" : "Konsultan baru"} size="wide" onClose={onClose}>
       {!props.editing && props.wasReset && (
         <p role="status" className="mb-3 rounded-control bg-accent-soft px-3 py-2 text-accent-ink">
           Akun atau izin yang masuk berubah, jadi formulir dikosongkan. Isi dan pilih akunnya lagi.
@@ -252,43 +253,47 @@ export function ConsultantForm(props: Props) {
               onSelect={selectAccount}
             />
           )}
-          <TextField
-            label="Nama panggilan"
-            autoComplete="off"
-            error={errors.nickname?.message}
-            {...form.register("nickname")}
-          />
-          <SelectField
-            label="Jenis kelamin"
-            choices={withPlaceholder("Pilih jenis kelamin", [
-              { value: "male", label: "Laki-laki" },
-              { value: "female", label: "Perempuan" },
-            ])}
-            error={errors.gender?.message}
-            {...form.register("gender")}
-          />
+          <FieldRow>
+            <TextField
+              label="Nama panggilan"
+              autoComplete="off"
+              error={errors.nickname?.message}
+              {...form.register("nickname")}
+            />
+            <SelectField
+              label="Jenis kelamin"
+              choices={withPlaceholder("Pilih jenis kelamin", [
+                { value: "male", label: "Laki-laki" },
+                { value: "female", label: "Perempuan" },
+              ])}
+              error={errors.gender?.message}
+              {...form.register("gender")}
+            />
+          </FieldRow>
           {account === "new" && (
             <>
-              <TextField
-                label="Nomor WA"
-                type="tel"
-                autoComplete="off"
-                placeholder="+62 812 3456 7890"
-                hint="Lengkap dengan kode negara, diawali +."
-                error={errors.phoneE164?.message}
-                {...form.register("phoneE164")}
-              />
-              <TextField
-                label="Email"
-                type="email"
-                autoComplete="off"
-                readOnly={editing !== undefined}
-                hint={
-                  editing ? "Email tidak bisa diubah." : "Email Google yang akan dipakai masuk."
-                }
-                error={errors.email?.message}
-                {...form.register("email")}
-              />
+              <FieldRow>
+                <TextField
+                  label="Nomor WA"
+                  type="tel"
+                  autoComplete="off"
+                  placeholder="+62 812 3456 7890"
+                  hint="Lengkap dengan kode negara, diawali +."
+                  error={errors.phoneE164?.message}
+                  {...form.register("phoneE164")}
+                />
+                <TextField
+                  label="Email"
+                  type="email"
+                  autoComplete="off"
+                  readOnly={editing !== undefined}
+                  hint={
+                    editing ? "Email tidak bisa diubah." : "Email Google yang akan dipakai masuk."
+                  }
+                  error={errors.email?.message}
+                  {...form.register("email")}
+                />
+              </FieldRow>
               {emailTaken && (
                 <p className="-mt-2 text-sm">
                   Orang ini sudah punya akun internal?{" "}
@@ -299,63 +304,69 @@ export function ConsultantForm(props: Props) {
               )}
             </>
           )}
-          <SelectField
-            label="Provinsi"
-            choices={withPlaceholder("Pilih provinsi", provinceChoices)}
-            {...form.register("province", {
-              onChange: (event) => changeProvince(event.target.value),
-            })}
-          />
-          <SelectField
-            label="Domisili"
-            choices={withPlaceholder(
-              !province
-                ? "Pilih provinsi lebih dulu"
-                : cities.isLoading
-                  ? "Memuat kota dan kabupaten…"
-                  : "Pilih kota atau kabupaten",
-              cityChoices,
-            )}
-            error={errors.cityCode?.message}
-            {...form.register("cityCode")}
-          />
-          {cities.isError && <ErrorNotice error={cities.error} onRetry={() => cities.refetch()} />}
-          <SelectField
-            label="Asal kelas"
-            choices={withPlaceholder("Pilih asal kelas", optionsOf("class_origin"))}
-            error={errors.classOriginOptionId?.message}
-            {...form.register("classOriginOptionId")}
-          />
-          <SelectField
-            label="Angkatan"
-            choices={withPlaceholder("Pilih angkatan", optionsOf("batch"))}
-            error={errors.cohortOptionId?.message}
-            {...form.register("cohortOptionId")}
-          />
-          <TextField
-            label="Tanggal bergabung"
-            type="date"
-            error={errors.joinedOn?.message}
-            {...form.register("joinedOn")}
-          />
-          <CheckboxGroup
-            label="Expertise"
-            hint="Pilih minimal satu."
-            scrollable
-            choices={optionsOf("expertise")}
-            error={errors.expertiseIds?.message}
-            {...form.register("expertiseIds")}
-          />
-          {optionsOf("business_sector").length > 0 && (
-            <CheckboxGroup
-              label="Bidang keahlian"
-              hint="Boleh dikosongkan. Diambil dari daftar Bidang usaha."
-              scrollable
-              choices={optionsOf("business_sector")}
-              error={errors.businessSectorIds?.message}
-              {...form.register("businessSectorIds")}
+          <FieldRow>
+            <SelectField
+              label="Provinsi"
+              choices={withPlaceholder("Pilih provinsi", provinceChoices)}
+              {...form.register("province", {
+                onChange: (event) => changeProvince(event.target.value),
+              })}
             />
-          )}
+            <SelectField
+              label="Domisili"
+              choices={withPlaceholder(
+                !province
+                  ? "Pilih provinsi lebih dulu"
+                  : cities.isLoading
+                    ? "Memuat kota dan kabupaten…"
+                    : "Pilih kota atau kabupaten",
+                cityChoices,
+              )}
+              error={errors.cityCode?.message}
+              {...form.register("cityCode")}
+            />
+            {cities.isError && (
+              <ErrorNotice error={cities.error} onRetry={() => cities.refetch()} />
+            )}
+            <SelectField
+              label="Asal kelas"
+              choices={withPlaceholder("Pilih asal kelas", optionsOf("class_origin"))}
+              error={errors.classOriginOptionId?.message}
+              {...form.register("classOriginOptionId")}
+            />
+            <SelectField
+              label="Angkatan"
+              choices={withPlaceholder("Pilih angkatan", optionsOf("batch"))}
+              error={errors.cohortOptionId?.message}
+              {...form.register("cohortOptionId")}
+            />
+            <TextField
+              label="Tanggal bergabung"
+              type="date"
+              error={errors.joinedOn?.message}
+              {...form.register("joinedOn")}
+            />
+          </FieldRow>
+          <FieldRow>
+            <CheckboxGroup
+              label="Expertise"
+              hint="Pilih minimal satu."
+              scrollable
+              choices={optionsOf("expertise")}
+              error={errors.expertiseIds?.message}
+              {...form.register("expertiseIds")}
+            />
+            {optionsOf("business_sector").length > 0 && (
+              <CheckboxGroup
+                label="Bidang keahlian"
+                hint="Boleh dikosongkan. Diambil dari daftar Bidang usaha."
+                scrollable
+                choices={optionsOf("business_sector")}
+                error={errors.businessSectorIds?.message}
+                {...form.register("businessSectorIds")}
+              />
+            )}
+          </FieldRow>
           <CheckboxGroup
             label="Wilayah tugas"
             hint="Pilih minimal satu provinsi. Provinsi domisili diisikan lebih dulu."
@@ -364,21 +375,23 @@ export function ConsultantForm(props: Props) {
             error={errors.serviceProvinceCodes?.message}
             {...form.register("serviceProvinceCodes")}
           />
-          <TextField
-            label="Aktivitas saat ini"
-            autoComplete="off"
-            hint="Boleh dikosongkan."
-            error={errors.currentActivity?.message}
-            {...form.register("currentActivity")}
-          />
-          <TextField
-            label="Link rapat pribadi"
-            type="url"
-            autoComplete="off"
-            hint="Boleh dikosongkan. Diawali https://."
-            error={errors.personalMeetingUrl?.message}
-            {...form.register("personalMeetingUrl")}
-          />
+          <FieldRow>
+            <TextField
+              label="Aktivitas saat ini"
+              autoComplete="off"
+              hint="Boleh dikosongkan."
+              error={errors.currentActivity?.message}
+              {...form.register("currentActivity")}
+            />
+            <TextField
+              label="Link rapat pribadi"
+              type="url"
+              autoComplete="off"
+              hint="Boleh dikosongkan. Diawali https://."
+              error={errors.personalMeetingUrl?.message}
+              {...form.register("personalMeetingUrl")}
+            />
+          </FieldRow>
           <TextAreaField
             label="Catatan internal"
             hint="Boleh dikosongkan. Konsultan yang bersangkutan tidak melihatnya."

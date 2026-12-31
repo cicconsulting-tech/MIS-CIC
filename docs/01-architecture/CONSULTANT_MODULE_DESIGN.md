@@ -192,7 +192,7 @@ Dicatat saat LP-06 ditutup, 31 Desember 2026. Semuanya wajib, dan **belum ada ya
 | Jumlah konsultan masih jauh di bawah 275 | Bila mendekati, hitung ulang batasnya (TD-36) | Pengembang |
 | Izin tertulis yang menyebut pembukaan direktori | Dicatat di dokumen rilis | Pemilik proyek |
 
-Sesudah semuanya terpenuhi: Pull Request yang mengubah `PUBLIC_DIRECTORY` di `wrangler.jsonc` dan `scripts/deploy-config.mjs`, lalu pemasangan production dengan izinnya sendiri. Syarat rilis production yang lain, termasuk TD-35, tetap berlaku.
+Sesudah semuanya terpenuhi: Pull Request yang mengubah `PUBLIC_DIRECTORY` di `wrangler.jsonc` dan `scripts/deploy-config.mjs`, serta pemeriksaan direktori di `scripts/production-policy.mjs`, lalu pemasangan production dengan izinnya sendiri. Syarat rilis production yang lain, termasuk TD-35, tetap berlaku.
 
 **Risiko yang tersisa** ada di [TD-36](../06-planning/TECHNICAL_DEBT.md) dan daftar di atas: kuota Worker dan D1, galat sesaat saat banyak konsultan diubah berturut-turut, batas bersama satu alamat, dan jeda paling lama 1 jam untuk perubahan lewat SQL langsung.
 

@@ -30,9 +30,22 @@ export function auditLog(db: D1Database, entry: AuditEntry): D1PreparedStatement
 }
 
 /**
- * Penanda versi seluruh data: setiap perubahan lewat aplikasi menulis audit di batch yang sama, dan
- * `id` selalu naik. Hanya satu baris yang dibaca. Perubahan SQL langsung tidak terlihat di sini.
+ * Penanda yang berganti setiap kali salah satu `actions` tercatat. Karena audit ditulis di batch yang
+ * sama dengan perubahannya, penanda ini bisa menjadi versi data. Perubahan SQL langsung tidak
+ * terlihat. Dua catatan terakhir per kejadian, untuk dua perubahan yang tersimpan tidak urut waktu.
+ *
+ * Index: ix_audit_action.
  */
-export async function latestAuditId(db: D1Database): Promise<number> {
-  return (await db.prepare("SELECT MAX(id) AS id FROM audit_logs").first<number>("id")) ?? 0;
+export async function auditMarker(db: D1Database, actions: readonly string[]): Promise<string> {
+  const marker = await db
+    .prepare(
+      `SELECT group_concat(latest, '.') AS marker FROM (
+         SELECT (SELECT group_concat(id, '-') FROM (
+           SELECT id FROM audit_logs WHERE action = wanted.value
+           ORDER BY occurred_at DESC, id DESC LIMIT 2)) AS latest
+         FROM json_each(?) wanted)`,
+    )
+    .bind(JSON.stringify(actions))
+    .first<string>("marker");
+  return marker ?? "kosong";
 }

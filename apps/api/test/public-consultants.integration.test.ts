@@ -32,10 +32,10 @@ const read = (bindings: Partial<Record<keyof Env, unknown>> = {}, query = "", ip
   } as Env);
 
 /** Seperti yang dilakukan aplikasi: perubahan dan auditnya dalam satu batch. */
-const change = (sql: string) =>
+const change = (sql: string, action = "consultant.updated") =>
   env.DB.batch([
     env.DB.prepare(sql),
-    auditLog(env.DB, { actor: null, action: "uji", entityType: "uji", entityId: null, at: 0 }),
+    auditLog(env.DB, { actor: null, action, entityType: "uji", entityId: null, at: 0 }),
   ]);
 
 /** Mencatat kueri yang benar-benar dikirim, dan jumlah baris yang dibacanya. */
@@ -378,7 +378,11 @@ describe("direktori konsultan publik", () => {
     expect(again.headers.get("Cache-Control")).toBe("no-store");
     expect(again.headers.get("Content-Type")).toContain("application/json");
     expect(await again.text()).toBe(first);
-    expect(watched.seen).toEqual({ queries: [expect.stringContaining("MAX(id)")], rows: 1 });
+    expect(watched.seen.rows).toBeLessThanOrEqual(30);
+    expect(watched.seen).toEqual({
+      queries: [expect.stringContaining("FROM audit_logs")],
+      rows: expect.any(Number),
+    });
   });
 
   it("simpanan development tidak pernah sampai ke production, dan sebaliknya", async () => {
@@ -426,12 +430,36 @@ describe("direktori konsultan publik", () => {
     const real = { PUBLIC_DIRECTORY_LIST_LIMITER: env.PUBLIC_DIRECTORY_LIST_LIMITER };
     const { seen, DB } = watchDatabase();
     const responses = await Promise.all(Array.from({ length: 60 }, () => read({ ...real, DB })));
-    const lists = seen.queries.filter((sql) => !sql.includes("MAX(id)"));
+    const lists = seen.queries.filter((sql) => !sql.includes("audit_logs"));
     expect(lists.length).toBeGreaterThan(0);
-    // Batasnya 5 per menit; dua kali lipat bila pergantian menit terjadi di tengahnya.
-    expect(lists.length).toBeLessThanOrEqual(10);
+    // Batasnya 10 per menit; dua kali lipat bila pergantian menit terjadi di tengahnya.
+    expect(lists.length).toBeLessThanOrEqual(20);
     // Yang lain menunggu sebentar, lalu memakai jawaban yang sudah tersimpan.
     expect(new Set(responses.map(({ status }) => status))).toEqual(new Set([200]));
+  });
+
+  it("login dan pekerjaan lain tidak memaksa daftar dibaca ulang", async () => {
+    await addConsultant("a");
+    await change("UPDATE consultants SET updated_at = 1");
+    await read();
+    const { seen, DB } = watchDatabase();
+    for (const action of ["session.denied", "session.started", "client.updated"]) {
+      await change("UPDATE consultants SET updated_at = 2", action);
+      expect(await names(read({ DB }))).toEqual(["Nama a"]);
+    }
+    expect(seen.queries.filter((sql) => !sql.includes("audit_logs"))).toEqual([]);
+  });
+
+  it("jatah halaman kosong yang habis tidak menutup halaman lain", async () => {
+    await addConsultant("a");
+    const real = { PUBLIC_DIRECTORY_LIST_LIMITER: env.PUBLIC_DIRECTORY_LIST_LIMITER };
+    let status = 200;
+    for (let tries = 0; status === 200 && tries <= 20; tries++) {
+      appVersion = crypto.randomUUID();
+      status = (await read(real, "?page=10")).status;
+    }
+    expect(status).toBe(429);
+    expect((await read(real, "?page=9")).status).toBe(200);
   });
 
   it("menjawab 429, bukan data lama, bila batas pembacaan habis dan simpanannya kosong", async () => {
@@ -446,10 +474,13 @@ describe("direktori konsultan publik", () => {
     expect(seen.queries).toHaveLength(1);
   });
 
-  it("pembatas yang hilang atau rusak dijawab 500 tanpa menyentuh database", async () => {
+  it("pembatas yang hilang atau rusak dijawab 500 tanpa membaca daftarnya", async () => {
     for (const limiter of [undefined, { limit: async () => Promise.reject(new Error("rusak")) }]) {
       const failed = await read({ PUBLIC_DIRECTORY_LIMITER: limiter, DB: untouchable });
       expect(failed.status).toBe(500);
+      const { seen, DB } = watchDatabase();
+      expect((await read({ PUBLIC_DIRECTORY_LIST_LIMITER: limiter, DB })).status).toBe(500);
+      expect(seen.queries.filter((sql) => !sql.includes("audit_logs"))).toEqual([]);
     }
   });
 

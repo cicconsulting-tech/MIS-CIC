@@ -87,7 +87,10 @@ import {
   createListFormOptions,
   createListLinkableUsers,
 } from "./modules/consultants/application/read-consultant";
-import { createReadPublicDirectory } from "./modules/consultants/application/read-public-directory";
+import {
+  createReadPublicDirectory,
+  DIRECTORY_CHANGES,
+} from "./modules/consultants/application/read-public-directory";
 import { D1ConsultantEditor } from "./modules/consultants/infrastructure/d1-consultant-editor";
 import { D1ConsultantExportReader } from "./modules/consultants/infrastructure/d1-consultant-export-reader";
 import { D1ConsultantImportStore } from "./modules/consultants/infrastructure/d1-consultant-import-store";
@@ -177,7 +180,7 @@ import { createCheckHealth } from "./modules/system/application/check-health";
 import { D1DatabaseProbe } from "./modules/system/infrastructure/d1-database-probe";
 import type { SystemServices } from "./modules/system/presentation/system.routes";
 import { createEdgeTextCache } from "./platform/cache/edge-text-cache";
-import { latestAuditId } from "./platform/database/audit-log";
+import { auditMarker } from "./platform/database/audit-log";
 import type { ActorResolver } from "./platform/http/authenticate";
 
 // Merakit use case dengan implementasinya. Dipanggil per request karena `env` datang per request.
@@ -440,10 +443,11 @@ export function publicConsultantServices(env: Env): PublicConsultantServices {
         consultants: new D1PublishedConsultants(env.DB),
         publicIdOf: publicConsultantId,
       }),
-      dataVersion: () => latestAuditId(env.DB),
-      // Satu kunci untuk semua pengunjung: yang dibatasi beban ke database, bukan orangnya.
-      mayList: async () =>
-        (await env.PUBLIC_DIRECTORY_LIST_LIMITER.limit({ key: "daftar" })).success,
+      dataVersion: () => auditMarker(env.DB, DIRECTORY_CHANGES),
+      // Dibagi semua pengunjung, karena yang dibatasi beban ke database. Dihitung per halaman, supaya
+      // permintaan ke halaman kosong tidak menghabiskan jatah halaman pertama.
+      mayList: async (page) =>
+        (await env.PUBLIC_DIRECTORY_LIST_LIMITER.limit({ key: `halaman-${page}` })).success,
       pause: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       // Versi aplikasi ikut di kunci, karena bentuk jawabannya bisa berubah antar pemasangan.
       cache: createEdgeTextCache(["public-directory", environment, version], 3600),

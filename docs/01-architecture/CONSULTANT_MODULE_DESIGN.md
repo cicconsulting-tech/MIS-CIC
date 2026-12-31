@@ -158,13 +158,13 @@ Keputusan pemilik proyek, 31 Desember 2026 (Q-04). Menggantikan syarat persetuju
 | Bagian | Cara kerja |
 |---|---|
 | Pembatas laju | `PUBLIC_DIRECTORY_LIMITER`: 60 permintaan per menit per jaringan, dihitung per lokasi Cloudflare. Lewat dari itu dijawab 429 tanpa menyentuh database |
-| Pembatas daftar | `PUBLIC_DIRECTORY_LIST_LIMITER`: daftar penuh dibaca paling banyak sekitar 5 kali per menit per lokasi. Kunjungan lain menunggu sampai 1 detik untuk memakai jawaban yang baru tersimpan, lalu dijawab 429; data lama tidak pernah dikirim |
-| Versi data | `MAX(id)` di `audit_logs`, satu baris dibaca. Setiap perubahan lewat aplikasi menulis audit di batch yang sama, jadi versinya langsung berganti |
+| Pembatas daftar | `PUBLIC_DIRECTORY_LIST_LIMITER`: setiap halaman dibaca dari database paling banyak sekitar 10 kali per menit per lokasi. Kunjungan lain menunggu sampai 1 detik untuk memakai jawaban yang baru tersimpan, lalu dijawab 429; data lama tidak pernah dikirim |
+| Versi data | Catatan audit terakhir dari delapan kejadian yang bisa mengubah direktori (`DIRECTORY_CHANGES`), paling banyak sekitar 16 baris dibaca. Audit ditulis di batch yang sama dengan perubahannya, jadi versinya langsung berganti. Login dan pekerjaan lain tidak memengaruhinya |
 | Simpanan | Cache API, paling lama 1 jam. Kuncinya memuat lingkungan, versi aplikasi, versi data, dan halaman; development dan production berbagi cache satu domain |
 
 - Tambah, ubah, arsip, pulihkan, dan perubahan nama pilihan langsung terlihat. Gerbang yang ditutup mengalahkan simpanan.
-- **Perubahan lewat SQL langsung** tidak menulis audit, jadi baru terlihat paling lama 1 jam kemudian. Begitu juga pemulihan database (Time Travel), yang bisa memakai ulang nomor audit. Bila harus langsung hilang, simpan satu perubahan apa pun lewat aplikasi sesudahnya, atau tutup gerbangnya.
-- Penulis baru ke `consultants`, `consultant_options`, `users`, atau `master_options` wajib menulis audit di batch yang sama.
+- **Perubahan lewat SQL langsung** tidak menulis audit, jadi baru terlihat paling lama 1 jam kemudian. Begitu juga pemulihan database (Time Travel), yang bisa memakai ulang nomor audit. Bila harus langsung hilang, simpan perubahan satu konsultan lewat aplikasi sesudahnya, atau tutup gerbangnya.
+- Penulis baru ke `consultants`, `consultant_options`, `users`, atau `master_options` wajib menulis audit di batch yang sama, dan kejadian barunya digolongkan di `read-public-directory.test.ts`.
 
 **Gerbang darurat.** `PUBLIC_DIRECTORY` di `wrangler.jsonc`: hanya nilai persis `open` yang membuka. Selain itu API menjawab daftar kosong tanpa membaca database.
 

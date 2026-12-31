@@ -23,7 +23,7 @@
     {
       "name": "PUBLIC_DIRECTORY_LIST_LIMITER",
       "namespace_id": "1010",
-      "simple": { "limit": 5, "period": 60 }
+      "simple": { "limit": 10, "period": 60 }
     }
   ],
   "d1_databases": [
@@ -54,7 +54,7 @@
         {
           "name": "PUBLIC_DIRECTORY_LIST_LIMITER",
           "namespace_id": "1011",
-          "simple": { "limit": 5, "period": 60 }
+          "simple": { "limit": 10, "period": 60 }
         }
       ],
       // Alamat callback login memuat `code` dan `state`, jadi query string tidak boleh tercatat.
@@ -87,7 +87,7 @@
         {
           "name": "PUBLIC_DIRECTORY_LIST_LIMITER",
           "namespace_id": "1012",
-          "simple": { "limit": 5, "period": 60 }
+          "simple": { "limit": 10, "period": 60 }
         }
       ],
       "observability": { "enabled": true, "redact_query_string": true },

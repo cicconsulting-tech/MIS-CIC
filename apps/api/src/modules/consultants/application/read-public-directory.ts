@@ -1,12 +1,27 @@
-import type { PublicConsultantsResponse } from "@cic/contracts";
+import type { AuditAction, PublicConsultantsResponse } from "@cic/contracts";
 import type { PublicConsultantPage } from "./list-public-consultants";
+
+/**
+ * Kejadian yang bisa mengubah isi direktori. Login dan pekerjaan lain sengaja tidak ikut: bila ikut,
+ * orang luar bisa memaksa pembacaan ulang. Kejadian baru wajib digolongkan di test-nya.
+ */
+export const DIRECTORY_CHANGES = [
+  "consultant.created",
+  "consultant.linked",
+  "consultant.updated",
+  "consultant.archived",
+  "consultant.restored",
+  "user.updated",
+  "master-option.updated",
+  "master-option.reordered",
+] as const satisfies readonly AuditAction[];
 
 type Dependencies = {
   list: (page: number) => Promise<PublicConsultantPage>;
-  /** Berubah setiap kali data aplikasi berubah. */
-  dataVersion: () => Promise<number>;
-  /** `false` bila daftar penuh sudah terlalu sering dibaca dari database. */
-  mayList: () => Promise<boolean>;
+  /** Berubah setiap kali salah satu `DIRECTORY_CHANGES` terjadi. */
+  dataVersion: () => Promise<string>;
+  /** `false` bila halaman ini sudah terlalu sering dibaca dari database. */
+  mayList: (page: number) => Promise<boolean>;
   pause: (ms: number) => Promise<void>;
   cache: {
     read(key: readonly string[]): Promise<string | null>;
@@ -29,10 +44,10 @@ export function createReadPublicDirectory({
   cache,
 }: Dependencies) {
   return async (page: number): Promise<string | null> => {
-    const key = [String(await dataVersion()), String(page)];
+    const key = [await dataVersion(), String(page)];
     const saved = await cache.read(key);
     if (saved !== null) return saved;
-    if (!(await mayList())) {
+    if (!(await mayList(page))) {
       // Banyak kunjungan datang bersamaan saat simpanannya kosong: cukup beberapa yang ke database.
       for (const wait of WAITS_MS) {
         await pause(wait);

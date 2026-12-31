@@ -48,7 +48,7 @@ const directoryLimiter = (requestsId, listId) => [
   {
     name: "PUBLIC_DIRECTORY_LIST_LIMITER",
     namespace_id: listId,
-    simple: { limit: 5, period: 60 },
+    simple: { limit: 10, period: 60 },
   },
 ];
 

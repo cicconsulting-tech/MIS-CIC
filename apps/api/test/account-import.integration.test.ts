@@ -185,7 +185,7 @@ describe("impor akun", () => {
   );
 
   it.each(["member", "user"] as const)(
-    "%s: izin, isian ketat, dan production tertutup",
+    "%s: izin, isian ketat, dan tertutup di lingkungan yang tidak dikenal",
     async (kind) => {
       const rows = [ROW[kind]("ani@contoh.test")];
       const other = kind === "member" ? "users.manage" : "members.manage";
@@ -195,7 +195,7 @@ describe("impor akun", () => {
       expect((await post(kind, rows, { actor: { ...admin, realm: "member" } })).status).toBe(403);
       for (const extra of [{ status: "active" }, { consent: true }, { googleSub: "x" }])
         expect((await post(kind, [{ ...rows[0], ...extra }])).status).toBe(400);
-      const closed = await post(kind, rows, { bindings: { APP_ENV: "production" } });
+      const closed = await post(kind, rows, { bindings: { APP_ENV: "staging" } });
       expect(closed.status).toBe(403);
       expect(await closed.text()).toContain("Impor massal");
       expect(await accounts()).toEqual([]);

@@ -367,7 +367,7 @@ describe("impor klien", () => {
       expect((await post([{ ...row(), ...extra }])).status).toBe(400);
   });
 
-  it.each(["production", undefined, "staging"])("tertutup saat APP_ENV=%s", async (APP_ENV) => {
+  it.each(["PRODUCTION", undefined, "staging"])("tertutup saat APP_ENV=%s", async (APP_ENV) => {
     const permissions = new Map([["clients.manage", "all"]] as const);
     const app = createApp({
       resolveActor: async () => ({ userId: "u", name: "Uji", permissions }),

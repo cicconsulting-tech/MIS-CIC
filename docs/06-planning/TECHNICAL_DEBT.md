@@ -10,8 +10,8 @@ Lingkup dan syaratnya di [EARLY_OPERATIONAL_RELEASE](EARLY_OPERATIONAL_RELEASE.m
 |---|---|
 | **Wajib selesai sebelum gerbang A** | TD-08, TD-16, TD-18, TD-24; TD-14 dan TD-15 diulang di [Batch UAT M1](BATCH_UAT_M1.md) |
 | **Tindak lanjut sebelum rilis operasional**, dari tinjauan keamanan AUTH-02 | TD-30, TD-31, TD-32 |
-| Tidak menahan, selama impor dan ekspor massal tertutup di production | TD-03, TD-04, TD-06, TD-07, TD-09 |
-| Tidak menahan | TD-12, TD-13, TD-17, TD-19, TD-20, TD-21, TD-22, TD-23, TD-25, TD-28, TD-29, TD-33, TD-34 |
+| Tidak menahan, selama ekspor massal tertutup di production | TD-03, TD-04, TD-07, TD-09 |
+| Tidak menahan | TD-06, TD-12, TD-13, TD-17, TD-19, TD-20, TD-21, TD-22, TD-23, TD-25, TD-28, TD-29, TD-33, TD-34 |
 
 ## Daftar
 
@@ -46,6 +46,7 @@ Lingkup dan syaratnya di [EARLY_OPERATIONAL_RELEASE](EARLY_OPERATIONAL_RELEASE.m
 | TD-32 | Sedang | Akun yang sudah bertabrakan sebelum AUTH-02 belum dicari | Pengguna yang selama ini bisa masuk mungkin tiba-tiba ditolak. Database hanya menyimpan ID Google, bukan email Google terbaru, jadi tabrakannya baru terlihat saat orangnya login | Sesudah dipasang, pantau alasan `identitas-bertabrakan` di Riwayat Aktivitas, dan tangani lewat TD-30 | Tinjauan Codex, PR #172 |
 | TD-33 | Rendah | Formulir pengajuan di portal. (1) Langkah 1 berjudul "Data Diri & Kepemilikan", padahal pertanyaan kepemilikan ada di langkah 2. (2) Teks bantuan hilang sesudah isian diubah, karena `change()` menulis galat `""` sedangkan tampilan memakai `error ?? hint`; sudah ada sebelum #197. (3) Bila validasi gagal di langkah yang sama, fokus tidak pindah ke isian yang salah | Judul membingungkan, petunjuk seperti "boleh memilih lebih dari satu" hilang, dan isian yang salah lebih sulit ditemukan di langkah 4 dan 5 yang panjang | (1) Sesuaikan judul bersama Q-75. (2) Hapus kuncinya, bukan mengisinya dengan teks kosong. (3) Fokuskan isian pertama yang salah | Tinjauan Claude, PR #197 |
 | TD-34 | Info | Demo direktori di landing development. (1) Build `development-preview` baru berjalan saat pemasangan, tidak di CI Pull Request. (2) Bila berkas demonya gagal dimuat, seluruh landing kosong. (3) `landing.test.ts` dan `directory-mock.ts` diawali BOM | Hanya development; build production tidak memuat demo ini | (1) Tambahkan build itu ke CI bila demonya dipertahankan. (2) Tangani kegagalan muat. (3) Simpan ulang tanpa BOM | Tinjauan Claude, PR #198 |
+| TD-35 | Sedang; **wajib sebelum rilis production sesudah WAF dipersempit** | Langkah terakhir workflow production, `pnpm smoke:web --contained-production`, mengharapkan login dan API menjawab 403 dari luar | Sesudah pembatasan IP dipersempit, langkah itu gagal walau pemasangannya berhasil | Ganti dengan pemeriksaan untuk production yang terbuka, tanpa melemahkan pemeriksaan health, SHA, dan halaman. Sampai selesai, pasang lagi aturan WAF yang lama selama rilis | Persiapan peluncuran operasional, 31 Desember 2026 |
 
 ## Rincian TD-18
 

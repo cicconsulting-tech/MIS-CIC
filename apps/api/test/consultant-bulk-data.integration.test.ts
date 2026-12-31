@@ -45,7 +45,7 @@ function request(
 }
 
 describe("operasi massal konsultan", () => {
-  it.each(["production", undefined, "", "staging", "DEVELOPMENT"])(
+  it.each([undefined, "", "staging", "DEVELOPMENT", "PRODUCTION"])(
     "preview, commit dan ekspor tertutup untuk Super Admin saat APP_ENV=%s",
     async (environment) => {
       for (const [route, body] of routes) {
@@ -65,13 +65,15 @@ describe("operasi massal konsultan", () => {
     ["local", "/export", 400],
     ["development", "/import", 400],
     ["development", "/export", 403],
+    ["production", "/import", 400],
+    ["production", "/export", 403],
   ])("pada %s, %s dijawab %i untuk JSON rusak", async (environment, route, status) => {
     const sent = request(environment, route, '{"rusak":');
     expect((await sent.response).status).toBe(status);
     if (status === 403) expect(sent.onDatabaseAccess).not.toHaveBeenCalled();
   });
 
-  it("autentikasi, izin, dan pengirim tetap diperiksa sebelum pagar production", async () => {
+  it("autentikasi, izin, dan pengirim tetap diperiksa di production", async () => {
     for (const [route, body] of routes) {
       for (const [options, status] of [
         [{ actor: null }, 401],

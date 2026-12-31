@@ -10,8 +10,8 @@ Lingkup dan syaratnya di [EARLY_OPERATIONAL_RELEASE](EARLY_OPERATIONAL_RELEASE.m
 |---|---|
 | **Wajib selesai sebelum gerbang A** | TD-08, TD-16, TD-18, TD-24; TD-14 dan TD-15 diulang di [Batch UAT M1](BATCH_UAT_M1.md) |
 | **Tindak lanjut sebelum rilis operasional**, dari tinjauan keamanan AUTH-02 | TD-30, TD-31, TD-32 |
-| Tidak menahan, selama impor dan ekspor massal tertutup di production | TD-03, TD-04, TD-06, TD-07, TD-09 |
-| Tidak menahan | TD-12, TD-13, TD-17, TD-19, TD-20, TD-21, TD-22, TD-23, TD-25, TD-28, TD-29, TD-33, TD-34 |
+| Tidak menahan, selama ekspor massal tertutup di production | TD-03, TD-04, TD-07, TD-09 |
+| Tidak menahan | TD-06, TD-12, TD-13, TD-17, TD-19, TD-20, TD-21, TD-22, TD-23, TD-25, TD-28, TD-29, TD-33, TD-34 |
 
 ## Daftar
 

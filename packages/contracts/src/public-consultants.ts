@@ -4,7 +4,8 @@ import { z } from "zod";
 export const PUBLIC_CONSULTANT_PAGE_SIZE = 200;
 /** Pengaman pembacaan berantai: 10.000 konsultan. */
 export const PUBLIC_CONSULTANT_MAX_PAGE = 50;
-export const PUBLIC_EXPERTISE_LIMIT = 20;
+/** Batas per kelompok, sama dengan batas di formulir konsultan. */
+export const PUBLIC_OPTION_LIMIT = 20;
 
 /**
  * Seluruh isi yang boleh tampil ke publik. `strictObject` menolak kolom lain: email, WA, kode, ID
@@ -17,7 +18,13 @@ export const publicConsultantSchema = z.strictObject({
   /** Domisili, bukan wilayah tugas. */
   province: z.strictObject({ code: z.string().regex(/^\d{2}$/), name: z.string().min(1) }),
   city: z.string().min(1).optional(),
-  expertise: z.array(z.string().min(1)).max(PUBLIC_EXPERTISE_LIMIT),
+  /** Tampil sebagai "Spesialisasi". */
+  expertise: z.array(z.string().min(1)).max(PUBLIC_OPTION_LIMIT),
+  /**
+   * Tampil sebagai "Bidang Industri". Berasal dari isian Bidang keahlian, yang hanya bisa dipilih
+   * dari daftar Bidang usaha; bukan teks bebas.
+   */
+  industries: z.array(z.string().min(1)).max(PUBLIC_OPTION_LIMIT),
 });
 export type PublicConsultant = z.infer<typeof publicConsultantSchema>;
 

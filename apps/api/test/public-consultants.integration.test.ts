@@ -5,20 +5,62 @@ import {
   PUBLIC_CONSULTANT_PAGE_SIZE,
   publicConsultantsResponseSchema,
 } from "@cic/contracts";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app";
 import type { Actor } from "../src/kernel/actor";
 import {
   createListPublicConsultants,
   type PublishedConsultant,
 } from "../src/modules/consultants/application/list-public-consultants";
+import { auditLog } from "../src/platform/database/audit-log";
 import { addUser, clearIdentity } from "./fixtures";
 
 const URL_PATH = "https://contoh.test/api/v1/public/landing/consultants";
 const CONTACT = "+628120000001";
 
-const read = (bindings: Partial<Record<keyof Env, unknown>> = {}, query = "") =>
-  createApp().request(`${URL_PATH}${query}`, {}, { ...env, ...bindings } as Env);
+const unlimited = { limit: async () => ({ success: true }) };
+/** Simpanan di server bertahan antar test, jadi setiap test memakai versi aplikasi sendiri. */
+let appVersion = "";
+
+const read = (bindings: Partial<Record<keyof Env, unknown>> = {}, query = "", ip = "203.0.113.1") =>
+  createApp().request(`${URL_PATH}${query}`, { headers: { "CF-Connecting-IP": ip } }, {
+    ...env,
+    APP_VERSION: appVersion,
+    PUBLIC_DIRECTORY_LIMITER: unlimited,
+    ...bindings,
+  } as Env);
+
+/** Seperti yang dilakukan aplikasi: perubahan dan auditnya dalam satu batch. */
+const change = (sql: string) =>
+  env.DB.batch([
+    env.DB.prepare(sql),
+    auditLog(env.DB, { actor: null, action: "uji", entityType: "uji", entityId: null, at: 0 }),
+  ]);
+
+/** Mencatat kueri yang benar-benar dikirim, dan jumlah baris yang dibacanya. */
+function watchDatabase() {
+  const seen = { queries: [] as string[], rows: 0 };
+  const statement = (sql: string, values: unknown[]): unknown => ({
+    bind: (...next: unknown[]) => statement(sql, next),
+    all: async () => {
+      seen.queries.push(sql);
+      const result = await env.DB.prepare(sql)
+        .bind(...values)
+        .all();
+      seen.rows += result.meta.rows_read;
+      return result;
+    },
+    first: async (column: string) => {
+      seen.queries.push(sql);
+      const result = await env.DB.prepare(sql)
+        .bind(...values)
+        .all<Record<string, unknown>>();
+      seen.rows += result.meta.rows_read;
+      return result.results[0]?.[column] ?? null;
+    },
+  });
+  return { seen, DB: { prepare: (sql: string) => statement(sql, []) } as unknown as D1Database };
+}
 
 async function names(response: Response | Promise<Response>) {
   const { data } = publicConsultantsResponseSchema.parse(await (await response).json());
@@ -54,6 +96,7 @@ const untouchable = new Proxy({} as D1Database, {
 });
 
 beforeEach(async () => {
+  appVersion = crypto.randomUUID();
   await caches.default.delete(URL_PATH);
   await env.DB.prepare("DELETE FROM consent_records").run();
   await clearIdentity();
@@ -85,6 +128,7 @@ describe("direktori konsultan publik", () => {
             city: expect.any(String),
             province: { code: "32", name: "Jawa Barat" },
             expertise: ["SDM uji"],
+            industries: ["Sektor uji"],
           },
         ],
         nextPage: null,
@@ -105,6 +149,7 @@ describe("direktori konsultan publik", () => {
               city: "Kota",
               province: { code: "32", name: "Jawa Barat", rahasia: "x" },
               expertise: [],
+              industries: [],
               email: "a@contoh.test",
               isAvailable: false,
             } as PublishedConsultant,
@@ -122,6 +167,7 @@ describe("direktori konsultan publik", () => {
           city: "Kota",
           province: { code: "32", name: "Jawa Barat" },
           expertise: [],
+          industries: [],
         },
       ],
       nextPage: null,
@@ -147,22 +193,24 @@ describe("direktori konsultan publik", () => {
     ]);
   });
 
-  it("konsultan yang dibuat lewat API langsung tampil, dan hilang sesudah diarsipkan", async () => {
+  it("setiap perubahan lewat API langsung terlihat walau jawaban sebelumnya tersimpan", async () => {
     await addUser({ id: "pengelola", roles: ["role-operations"] });
     const actor: Actor = {
       userId: "pengelola",
       name: "Pengelola uji",
       permissions: new Map([
         ["consultants.read", "all"],
+        ["master-data.manage", "all"],
+        ["users.manage", "all"],
         ["consultants.manage", "all"],
         ["consultants.private.read", "all"],
       ]),
     };
-    const send = (path: string, body: object) =>
+    const send = (path: string, body: object, method = "POST") =>
       createApp({ resolveActor: async () => actor }).request(
-        `/api/v1/consultants${path}`,
+        `/api/v1${path}`,
         {
-          method: "POST",
+          method,
           headers: {
             "Content-Type": "application/json",
             "Sec-Fetch-Site": "same-origin",
@@ -173,7 +221,7 @@ describe("direktori konsultan publik", () => {
         env,
       );
     expect(await names(read())).toEqual([]);
-    const response = await send("", {
+    const response = await send("/consultants", {
       name: "Konsultan Baru Uji",
       email: "baru@contoh.test",
       phoneE164: CONTACT,
@@ -190,8 +238,25 @@ describe("direktori konsultan publik", () => {
     const { id } = createdConsultantResponseSchema.parse(await response.json()).data;
     expect(await names(read())).toEqual(["Konsultan Baru Uji"]);
 
-    expect((await send(`/${id}/archive`, { version: 1 })).status).toBe(200);
+    const profile = async () =>
+      publicConsultantsResponseSchema.parse(await (await read()).json()).data.profiles[0];
+    const apply = async (path: string, body: object, method?: string) =>
+      expect((await send(path, body, method)).status).toBeLessThan(300);
+
+    await apply(`/consultants/${id}`, { version: 1, businessSectorIds: ["uji-sektor"] }, "PATCH");
+    expect(await profile()).toMatchObject({ expertise: ["SDM uji"], industries: ["Sektor uji"] });
+    await apply(`/consultants/${id}`, { version: 2, name: "Nama Diganti" }, "PATCH");
+    expect(await profile()).toMatchObject({ displayName: "Nama Diganti" });
+    const option = { label: "Industri baru", isActive: true, version: 1 };
+    await apply("/admin/options/uji-sektor", option, "PATCH");
+    expect(await profile()).toMatchObject({ industries: ["Industri baru"] });
+    await apply("/admin/options/uji-sektor", { ...option, isActive: false, version: 2 }, "PATCH");
+    expect(await profile()).toMatchObject({ industries: [] });
+
+    await apply(`/consultants/${id}/archive`, { version: 3 });
     expect(await names(read())).toEqual([]);
+    await apply(`/consultants/${id}/restore`, { version: 4 });
+    expect(await names(read())).toEqual(["Nama Diganti"]);
   });
 
   it("melewati satu halaman tanpa ada yang hilang atau ganda", async () => {
@@ -231,28 +296,15 @@ describe("direktori konsultan publik", () => {
         ).bind(`uji-banyak-${i}`),
       ),
     );
-    let rowsRead = 0;
-    const counted = {
-      prepare: (sql: string) => ({
-        bind: (...values: unknown[]) => ({
-          all: async () => {
-            const result = await env.DB.prepare(sql)
-              .bind(...values)
-              .all();
-            rowsRead += result.meta.rows_read;
-            return result;
-          },
-        }),
-      }),
-    } as unknown as D1Database;
-    await read({ DB: counted });
-    expect(rowsRead).toBeGreaterThan(0);
-    expect(rowsRead).toBeLessThan(total * 10);
+    const watched = watchDatabase();
+    appVersion = "biaya";
+    await read({ DB: watched.DB });
+    expect(watched.seen.queries).toHaveLength(2);
+    expect(watched.seen.rows).toBeGreaterThan(total);
+    expect(watched.seen.rows).toBeLessThan(total * 10);
     await env.DB.prepare("DELETE FROM master_options WHERE id LIKE 'uji-banyak-%'").run();
     // Tepat satu halaman penuh: tidak menjanjikan halaman kosong.
-    await env.DB.prepare(
-      "UPDATE consultants SET archived_at = 1 WHERE id IN ('p2', 'p3', 'p4')",
-    ).run();
+    await change("UPDATE consultants SET archived_at = 1 WHERE id IN ('p2', 'p3', 'p4')");
     expect((await page("")).nextPage).toBeNull();
   });
 
@@ -288,8 +340,7 @@ describe("direktori konsultan publik", () => {
     await addConsultant("a");
     await addConsultant("b");
     expect(await names(read())).toEqual(["Nama a", "Nama b"]);
-    const set = (change: string) =>
-      env.DB.prepare(`UPDATE consultants SET ${change} WHERE user_id = 'a'`).run();
+    const set = (values: string) => change(`UPDATE consultants SET ${values} WHERE user_id = 'a'`);
     await set(hide);
     const response = await read();
     expect(response.headers.get("Cache-Control")).toBe("no-store");
@@ -315,5 +366,70 @@ describe("direktori konsultan publik", () => {
     const failed = await read({ DB: untouchable });
     expect(failed.status).toBe(500);
     expect(failed.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("kunjungan berulang hanya membaca satu baris, dan tidak membaca daftarnya lagi", async () => {
+    await addConsultant("a");
+    await change("UPDATE consultants SET updated_at = 1");
+    const first = await (await read()).text();
+    const watched = watchDatabase();
+    const again = await read({ DB: watched.DB });
+    expect(again.headers.get("Cache-Control")).toBe("no-store");
+    expect(again.headers.get("Content-Type")).toContain("application/json");
+    expect(await again.text()).toBe(first);
+    expect(watched.seen).toEqual({ queries: [expect.stringContaining("MAX(id)")], rows: 1 });
+  });
+
+  it("simpanan development tidak pernah sampai ke production, dan sebaliknya", async () => {
+    await addConsultant("a");
+    const open = { PUBLIC_DIRECTORY: "open" };
+    expect(await names(read({ ...open, APP_ENV: "development" }))).toEqual(["Nama a"]);
+    // Versi data dan aplikasinya sama; hanya isi database yang berbeda.
+    await env.DB.prepare("UPDATE users SET full_name = 'Nama lain' WHERE id = 'a'").run();
+    expect(await names(read({ ...open, APP_ENV: "production" }))).toEqual(["Nama lain"]);
+  });
+
+  it("gerbang yang ditutup mengalahkan simpanan", async () => {
+    await addConsultant("a");
+    expect(await names(read())).toEqual(["Nama a"]);
+    expect(await names(read({ PUBLIC_DIRECTORY: "closed", DB: untouchable }))).toEqual([]);
+  });
+
+  it("menolak jaringan yang meminta lebih dari 60 kali semenit, tanpa database", async () => {
+    await addConsultant("a");
+    // Pembatas sungguhan dari wrangler.jsonc.
+    const real = { PUBLIC_DIRECTORY_LIMITER: env.PUBLIC_DIRECTORY_LIMITER };
+    const { seen, DB } = watchDatabase();
+    let served = 0;
+    let refused: Response | undefined;
+    // Hitungannya mulai lagi di pergantian menit, jadi bisa sampai dua kali batasnya.
+    while (!refused && served <= 120) {
+      const before = seen.queries.length;
+      const response = await read({ ...real, DB }, "", `2001:db8:1:1::${served}`);
+      if (response.status === 200) served += 1;
+      else {
+        refused = response;
+        expect(seen.queries).toHaveLength(before);
+      }
+    }
+    expect(served).toBeGreaterThanOrEqual(60);
+    expect(refused?.status).toBe(429);
+    expect(refused?.headers.get("Retry-After")).toBe("60");
+    expect(refused?.headers.get("Cache-Control")).toBe("no-store");
+    expect(await refused?.text()).not.toContain("2001:db8");
+    expect((await read(real, "", "2001:db8:1:2::1")).status).toBe(200);
+  });
+
+  it("tetap menjawab dari database bila simpanannya rusak", async () => {
+    await addConsultant("a");
+    const broken = vi.spyOn(caches.default, "match").mockRejectedValue(new Error("rusak"));
+    const unsaved = vi.spyOn(caches.default, "put").mockRejectedValue(new Error("rusak"));
+    try {
+      expect(await names(read())).toEqual(["Nama a"]);
+      expect(broken).toHaveBeenCalled();
+      expect(unsaved).toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });

@@ -20,12 +20,20 @@ export function createListPublicConsultants({ consultants, publicIdOf }: Depende
     const profiles = await Promise.all(
       found.consultants.map(
         // Disebut satu per satu: kolom baru di pembacanya tidak ikut keluar tanpa sengaja.
-        async ({ id, displayName, city, province, expertise }): Promise<PublicConsultant> => ({
+        async ({
+          id,
+          displayName,
+          city,
+          province,
+          expertise,
+          industries,
+        }): Promise<PublicConsultant> => ({
           publicId: await publicIdOf(id),
           displayName,
           province: { code: province.code, name: province.name },
           ...(city ? { city } : {}),
           expertise,
+          industries,
         }),
       ),
     );

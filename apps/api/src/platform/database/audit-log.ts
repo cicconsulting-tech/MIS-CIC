@@ -28,3 +28,11 @@ export function auditLog(db: D1Database, entry: AuditEntry): D1PreparedStatement
       entry.metadata ? JSON.stringify(entry.metadata) : null,
     );
 }
+
+/**
+ * Penanda versi seluruh data: setiap perubahan lewat aplikasi menulis audit di batch yang sama, dan
+ * `id` selalu naik. Hanya satu baris yang dibaca. Perubahan SQL langsung tidak terlihat di sini.
+ */
+export async function latestAuditId(db: D1Database): Promise<number> {
+  return (await db.prepare("SELECT MAX(id) AS id FROM audit_logs").first<number>("id")) ?? 0;
+}

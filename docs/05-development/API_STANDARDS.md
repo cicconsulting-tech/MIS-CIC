@@ -76,7 +76,7 @@ Endpoint tanpa awalan khusus berada di bawah `/api/v1`, kecuali `/auth`.
 
 ## 7. Caching
 
-API privat selalu `Cache-Control: no-store`. Hanya `/public/landing` yang boleh di-cache; `/public/landing/consultants` tidak, supaya konsultan yang diarsipkan langsung hilang. Keduanya memakai DTO khusus yang tidak pernah berisi email atau nomor WA.
+API privat selalu `Cache-Control: no-store`. Hanya `/public/landing` yang boleh di-cache; `/public/landing/consultants` tidak di browser, dan di server hanya selama versi datanya sama, supaya konsultan yang diarsipkan langsung hilang. Keduanya memakai DTO khusus yang tidak pernah berisi email atau nomor WA.
 
 ## 8. Perubahan versi
 

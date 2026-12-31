@@ -12,6 +12,7 @@ const data: PublicConsultantsResponse = {
         province: { code: "35", name: "Jawa Timur" },
         city: "Surabaya",
         expertise: ["Keuangan Syariah", "SDM"],
+        industries: ["Kuliner", "Retail"],
       },
       {
         publicId: "00000000000000000000000000000002",
@@ -19,6 +20,7 @@ const data: PublicConsultantsResponse = {
         province: { code: "13", name: "Sumatera Barat" },
         city: "Padang",
         expertise: ["Strategi Bisnis"],
+        industries: ["Pendidikan"],
       },
       {
         publicId: "00000000000000000000000000000003",
@@ -26,12 +28,14 @@ const data: PublicConsultantsResponse = {
         province: { code: "35", name: "Jawa Timur" },
         city: "Malang",
         expertise: ["Operasional"],
+        industries: [],
       },
       {
         publicId: "00000000000000000000000000000004",
         displayName: "Konsultan Contoh D",
         province: { code: "34", name: "DI Yogyakarta" },
         expertise: ["SDM", "Strategi Bisnis"],
+        industries: ["Kuliner"],
       },
     ],
     nextPage: null,

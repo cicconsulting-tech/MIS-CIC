@@ -11,6 +11,15 @@
     "run_worker_first": ["/api/*", "/auth/*"]
   },
   "vars": { "APP_ENV": "local", "APP_VERSION": "dev", "PUBLIC_DIRECTORY": "open" },
+  // Per jaringan pengunjung, per lokasi Cloudflare. Nomornya berlaku untuk seluruh akun, jadi setiap
+  // lingkungan memakai nomor sendiri.
+  "ratelimits": [
+    {
+      "name": "PUBLIC_DIRECTORY_LIMITER",
+      "namespace_id": "1000",
+      "simple": { "limit": 60, "period": 60 }
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
@@ -30,6 +39,13 @@
       "workers_dev": false,
       "preview_urls": false,
       "vars": { "APP_ENV": "development", "APP_VERSION": "dev", "PUBLIC_DIRECTORY": "open" },
+      "ratelimits": [
+        {
+          "name": "PUBLIC_DIRECTORY_LIMITER",
+          "namespace_id": "1001",
+          "simple": { "limit": 60, "period": 60 }
+        }
+      ],
       // Alamat callback login memuat `code` dan `state`, jadi query string tidak boleh tercatat.
       "observability": { "enabled": true, "redact_query_string": true },
       "d1_databases": [
@@ -51,6 +67,13 @@
       // Gerbang darurat direktori konsultan (CONSULTANT_MODULE_DESIGN bagian 10A). Membukanya
       // membutuhkan izin tertulis pemilik proyek, dan nilai yang sama di scripts/deploy-config.mjs.
       "vars": { "APP_ENV": "production", "APP_VERSION": "dev", "PUBLIC_DIRECTORY": "closed" },
+      "ratelimits": [
+        {
+          "name": "PUBLIC_DIRECTORY_LIMITER",
+          "namespace_id": "1002",
+          "simple": { "limit": 60, "period": 60 }
+        }
+      ],
       "observability": { "enabled": true, "redact_query_string": true },
       "d1_databases": [
         {

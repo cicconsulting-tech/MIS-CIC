@@ -1,4 +1,4 @@
-import { PUBLIC_CONSULTANT_PAGE_SIZE, PUBLIC_EXPERTISE_LIMIT } from "@cic/contracts";
+import { PUBLIC_CONSULTANT_PAGE_SIZE, PUBLIC_OPTION_LIMIT } from "@cic/contracts";
 import type {
   PublishedConsultant,
   PublishedConsultantReader,
@@ -22,10 +22,12 @@ const LIST = `WITH page AS (
     WHERE ${PUBLISHED} ORDER BY u.full_name, c.id LIMIT ? OFFSET ?)
   SELECT page.id, page.full_name AS displayName, ci.name AS city,
     p.code AS provinceCode, p.name AS provinceName,
-    (SELECT json_group_array(label) FROM (
-      SELECT o.label FROM consultant_options co CROSS JOIN master_options o ON o.id = co.option_id
-      WHERE co.consultant_id = page.id AND o.set_key = 'expertise' AND o.is_active = 1
-      ORDER BY o.sort_order, o.id LIMIT ${PUBLIC_EXPERTISE_LIMIT})) AS expertise
+    (SELECT json_group_array(json_array(set_key, label)) FROM (
+      SELECT o.set_key, o.label
+      FROM consultant_options co CROSS JOIN master_options o ON o.id = co.option_id
+      WHERE co.consultant_id = page.id AND o.set_key IN ('expertise', 'business_sector')
+        AND o.is_active = 1
+      ORDER BY o.sort_order, o.id)) AS options
   FROM page
   JOIN cities ci ON ci.code = page.city_code
   JOIN provinces p ON p.code = ci.province_code
@@ -37,8 +39,18 @@ type Row = {
   city: string;
   provinceCode: string;
   provinceName: string;
-  expertise: string;
+  /** `[kelompok, nama]` untuk setiap pilihan yang masih aktif. */
+  options: string;
 };
+
+function labelsOf(options: string) {
+  const chosen = JSON.parse(options) as [set: string, label: string][];
+  return (set: string) =>
+    chosen
+      .filter(([key]) => key === set)
+      .slice(0, PUBLIC_OPTION_LIMIT)
+      .map(([, label]) => label);
+}
 
 export class D1PublishedConsultants implements PublishedConsultantReader {
   constructor(private readonly db: D1Database) {}
@@ -49,13 +61,17 @@ export class D1PublishedConsultants implements PublishedConsultantReader {
       .prepare(LIST)
       .bind(PUBLIC_CONSULTANT_PAGE_SIZE + 1, (page - 1) * PUBLIC_CONSULTANT_PAGE_SIZE)
       .all<Row>();
-    const consultants = results.slice(0, PUBLIC_CONSULTANT_PAGE_SIZE).map(
-      ({ provinceCode, provinceName, expertise, ...row }): PublishedConsultant => ({
-        ...row,
-        province: { code: provinceCode, name: provinceName },
-        expertise: JSON.parse(expertise) as string[],
-      }),
-    );
+    const consultants = results
+      .slice(0, PUBLIC_CONSULTANT_PAGE_SIZE)
+      .map(({ provinceCode, provinceName, options, ...row }): PublishedConsultant => {
+        const labels = labelsOf(options);
+        return {
+          ...row,
+          province: { code: provinceCode, name: provinceName },
+          expertise: labels("expertise"),
+          industries: labels("business_sector"),
+        };
+      });
     return { consultants, hasMore: results.length > PUBLIC_CONSULTANT_PAGE_SIZE };
   }
 }

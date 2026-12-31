@@ -96,6 +96,12 @@ const mixups = {
   "direktori publik terbuka di production tanpa izin": (env) => {
     env.production.vars.PUBLIC_DIRECTORY = "open";
   },
+  "hitungan pembatas tercampur": (env) => {
+    env.development.ratelimits = env.production.ratelimits;
+  },
+  "pembatas production hilang": (env) => {
+    delete env.production.ratelimits;
+  },
   "secret ditulis di berkas": (env) => {
     env.production.vars.GOOGLE_CLIENT_SECRET = "contoh";
   },

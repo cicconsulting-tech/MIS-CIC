@@ -18,7 +18,8 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui saat milestone dit
 | 2C Formulir dan status di portal, lima langkah | #190, #196, #197 | Deployed, tinjauan #197 GO |
 | 3B Saringan expertise dan wilayah tugas | #193 | Deployed |
 | LP-02A Direktori konsultan di landing, **data demo** | #195, #198 | Deployed hanya di development, tinjauan #198 GO |
-| LP-05 Direktori konsultan terbit otomatis dari database (Q-04) | `feature/lp-05-automatic-directory` | Menunggu tinjauan independen. Gerbang production tertutup; pembukaannya menunggu izin tertulis dan TD-36 |
+| LP-05 Direktori konsultan terbit otomatis dari database (Q-04) | #240 | Integrated, tinjauan independen GO. Gerbang production tertutup |
+| LP-06 Spesialisasi, Bidang Industri, pembatas laju, dan simpanan direktori | `feature/lp-06-directory-enhancement` | Menunggu tinjauan independen. Pembukaan production menunggu bukti pembatas di development, WAF, dan izin tertulis |
 | 2D Daftar pengajuan Tim Pusat | – | Menunggu Q-63 |
 | 3A Peran Lead Consultant | – | Menunggu Q-60 |
 | 1B Sakelar pendaftaran | – | Belum dimulai; pembukaannya menunggu Q-36 |

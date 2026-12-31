@@ -33,13 +33,16 @@ export async function loadPublicDirectory(
   if (new Set(profiles.map(({ publicId }) => publicId)).size !== profiles.length)
     throw new Error("Format direktori tidak valid.");
 
-  const people = profiles.map(({ publicId, displayName, province, city, expertise }) => ({
-    publicId,
-    name: displayName,
-    place: city ? [city, province.name].join(", ") : province.name,
-    province: { code: province.code, name: province.name },
-    expertise: [...new Set(expertise)],
-  }));
+  const people = profiles.map(
+    ({ publicId, displayName, province, city, expertise, industries }) => ({
+      publicId,
+      name: displayName,
+      place: city ? [city, province.name].join(", ") : province.name,
+      province: { code: province.code, name: province.name },
+      expertise: [...new Set(expertise)],
+      industries: [...new Set(industries)],
+    }),
+  );
 
   return {
     people,

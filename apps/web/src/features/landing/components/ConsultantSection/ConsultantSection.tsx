@@ -153,7 +153,7 @@ export function ConsultantSection({
               ))}
               {topRegions.length === 0 && (
                 <p className="px-2 py-3 text-sm text-ink-soft">
-                  Belum ada daerah untuk keahlian ini.
+                  Belum ada daerah untuk spesialisasi ini.
                 </p>
               )}
             </div>
@@ -168,7 +168,8 @@ export function ConsultantSection({
       </div>
       {!isEmpty && (
         <>
-          <fieldset aria-label="Keahlian" className="mt-6 flex flex-wrap justify-center gap-2">
+          <fieldset className="mt-6 flex flex-wrap justify-center gap-2">
+            <legend className="mx-auto mb-2 text-sm font-medium text-ink">Spesialisasi</legend>
             {["", ...directory.expertise].map((name) => (
               <Button
                 key={name}

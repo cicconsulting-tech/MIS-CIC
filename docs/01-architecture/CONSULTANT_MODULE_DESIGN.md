@@ -144,13 +144,26 @@ Keputusan pemilik proyek, 31 Desember 2026 (Q-04). Menggantikan syarat persetuju
 | Siapa yang tampil | Semua konsultan yang tercatat, otomatis, termasuk yang baru ditambah atau diimpor |
 | Siapa yang tidak | Yang diarsipkan. Langsung hilang, dan kembali bila dipulihkan |
 | Tidak diperiksa | Persetujuan publikasi, kesediaan menerima proyek, status akun, dan peran akun |
-| Kolom yang keluar | Nama, keahlian yang masih aktif, kota/kabupaten, provinsi, dan penanda publik acak-tetap. Daftarnya tertutup di server (`publicConsultantSchema`) |
+| Kolom yang keluar | Nama, Spesialisasi (`expertise`), Bidang Industri (`industries`), kota/kabupaten, provinsi, dan penanda publik acak-tetap. Hanya pilihan yang masih aktif. Daftarnya tertutup di server (`publicConsultantSchema`) |
 
 - **Status akun tidak dipakai**, karena akun konsultan baru selalu nonaktif sampai diaktifkan Super Admin (Q-33). Akibatnya, **menonaktifkan akun tidak menghapus seseorang dari landing page; arsipkan profilnya.**
 - **`is_hidden_on_landing`** tetap berlaku sebagai pengecualian per orang, misalnya bila konsultannya keberatan. Bawaannya `0` dan belum ada tombolnya di layar; hanya lewat API oleh pengelola konsultan.
 - **Kesediaan menerima proyek** tetap dipakai untuk penugasan (BR-06), bukan untuk publikasi.
 - `consent_records` untuk Member dan pengajuan konsultasi tidak berubah. Tujuan `public_profile` tetap ada di skema, tetapi tidak lagi dibaca.
 - **Jumlah:** API membagi hasil per 200 orang (`nextPage`), dan landing membaca semua halaman sebelum menghitung peta, ranking, saringan, dan kartu. Bila satu halaman gagal, tidak ada angka yang ditampilkan. Di atas 200 orang, perubahan data di sela pembacaan bisa melewatkan satu orang sampai halaman dimuat ulang.
+- **Bidang Industri** berasal dari isian Bidang keahlian di profil konsultan (Q-76). Isinya hanya pilihan dari daftar Bidang usaha, bukan teks bebas, jadi tidak bisa memuat catatan pribadi. Nama pilihannya diatur di Kategori & Pilihan dan ikut tampil ke publik.
+
+**Biaya dan simpanan (TD-36).** Urutannya: gerbang, pembatas laju, versi data, simpanan, lalu database.
+
+| Bagian | Cara kerja |
+|---|---|
+| Pembatas laju | `PUBLIC_DIRECTORY_LIMITER`: 60 permintaan per menit per jaringan, dihitung per lokasi Cloudflare. Lewat dari itu dijawab 429 tanpa menyentuh database |
+| Versi data | `MAX(id)` di `audit_logs`, satu baris dibaca. Setiap perubahan lewat aplikasi menulis audit di batch yang sama, jadi versinya langsung berganti |
+| Simpanan | Cache API, paling lama 5 menit. Kuncinya memuat lingkungan, versi aplikasi, versi data, dan halaman; development dan production berbagi cache satu domain |
+
+- Tambah, ubah, arsip, pulihkan, dan perubahan nama pilihan langsung terlihat. Gerbang yang ditutup mengalahkan simpanan.
+- **Perubahan lewat SQL langsung** tidak menulis audit, jadi baru terlihat paling lama 5 menit kemudian.
+- Penulis baru ke `consultants`, `consultant_options`, `users`, atau `master_options` wajib menulis audit di batch yang sama.
 
 **Gerbang darurat.** `PUBLIC_DIRECTORY` di `wrangler.jsonc`: hanya nilai persis `open` yang membuka. Selain itu API menjawab daftar kosong tanpa membaca database.
 
@@ -159,7 +172,7 @@ Keputusan pemilik proyek, 31 Desember 2026 (Q-04). Menggantikan syarat persetuju
 | Local, development | `open` (data fiktif) |
 | Production | `closed` |
 
-- **Membuka production** membutuhkan izin tertulis pemilik proyek, lalu Pull Request yang mengubah nilainya di `wrangler.jsonc` dan `scripts/deploy-config.mjs`. Sebelumnya, TD-36 diselesaikan dan aturan WAF disesuaikan pemilik proyek.
+- **Membuka production** membutuhkan izin tertulis pemilik proyek, lalu Pull Request yang mengubah nilainya di `wrangler.jsonc` dan `scripts/deploy-config.mjs`. Sebelumnya, pembatas lajunya terbukti terpasang di development (TD-36), dan aturan WAF disesuaikan pemilik proyek.
 - **Menutup saat insiden:** ubah variabel itu menjadi `closed` di dashboard Cloudflare (Worker production, Settings, Variables), lalu samakan lewat Pull Request supaya pemasangan berikutnya tidak membukanya lagi. Peta tetap tampil, tanpa nama dan angka.
 
 ## 11. Impor dan ekspor CSV

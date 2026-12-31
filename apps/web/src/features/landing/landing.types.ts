@@ -51,7 +51,10 @@ export type ConsultantProfile = {
   name: string;
   /** "Kota, Provinsi", atau nama provinsi saja. */
   place: string;
+  /** Tampil sebagai "Spesialisasi". */
   expertise: readonly string[];
+  /** Tampil sebagai "Bidang Industri". Kosong berarti bagiannya tidak digambar. */
+  industries?: readonly string[];
 };
 
 /** Berkas peta provinsi berlisensi beserta atribusi yang wajib tampil di dekat peta. */

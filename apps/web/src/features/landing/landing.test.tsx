@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import html from "../../../index.html?raw";
+import { landingContent } from "./content";
 import { LandingPage } from "./LandingPage";
 import { heroFigures, landingFigures, publicStatistics } from "./statistics";
 
@@ -129,6 +131,13 @@ describe("landing page publik", () => {
     // Klaim dan mitra pada gambar acuan belum disetujui.
     expect(screen.queryByText(/terakreditasi|dipercaya|100%|paling diminati|contoh/i)).toBeNull();
     expect(screen.queryByRole("list", { name: "Angka ringkas" })).toBeNull();
+  });
+
+  it("deskripsi untuk mesin pencari sama dengan kalimat pembuka", () => {
+    const head = new DOMParser().parseFromString(html, "text/html");
+    expect(head.querySelector('meta[name="description"]')?.getAttribute("content")).toBe(
+      landingContent.hero.lead,
+    );
   });
 
   it("terbuka tanpa login dan tanpa permintaan ke server", () => {

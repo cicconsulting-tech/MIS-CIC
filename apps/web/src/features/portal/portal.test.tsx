@@ -16,7 +16,7 @@ describe("portal Member", () => {
     });
     const profile = await screen.findByRole("link", { name: "Profil" });
     expect(profile.getAttribute("aria-current")).toBe("page");
-    await userEvent.click(screen.getByText("Persetujuan dan data pribadi"));
+    await userEvent.click(await screen.findByText("Persetujuan dan data pribadi"));
     expect(screen.getByText(/akun dinonaktifkan dan Anda keluar/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Kelola perangkat masuk" }).getAttribute("href")).toBe(
       "/portal/perangkat",

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 /** Sedikit filter: satu baris, pencarian mengambil sisa ruang sampai batas yang nyaman dibaca. */
 const fewFilters =
-  "flex flex-wrap items-center gap-3 desktop:[&>:first-child:not(select)]:max-w-md";
+  "flex flex-wrap items-center gap-3 [&>select]:max-w-full desktop:[&>:first-child:not(select)]:max-w-md";
 
 /**
  * Banyak filter: kolom sama lebar di desktop, pencarian dua kolom, dan baris terakhir tidak melar.

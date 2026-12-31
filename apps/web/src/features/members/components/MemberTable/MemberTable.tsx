@@ -45,22 +45,29 @@ export function MemberTable({ seesAll, onChangeStatus, ...table }: Props) {
   const full: Column<MemberRow>[] = [
     only("Nama", ({ name, email }) => (
       <>
-        <span className="block font-semibold">{name}</span>
-        <span className="block break-all text-sm text-ink-soft">{email}</span>
+        <span className="block font-semibold desktop:min-w-40">{name}</span>
+        <span className="block text-small text-ink-soft [overflow-wrap:anywhere]">{email}</span>
       </>
     )),
     { header: "WA", cell: ({ phoneE164 }) => orEmpty(phoneE164) },
     only("Usaha", ({ businessName, businessAddress }) => (
       <>
         <span className="block">{orEmpty(businessName)}</span>
-        {businessAddress && <span className="block text-sm text-ink-soft">{businessAddress}</span>}
+        {businessAddress && (
+          <span className="block text-small text-ink-soft">{businessAddress}</span>
+        )}
       </>
     )),
     { header: "Jenis bisnis", cell: ({ sector }) => orEmpty(sector) },
-    only("Domisili", ({ districtName, city, province }) =>
-      orEmpty([districtName, city, province].filter(Boolean).join(", ") || null),
-    ),
-    only("Tanggal daftar", ({ registeredOn }) => formatDay(registeredOn)),
+    only("Domisili", ({ districtName, city, province }) => (
+      <span className="block desktop:min-w-40">
+        {orEmpty([city, province].filter(Boolean).join(", ") || null)}
+        {districtName && <span className="block text-small text-ink-soft">{districtName}</span>}
+      </span>
+    )),
+    only("Tanggal daftar", ({ registeredOn }) => (
+      <span className="whitespace-nowrap">{formatDay(registeredOn)}</span>
+    )),
     status,
   ];
   if (onChangeStatus)

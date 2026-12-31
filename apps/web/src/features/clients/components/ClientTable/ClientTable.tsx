@@ -58,11 +58,22 @@ export function ClientTable(props: Props) {
           {
             header: "Follow up",
             cell: (row: ClientSummary) =>
-              row.followUp ? <FollowUpBadge marker={row.followUp} /> : "–",
+              row.followUp ? (
+                <span className="desktop:whitespace-nowrap">
+                  <FollowUpBadge marker={row.followUp} />
+                </span>
+              ) : (
+                "–"
+              ),
           },
         ]
       : []),
-    { header: "Kelayakan", cell: (row) => qualificationLabels[row.qualification] },
+    {
+      header: "Kelayakan",
+      cell: (row) => (
+        <span className="whitespace-nowrap">{qualificationLabels[row.qualification]}</span>
+      ),
+    },
     { header: "PIC", cell: (row) => row.pic ?? "–" },
   ];
 

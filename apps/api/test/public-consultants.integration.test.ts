@@ -27,6 +27,7 @@ const read = (bindings: Partial<Record<keyof Env, unknown>> = {}, query = "", ip
     ...env,
     APP_VERSION: appVersion,
     PUBLIC_DIRECTORY_LIMITER: unlimited,
+    PUBLIC_DIRECTORY_LIST_LIMITER: unlimited,
     ...bindings,
   } as Env);
 
@@ -308,7 +309,7 @@ describe("direktori konsultan publik", () => {
     expect((await page("")).nextPage).toBeNull();
   });
 
-  it.each(["0", "-1", "1.5", "abc", "51"])(
+  it.each(["0", "-1", "1.5", "abc", "11"])(
     "menolak page=%s tanpa membaca database",
     async (page) => {
       expect((await read({ DB: untouchable }, `?page=${page}`)).status).toBe(400);
@@ -418,6 +419,38 @@ describe("direktori konsultan publik", () => {
     expect(refused?.headers.get("Cache-Control")).toBe("no-store");
     expect(await refused?.text()).not.toContain("2001:db8");
     expect((await read(real, "", "2001:db8:1:2::1")).status).toBe(200);
+  });
+
+  it("60 permintaan serentak saat simpanannya kosong tidak membaca daftar 60 kali", async () => {
+    await addConsultant("a");
+    const real = { PUBLIC_DIRECTORY_LIST_LIMITER: env.PUBLIC_DIRECTORY_LIST_LIMITER };
+    const { seen, DB } = watchDatabase();
+    const responses = await Promise.all(Array.from({ length: 60 }, () => read({ ...real, DB })));
+    const lists = seen.queries.filter((sql) => !sql.includes("MAX(id)"));
+    expect(lists.length).toBeGreaterThan(0);
+    // Batasnya 5 per menit; dua kali lipat bila pergantian menit terjadi di tengahnya.
+    expect(lists.length).toBeLessThanOrEqual(10);
+    // Yang lain menunggu sebentar, lalu memakai jawaban yang sudah tersimpan.
+    expect(new Set(responses.map(({ status }) => status))).toEqual(new Set([200]));
+  });
+
+  it("menjawab 429, bukan data lama, bila batas pembacaan habis dan simpanannya kosong", async () => {
+    await addConsultant("a");
+    expect(await names(read())).toEqual(["Nama a"]);
+    await change("UPDATE consultants SET archived_at = 1");
+    const { seen, DB } = watchDatabase();
+    const full = { PUBLIC_DIRECTORY_LIST_LIMITER: { limit: async () => ({ success: false }) }, DB };
+    const refused = await read(full);
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get("Retry-After")).toBe("60");
+    expect(seen.queries).toHaveLength(1);
+  });
+
+  it("pembatas yang hilang atau rusak dijawab 500 tanpa menyentuh database", async () => {
+    for (const limiter of [undefined, { limit: async () => Promise.reject(new Error("rusak")) }]) {
+      const failed = await read({ PUBLIC_DIRECTORY_LIMITER: limiter, DB: untouchable });
+      expect(failed.status).toBe(500);
+    }
   });
 
   it("tetap menjawab dari database bila simpanannya rusak", async () => {

@@ -441,8 +441,12 @@ export function publicConsultantServices(env: Env): PublicConsultantServices {
         publicIdOf: publicConsultantId,
       }),
       dataVersion: () => latestAuditId(env.DB),
+      // Satu kunci untuk semua pengunjung: yang dibatasi beban ke database, bukan orangnya.
+      mayList: async () =>
+        (await env.PUBLIC_DIRECTORY_LIST_LIMITER.limit({ key: "daftar" })).success,
+      pause: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       // Versi aplikasi ikut di kunci, karena bentuk jawabannya bisa berubah antar pemasangan.
-      cache: createEdgeTextCache(["public-directory", environment, version], 300),
+      cache: createEdgeTextCache(["public-directory", environment, version], 3600),
     }),
   };
 }

@@ -150,19 +150,20 @@ Keputusan pemilik proyek, 31 Desember 2026 (Q-04). Menggantikan syarat persetuju
 - **`is_hidden_on_landing`** tetap berlaku sebagai pengecualian per orang, misalnya bila konsultannya keberatan. Bawaannya `0` dan belum ada tombolnya di layar; hanya lewat API oleh pengelola konsultan.
 - **Kesediaan menerima proyek** tetap dipakai untuk penugasan (BR-06), bukan untuk publikasi.
 - `consent_records` untuk Member dan pengajuan konsultasi tidak berubah. Tujuan `public_profile` tetap ada di skema, tetapi tidak lagi dibaca.
-- **Jumlah:** API membagi hasil per 200 orang (`nextPage`), dan landing membaca semua halaman sebelum menghitung peta, ranking, saringan, dan kartu. Bila satu halaman gagal, tidak ada angka yang ditampilkan. Di atas 200 orang, perubahan data di sela pembacaan bisa melewatkan satu orang sampai halaman dimuat ulang.
-- **Bidang Industri** berasal dari isian Bidang keahlian di profil konsultan (Q-76). Isinya hanya pilihan dari daftar Bidang usaha, bukan teks bebas, jadi tidak bisa memuat catatan pribadi. Nama pilihannya diatur di Kategori & Pilihan dan ikut tampil ke publik.
+- **Jumlah:** API membagi hasil per 200 orang (`nextPage`), dan landing membaca semua halaman sebelum menghitung peta, ranking, saringan, dan kartu. Bila satu halaman gagal, tidak ada angka yang ditampilkan. Di atas 200 orang, perubahan data di sela pembacaan bisa melewatkan satu orang sampai halaman dimuat ulang. Batasnya 2.000 orang.
+- **Bidang Industri** berasal dari isian Bidang keahlian di profil konsultan (Q-76). Konsultan hanya bisa memilih dari daftar Bidang usaha. Nama pilihannya diketik pengelola di Kategori & Pilihan atau lewat impor, dan ikut tampil ke publik, jadi daftar yang aktif di production perlu diperiksa sebelum gerbangnya dibuka.
 
 **Biaya dan simpanan (TD-36).** Urutannya: gerbang, pembatas laju, versi data, simpanan, lalu database.
 
 | Bagian | Cara kerja |
 |---|---|
 | Pembatas laju | `PUBLIC_DIRECTORY_LIMITER`: 60 permintaan per menit per jaringan, dihitung per lokasi Cloudflare. Lewat dari itu dijawab 429 tanpa menyentuh database |
+| Pembatas daftar | `PUBLIC_DIRECTORY_LIST_LIMITER`: daftar penuh dibaca paling banyak sekitar 5 kali per menit per lokasi. Kunjungan lain menunggu sampai 1 detik untuk memakai jawaban yang baru tersimpan, lalu dijawab 429; data lama tidak pernah dikirim |
 | Versi data | `MAX(id)` di `audit_logs`, satu baris dibaca. Setiap perubahan lewat aplikasi menulis audit di batch yang sama, jadi versinya langsung berganti |
-| Simpanan | Cache API, paling lama 5 menit. Kuncinya memuat lingkungan, versi aplikasi, versi data, dan halaman; development dan production berbagi cache satu domain |
+| Simpanan | Cache API, paling lama 1 jam. Kuncinya memuat lingkungan, versi aplikasi, versi data, dan halaman; development dan production berbagi cache satu domain |
 
 - Tambah, ubah, arsip, pulihkan, dan perubahan nama pilihan langsung terlihat. Gerbang yang ditutup mengalahkan simpanan.
-- **Perubahan lewat SQL langsung** tidak menulis audit, jadi baru terlihat paling lama 5 menit kemudian.
+- **Perubahan lewat SQL langsung** tidak menulis audit, jadi baru terlihat paling lama 1 jam kemudian. Begitu juga pemulihan database (Time Travel), yang bisa memakai ulang nomor audit. Bila harus langsung hilang, simpan satu perubahan apa pun lewat aplikasi sesudahnya, atau tutup gerbangnya.
 - Penulis baru ke `consultants`, `consultant_options`, `users`, atau `master_options` wajib menulis audit di batch yang sama.
 
 **Gerbang darurat.** `PUBLIC_DIRECTORY` di `wrangler.jsonc`: hanya nilai persis `open` yang membuka. Selain itu API menjawab daftar kosong tanpa membaca database.

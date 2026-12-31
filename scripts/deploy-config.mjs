@@ -39,11 +39,16 @@ export const parseConfig = (text) =>
   );
 
 /** Nomornya berlaku untuk seluruh akun: angka yang sama berarti hitungannya tercampur. */
-const directoryLimiter = (namespaceId) => [
+const directoryLimiter = (requestsId, listId) => [
   {
     name: "PUBLIC_DIRECTORY_LIMITER",
-    namespace_id: namespaceId,
+    namespace_id: requestsId,
     simple: { limit: 60, period: 60 },
+  },
+  {
+    name: "PUBLIC_DIRECTORY_LIST_LIMITER",
+    namespace_id: listId,
+    simple: { limit: 5, period: 60 },
   },
 ];
 
@@ -63,7 +68,8 @@ const expectedEnv = (name, { name: worker, domain, database, databaseId }) => ({
     // Direktori konsultan publik tetap tertutup di production sampai ada izin tertulis.
     PUBLIC_DIRECTORY: name === "production" ? "closed" : "open",
   },
-  ratelimits: directoryLimiter(name === "production" ? "1002" : "1001"),
+  ratelimits:
+    name === "production" ? directoryLimiter("1002", "1012") : directoryLimiter("1001", "1011"),
   observability: { enabled: true, redact_query_string: true },
   d1_databases: [
     {
@@ -101,7 +107,7 @@ export function isolationProblems(config) {
     APP_VERSION: "dev",
     PUBLIC_DIRECTORY: "open",
   });
-  expect("Pembatas bawaan", config.ratelimits, directoryLimiter("1000"));
+  expect("Pembatas bawaan", config.ratelimits, directoryLimiter("1000", "1010"));
   expect("Database bawaan", config.d1_databases, [
     {
       binding: "DB",

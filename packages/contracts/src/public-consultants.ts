@@ -2,8 +2,11 @@ import { z } from "zod";
 
 /** Isi satu halaman jawaban. Landing membaca semua halaman, jadi tidak ada yang terpotong. */
 export const PUBLIC_CONSULTANT_PAGE_SIZE = 200;
-/** Pengaman pembacaan berantai: 10.000 konsultan. */
-export const PUBLIC_CONSULTANT_MAX_PAGE = 50;
+/**
+ * Paling banyak 2.000 konsultan; lebih dari itu landing menampilkan galat, bukan daftar terpotong.
+ * Sengaja kecil, karena setiap nomor halaman yang diterima bisa dipakai membebani database.
+ */
+export const PUBLIC_CONSULTANT_MAX_PAGE = 10;
 /** Batas per kelompok, sama dengan batas di formulir konsultan. */
 export const PUBLIC_OPTION_LIMIT = 20;
 

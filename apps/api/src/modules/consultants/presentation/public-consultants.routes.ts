@@ -9,8 +9,8 @@ export type PublicConsultantServices = {
   isOpen: boolean;
   /** `false` bila pengunjung dari jaringan ini sudah terlalu sering meminta. */
   allowsRequest: (network: string) => Promise<boolean>;
-  /** Isi jawaban sebagai JSON, supaya yang tersimpan tidak perlu diurai lagi. */
-  readDirectory: (page: number) => Promise<string>;
+  /** Isi jawaban sebagai JSON; `null` bila sedang terlalu ramai. */
+  readDirectory: (page: number) => Promise<string | null>;
 };
 
 const CLOSED: PublicConsultantsResponse = { data: { profiles: [], nextPage: null } };
@@ -27,11 +27,12 @@ export function createPublicConsultantRoutes(services: (env: Env) => PublicConsu
       const { isOpen, allowsRequest, readDirectory } = services(c.env);
       c.header("Cache-Control", "no-store");
       if (!isOpen) return c.json(CLOSED);
-      if (!(await allowsRequest(clientNetwork(c.req.raw.headers)))) {
+      const allowed = await allowsRequest(clientNetwork(c.req.raw.headers));
+      const body = allowed ? await readDirectory(c.req.valid("query").page) : null;
+      if (body === null) {
         c.header("Retry-After", "60");
         throw new RateLimitedError("Terlalu banyak permintaan. Coba lagi sebentar lagi.");
       }
-      const body = await readDirectory(c.req.valid("query").page);
       return c.body(body, 200, { "Content-Type": "application/json" });
     },
   );

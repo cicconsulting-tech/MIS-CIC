@@ -1,5 +1,6 @@
 import type { Page } from "@cic/contracts";
 import type { UseQueryResult } from "@tanstack/react-query";
+import { Inbox } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { LoadingSkeleton } from "@/components/atoms/Skeleton";
 import { EmptyState } from "@/components/molecules/EmptyState";
@@ -48,48 +49,64 @@ export function DataTable<Row extends { id: string }>(props: Props<Row>) {
   if (query.isError) return <ErrorNotice error={query.error} onRetry={() => query.refetch()} />;
 
   const { data: rows } = query.data;
-  if (rows.length === 0) return <EmptyState title={emptyMessage} />;
+  if (rows.length === 0) return <EmptyState icon={Inbox} title={emptyMessage} />;
   return (
-    <div aria-busy={query.isPlaceholderData}>
-      <table className="w-full rounded-card border border-line bg-surface text-left max-desktop:block">
-        <caption className="sr-only">{caption}</caption>
-        <thead className="border-b border-line text-small text-ink-soft max-desktop:sr-only">
-          <tr>
-            {columns.map(({ header }) => (
-              <th key={header} scope="col" className="px-4 py-3 font-semibold">
-                {header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-line max-desktop:block">
-          {rows.map((row) => (
-            <tr
-              key={row.id}
-              className={`max-desktop:block max-desktop:p-4 ${onRowClick ? "cursor-pointer hover:bg-canvas" : ""}`}
-              {...(onRowClick && {
-                onClick: ({ target }) => {
-                  const inner = target instanceof Element && target.closest("a, button");
-                  // Menyorot teks untuk disalin bukan klik.
-                  if (!inner && !window.getSelection()?.toString()) onRowClick(row);
-                },
-              })}
-            >
-              {columns.map(({ header, cell }) => (
-                <td
+    <div
+      aria-busy={query.isPlaceholderData}
+      className="transition-opacity aria-busy:opacity-60 desktop:rounded-card desktop:border desktop:border-line desktop:bg-surface"
+    >
+      {/* Layar yang tidak cukup lebar menggulir tabelnya saja, bukan seluruh halaman. */}
+      <div className="desktop:overflow-x-auto desktop:rounded-t-card">
+        <table className="w-full text-left max-desktop:block desktop:text-sm">
+          <caption className="sr-only">{caption}</caption>
+          <thead className="border-b border-line bg-canvas text-xs text-ink-soft max-desktop:sr-only">
+            <tr>
+              {columns.map(({ header }) => (
+                <th
                   key={header}
-                  className="break-words desktop:px-4 desktop:py-2 max-desktop:flex max-desktop:justify-between max-desktop:gap-4 max-desktop:py-1"
+                  scope="col"
+                  className="px-4 py-2.5 font-semibold whitespace-nowrap"
                 >
-                  <span aria-hidden="true" className="text-sm text-ink-soft desktop:hidden">
-                    {header}
-                  </span>
-                  <span className="max-desktop:text-right">{cell(row)}</span>
-                </td>
+                  {header}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="desktop:divide-y desktop:divide-line max-desktop:grid max-desktop:gap-3">
+            {rows.map((row) => (
+              <tr
+                key={row.id}
+                className={`max-desktop:block max-desktop:rounded-card max-desktop:border max-desktop:border-line max-desktop:bg-surface max-desktop:p-4 ${onRowClick ? "cursor-pointer hover:bg-brand-soft/40" : ""}`}
+                {...(onRowClick && {
+                  onClick: ({ target }) => {
+                    const inner = target instanceof Element && target.closest("a, button");
+                    // Menyorot teks untuk disalin bukan klik.
+                    if (!inner && !window.getSelection()?.toString()) onRowClick(row);
+                  },
+                })}
+              >
+                {/* Di HP kolom pertama menjadi judul kartunya; sisanya label dan nilai. */}
+                {columns.map(({ header, cell }) => (
+                  <td
+                    key={header}
+                    className="group/sel break-words desktop:px-4 desktop:py-2.5 max-desktop:flex max-desktop:justify-between max-desktop:gap-4 max-desktop:py-1 max-desktop:first:mb-2 max-desktop:first:border-b max-desktop:first:border-line max-desktop:first:pt-0 max-desktop:first:pb-3"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="shrink-0 text-sm text-ink-soft group-first/sel:hidden desktop:hidden"
+                    >
+                      {header}
+                    </span>
+                    <span className="min-w-0 max-desktop:text-right max-desktop:group-first/sel:text-left">
+                      {cell(row)}
+                    </span>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <Pagination
         meta={query.data.meta}
         lastPage={lastPageNumber}

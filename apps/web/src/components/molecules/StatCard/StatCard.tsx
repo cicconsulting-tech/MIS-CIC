@@ -44,7 +44,7 @@ export function StatCard({
           <LoadingSkeleton rows={1} label={`Memuat ${label}…`} />
         </div>
       ) : (
-        <span className={`figure-value wrap-anywhere ${tones[tone]}`}>
+        <span className={`figure-value mt-auto wrap-anywhere ${tones[tone]}`}>
           {typeof value === "number" ? value.toLocaleString("id-ID") : value}
         </span>
       )}

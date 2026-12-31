@@ -55,7 +55,7 @@ export function KanbanBoard<Item>({
         if (!target.matches(":disabled")) focusedCard.current = null;
       }}
       // `relative` menahan teks `sr-only` di kolom supaya tidak melebarkan halaman.
-      className="relative grid auto-cols-[minmax(220px,1fr)] grid-flow-col gap-3 overflow-x-auto pb-2.5"
+      className="relative grid auto-cols-[minmax(15rem,1fr)] grid-flow-col gap-3 overflow-x-auto pb-2.5"
     >
       {columns.map((column) => (
         <KanbanColumn

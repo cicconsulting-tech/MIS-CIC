@@ -33,7 +33,7 @@ export function KanbanColumn<Item>({ column, itemKey, renderCard, footer }: Prop
       ) : (
         // Di desktop kolom yang panjang bergulir sendiri. Di HP tidak, supaya gulirnya tidak bersarang.
         // Jarak kecilnya memberi tempat bagi garis fokus.
-        <ul className="desktop:-mx-1 desktop:max-h-[75dvh] desktop:overflow-y-auto desktop:px-1 desktop:pb-1">
+        <ul className="desktop:-mx-1 desktop:max-h-[75dvh] desktop:overflow-y-auto desktop:[scrollbar-width:thin] desktop:px-1 desktop:pb-1">
           {items.map((item) => (
             <KanbanCard key={itemKey(item)} cardKey={itemKey(item)}>
               {renderCard(item)}

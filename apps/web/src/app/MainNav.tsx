@@ -1,14 +1,18 @@
 import { Ellipsis } from "lucide-react";
-import { useId, useState } from "react";
-import { matchPath, NavLink, useLocation } from "react-router";
+import { Fragment, useId, useState } from "react";
+import { NavLink, useLocation } from "react-router";
 import { Dialog } from "@/components/organisms/Dialog";
-import { BAR_ITEMS, type NavigationItem } from "./navigation";
+import { BAR_ITEMS, findCurrent, type NavigationItem } from "./navigation";
 
 const isEnd = (to: string) => to === "/app";
 
 /** Ukuran dan jarak item menu samping di desktop. Dipakai juga tombol Keluar di bawahnya. */
 export const SIDEBAR_ITEM =
   "desktop:min-h-10.5 desktop:gap-3 desktop:rounded-control desktop:px-3 desktop:py-2";
+
+/** Garis oranye di sisi menu aktif, hanya di menu samping desktop. */
+const ACTIVE_MARK =
+  "desktop:relative desktop:before:absolute desktop:before:inset-y-2 desktop:before:left-0 desktop:before:w-1 desktop:before:rounded-full desktop:before:bg-accent";
 
 /** Selain warna, menu aktif ditandai latar dan huruf tebal, serta `aria-current` dari NavLink. */
 const itemClass = ({ isActive }: { isActive: boolean }) =>
@@ -17,7 +21,7 @@ const itemClass = ({ isActive }: { isActive: boolean }) =>
     "max-desktop:min-h-14 max-desktop:flex-col max-desktop:justify-center max-desktop:gap-1 max-desktop:rounded-xl max-desktop:px-0.5 max-desktop:text-xs",
     SIDEBAR_ITEM,
     isActive
-      ? "bg-brand-soft font-semibold text-brand"
+      ? `bg-brand-soft font-semibold text-brand ${ACTIVE_MARK}`
       : "font-medium text-ink-soft hover:bg-canvas hover:text-ink",
   ].join(" ");
 
@@ -41,19 +45,30 @@ export function MainNav({ items }: { items: NavigationItem[] }) {
   const { pathname } = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
   const extra = items.length > BAR_ITEMS ? items.slice(BAR_ITEMS) : [];
-  const activeExtra = extra.find(({ to }) => matchPath({ path: to, end: isEnd(to) }, pathname));
+  const activeExtra = findCurrent(extra, pathname);
   const extraActive = Boolean(activeExtra);
   const moreHintId = useId();
 
   return (
     <nav aria-label="Menu utama">
-      <ul className="max-desktop:grid max-desktop:auto-cols-fr max-desktop:grid-flow-col max-desktop:gap-0.5 desktop:flex desktop:flex-col desktop:gap-1">
+      <ul className="max-desktop:grid max-desktop:auto-cols-fr max-desktop:grid-flow-col max-desktop:gap-0.5 desktop:flex desktop:flex-col desktop:gap-0.5">
         {items.map((item, index) => (
-          <li key={item.to} className={index >= BAR_ITEMS ? "max-desktop:hidden" : undefined}>
-            <NavLink to={item.to} end={isEnd(item.to)} className={itemClass}>
-              <ItemContent item={item} />
-            </NavLink>
-          </li>
+          <Fragment key={item.to}>
+            {/* Pengelompokan hanya untuk mata; pembaca layar tetap mendapat satu daftar menu. */}
+            {item.group && item.group !== items[index - 1]?.group && (
+              <li
+                aria-hidden="true"
+                className="px-3 pt-4 pb-1 text-xs font-semibold text-ink-soft max-desktop:hidden"
+              >
+                {item.group}
+              </li>
+            )}
+            <li className={index >= BAR_ITEMS ? "max-desktop:hidden" : undefined}>
+              <NavLink to={item.to} end={isEnd(item.to)} className={itemClass}>
+                <ItemContent item={item} />
+              </NavLink>
+            </li>
+          </Fragment>
         ))}
         {extra.length > 0 && (
           <li className="desktop:hidden">

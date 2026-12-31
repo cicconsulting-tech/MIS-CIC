@@ -13,7 +13,7 @@ export function ClientProjects({ id, groups }: Pick<ClientDetail, "id" | "groups
     origin.archivedAt !== null || origin.status === "completed" || origin.status === "lost";
   const isQualified = system.qualification === "qualified";
   return (
-    <section aria-label="Proyek klien" className="mt-5">
+    <section aria-label="Proyek klien" className="mt-5 border-t border-line pt-4">
       <h4 className="mb-1 font-display font-bold text-brand">Proyek</h4>
       <p className="flex flex-wrap gap-x-5">
         <Link to={`/app/proyek?${new URLSearchParams({ klien: id })}`} className={link}>

@@ -171,7 +171,8 @@ Keputusan pemilik proyek, 31 Desember 2026 (Q-04). Menggantikan syarat persetuju
 
 | Lingkungan | Nilai |
 |---|---|
-| Local, development | `open` (data fiktif) |
+| Local | `open` (data fiktif) |
+| Development | `closed` sejak uji gerbang TD-36, sama dengan production |
 | Production | `closed` |
 
 - **Membuka production** mengikuti syarat di bawah.

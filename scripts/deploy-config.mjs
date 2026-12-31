@@ -65,8 +65,8 @@ const expectedEnv = (name, { name: worker, domain, database, databaseId }) => ({
   vars: {
     APP_ENV: name,
     APP_VERSION: "dev",
-    // Direktori konsultan publik tetap tertutup di production sampai ada izin tertulis.
-    PUBLIC_DIRECTORY: name === "production" ? "closed" : "open",
+    // Direktori konsultan publik tertutup di kedua lingkungan sampai ada izin tertulis.
+    PUBLIC_DIRECTORY: "closed",
   },
   ratelimits:
     name === "production" ? directoryLimiter("1002", "1012") : directoryLimiter("1001", "1011"),

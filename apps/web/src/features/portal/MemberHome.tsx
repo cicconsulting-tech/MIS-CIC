@@ -1,8 +1,7 @@
-import { ClipboardList, MessageCircle, UserRound } from "lucide-react";
+import { ArrowRight, ClipboardList, MessageCircle, UserRound } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "@/components/atoms/Button";
 import { ErrorNotice } from "@/components/molecules/ErrorNotice";
-import { PageHeader } from "@/components/molecules/PageHeader";
 import { useAccountNavigate } from "@/session/private-data";
 import { useCan } from "@/session/session";
 import { useMemberProfile } from "./member-profile-api";
@@ -16,27 +15,55 @@ export default function MemberHome() {
   const navigate = useAccountNavigate();
   return (
     <>
-      <div className="rounded-panel border border-line bg-surface p-4 sm:p-6">
-        <PageHeader
-          title="Portal Member"
-          description="Kelola profil dan pengajuan layanan Anda di satu tempat."
-        />
-      </div>
+      <section
+        aria-labelledby="portal-title"
+        className="grid min-w-0 gap-5 rounded-panel bg-brand-strong p-5 text-on-brand shadow-panel sm:p-8"
+      >
+        <div className="grid gap-2">
+          <h1 id="portal-title" className="font-display text-2xl font-bold sm:text-3xl">
+            Portal Member
+          </h1>
+          <p className="max-w-prose text-sm leading-relaxed text-on-brand/85 sm:text-base">
+            Kelola profil dan pengajuan layanan Anda di satu tempat.
+          </p>
+        </div>
+        {profile.isPending && (
+          <p role="status" className="text-sm text-on-brand/85">
+            Memuat profil…
+          </p>
+        )}
+        {data && !data.complete && (
+          <div className="grid gap-2">
+            <p className="text-sm leading-relaxed">
+              Lengkapi profil dasar untuk mulai mengajukan layanan.
+            </p>
+            <Link
+              to="/portal/profil"
+              className="inline-flex min-h-11 w-fit items-center gap-2 rounded-control bg-surface px-4 text-sm font-semibold text-brand-strong"
+            >
+              <UserRound className="size-4" aria-hidden="true" /> Lengkapi profil
+            </Link>
+          </div>
+        )}
+        {canRequest && requests.isSuccess && availableConsultationForm(requests.data) && (
+          <Button
+            variant="secondary"
+            className="w-full sm:w-fit"
+            onClick={() => navigate("/portal/pengajuan")}
+          >
+            Ajukan konsultasi <ArrowRight aria-hidden="true" className="size-4" />
+          </Button>
+        )}
+      </section>
       {profile.isError && (
         <div className="mt-4">
           <ErrorNotice error={profile.error} onRetry={() => profile.refetch()} />
         </div>
       )}
-      {data && !data.complete && (
-        <p className="mt-4 rounded-panel border border-line bg-accent-soft p-4 text-sm leading-relaxed text-accent-ink">
-          Lengkapi profil dasar untuk mulai mengajukan layanan.{" "}
-          <Link
-            to="/portal/profil"
-            className="flex min-h-11 w-fit items-center gap-2 font-semibold text-brand underline"
-          >
-            <UserRound className="size-4" aria-hidden="true" /> Lengkapi profil
-          </Link>
-        </p>
+      {requests.isError && (
+        <div className="mt-4">
+          <ErrorNotice error={requests.error} onRetry={() => requests.refetch()} />
+        </div>
       )}
       <section aria-labelledby="layanan-member" className="mt-6">
         <h2 id="layanan-member" className="font-display text-xl font-semibold">
@@ -60,11 +87,6 @@ export default function MemberHome() {
             </dd>
           </div>
         </dl>
-        {canRequest && requests.isSuccess && availableConsultationForm(requests.data) && (
-          <Button className="mt-4 w-full sm:w-auto" onClick={() => navigate("/portal/pengajuan")}>
-            Ajukan konsultasi
-          </Button>
-        )}
       </section>
     </>
   );

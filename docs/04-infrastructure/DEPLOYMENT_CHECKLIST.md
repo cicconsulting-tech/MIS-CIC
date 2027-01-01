@@ -34,8 +34,8 @@ Langkah 3 sampai 7 tidak saling menunggu. Akun GitHub yang dipakai Claude bukan 
 
 ## A. Syarat sebelum mulai
 
-- [x] 🟩 **Tinjauan ulang keamanan independen menjawab GO**, dan hasilnya dicatat di GitHub. *Rangkaian temuan dari PR #34, #38, dan #40 ditutup PR #43 dengan [GO](https://github.com/coreisecconsulting/MIS-CIC/pull/43#issuecomment-7996778822) pada 23 Desember 2026.*
-- [x] 🟩 **Ekspor (T6) dan impor (T7) dijawab GO** dan diterima pemilik proyek 24 Desember 2026, untuk rilis development saja: [PR #53](https://github.com/coreisecconsulting/MIS-CIC/pull/53#issuecomment-8006654848), [PR #54](https://github.com/coreisecconsulting/MIS-CIC/pull/54#issuecomment-8006655849). *Selesai sesudah kodenya digabung. Bukan tinjauan eksternal dan bukan persetujuan production.*
+- [x] 🟩 **Tinjauan ulang keamanan independen menjawab GO**, dan hasilnya dicatat di GitHub. *Rangkaian temuan dari PR #34, #38, dan #40 ditutup PR #43 dengan [GO](https://github.com/cicconsulting-tech/MIS-CIC/pull/43#issuecomment-7996778822) pada 23 Desember 2026.*
+- [x] 🟩 **Ekspor (T6) dan impor (T7) dijawab GO** dan diterima pemilik proyek 24 Desember 2026, untuk rilis development saja: [PR #53](https://github.com/cicconsulting-tech/MIS-CIC/pull/53#issuecomment-8006654848), [PR #54](https://github.com/cicconsulting-tech/MIS-CIC/pull/54#issuecomment-8006655849). *Selesai sesudah kodenya digabung. Bukan tinjauan eksternal dan bukan persetujuan production.*
 - [x] 🟦 **Integrasi Cloudflare Workers Builds dimatikan** untuk Worker `mis-cic`, supaya GitHub Actions menjadi satu-satunya jalan deploy. *Diputus menurut pemilik akun, 25 Desember 2026.*
 - [x] 🟩 Pemilik proyek menyetujui deploy development secara tertulis. *24 Desember 2026, untuk uji internal dengan data fiktif. `DEPLOY_STAGING` tetap `false` sampai ada aba-aba terpisah.*
 - [x] 🟩 Repository memang sengaja **publik**, disetujui pemilik proyek 24 Desember 2026. Siapa pun bisa membaca kode, dokumen, dan catatan celah keamanan yang sudah diperbaiki.

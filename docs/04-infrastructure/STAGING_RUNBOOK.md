@@ -93,7 +93,7 @@ CPU di bawah 10 ms per permintaan, trigger klien di D1 Cloudflare, login Google 
 
 Memasang P4-11 sampai P4-13, P6-01 sampai P6-03, dan perbaikan TD-28. Database development sudah berisi data fiktif, jadi syarat 6 di bagian 1 tidak berlaku.
 
-**Kesiapan, 28 Desember 2026: siap.** Codex memberi GO independen untuk [#168](https://github.com/coreisecconsulting/MIS-CIC/pull/168#issuecomment-8146358665) dan [#169](https://github.com/coreisecconsulting/MIS-CIC/pull/169#issuecomment-8146346963) pada `df9f3df`, dan pemilik proyek menyetujui pemasangan **development saja**. PR #170 tergabung saat sakelar masih `false`, jadi tidak memasang apa pun; pemicunya PR dokumen berikutnya. Kode aplikasinya tetap `df9f3df`.
+**Kesiapan, 28 Desember 2026: siap.** Codex memberi GO independen untuk [#168](https://github.com/cicconsulting-tech/MIS-CIC/pull/168#issuecomment-8146358665) dan [#169](https://github.com/cicconsulting-tech/MIS-CIC/pull/169#issuecomment-8146346963) pada `df9f3df`, dan pemilik proyek menyetujui pemasangan **development saja**. PR #170 tergabung saat sakelar masih `false`, jadi tidak memasang apa pun; pemicunya PR dokumen berikutnya. Kode aplikasinya tetap `df9f3df`.
 
 | Pemeriksaan pada `df9f3df` | Hasil |
 |---|---|

@@ -163,7 +163,8 @@ Sumber: [secret Workers](https://developers.cloudflare.com/workers/configuration
 | # | Langkah | Lulus bila | Siapa |
 |---|---|---|---|
 | 8.1 | Untuk produksi dengan akses penuh yang sudah disetujui, `pnpm smoke https://coreisecconsulting.my.id production`, lalu sekali lagi 10 menit kemudian | 8 lulus; smoke test juga memastikan semua alamat bertanda `noindex` | 🟨 |
-| 8.1b | Limited deployment memakai `pnpm smoke:web https://coreisecconsulting.my.id --contained-production <full-sha>` di workflow | Landing tampil dengan noindex dan cache yang benar, health berasal dari SHA production yang disetujui, jalur auth dan data yang diperiksa menjawab 403. Containment tetap aktif. Jalankan pemeriksaan login dari jalur owner yang sudah diotorisasi | 🟨 |
+| 8.1b | Workflow menjalankan `pnpm smoke:web https://coreisecconsulting.my.id --operational-production <full-sha>` dari jaringan yang tidak dikecualikan | Semua butir di [kebijakan operasional](#81b-kebijakan-operasional) terpenuhi | 🟨 |
+| 8.1c | Hanya saat penahanan penuh dipasang lagi: `--contained-production <full-sha>`, dijalankan manual dari luar daftar IP | Landing tampil dengan noindex dan cache yang benar, health berasal dari SHA production yang disetujui, jalur auth dan data yang diperiksa menjawab 403. Containment tetap aktif. Jalankan pemeriksaan login dari jalur owner yang sudah diotorisasi | 🟨 |
 | 8.2 | `/api/v1/health` | `production`, versi sama dengan 7 karakter pertama commit, database `ok` | 🟨 |
 | 8.3 | Console: `SELECT (SELECT COUNT(*) FROM provinces) AS provinsi, (SELECT COUNT(*) FROM cities) AS kota` | 38 dan 514 | 🟦 |
 | 8.4 | Console: `SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'` | 51 sejak migration `0014`; 23 di `0010`; 19 di `7d0b29c` | 🟦 |
@@ -174,6 +175,27 @@ Sumber: [secret Workers](https://developers.cloudflare.com/workers/configuration
 | 8.9 | `https://dev.coreisecconsulting.my.id/api/v1/health` dan `pnpm smoke` ke alamat itu | Tetap `development`, versinya tidak berubah, 8 lulus | 🟨 |
 | 8.10 | Kedua sakelar | `false` | 🟨 |
 | 8.11 | **Observability** dan **D1 → Metrics** pada hari pertama | Tidak ada *Exceeded CPU Time Limits*; kuota jauh dari batas | 🟦 |
+
+### 8.1b Kebijakan operasional
+
+Berlaku sejak WAF dipersempit ([keputusan 31 Desember 2026](../06-planning/EARLY_OPERATIONAL_RELEASE.md#keputusan-peluncuran-operasional-31-desember-2026)). Aturannya satu tempat: `scripts/production-policy.mjs`.
+
+| Yang diperiksa | Lulus bila |
+|---|---|
+| Rilisnya | Health berasal dari SHA yang dirilis, database `ok`, semua halaman bertanda `noindex` |
+| Login | Halaman masuk Tim Pusat dan Member tergambar dengan tombol Google, tanpa akun contoh; tujuannya Google dengan alamat kembali production |
+| Data privat | Satu alamat dari setiap modul menjawab 401 tanpa login, dan jawabannya tidak boleh tersimpan |
+| Impor dan ekspor | Setiap alamatnya menjawab 401 tanpa login. Buka atau tutupnya bagi yang berhak **tidak terlihat dari luar**; itu dijaga test di commit yang sama (`bulk-gates`, `consultant-bulk-data`) |
+| Pendaftaran | **Tertutup selama rilis**, dan pengirimannya dihentikan WAF (tindakan **Block**, bukan Challenge) sebelum sampai ke aplikasi |
+| Direktori konsultan | Kosong. Gerbangnya sendiri dijaga `scripts/deploy-config.mjs`, karena direktori terbuka tanpa isi terlihat sama dari luar |
+| Pengajuan konsultasi | Menjawab 401 tanpa login. Tertutupnya bagi Member dijaga `portal-requests.integration.test.ts` |
+
+**Sebelum menjalankan rilis:**
+
+- 🟦 Aturan WAF sudah dipersempit. Bila masih menutup login, langkah ini gagal walau pemasangannya berhasil, dan pesannya menyebut "403 dari Cloudflare".
+- 🟩 Pendaftaran ditutup dari **Member → Pengaturan pendaftaran**.
+
+Pemeriksaannya tidak masuk, tidak memakai token, dan tidak menulis data. Isi jawaban tidak pernah ditulis ke log.
 
 Uji hak akses lengkap dilakukan di development, bukan dengan membuat data uji di production.
 
@@ -197,10 +219,12 @@ Uji hak akses lengkap dilakukan di development, bukan dengan membuat data uji di
 | Migration, karena isi SQL | File yang gagal dibatalkan; file sebelumnya terpasang; aplikasi tidak dipasang *(terbukti di lokal saja)* | 🟨 Perbaiki dengan migration **baru**. Jangan mengubah file lama atau memulihkan database |
 | Pasang Worker, karena izin | Database lengkap; belum ada aplikasi | 🟦 Ikuti "Bila langkah pemasangan ditolak" di bagian 3, lalu run baru. Migration yang sudah berhasil dilewati |
 | Pasang alamat | Database dan Worker mungkin sudah ada tanpa alamat | 🟦 Periksa syarat 4, 5, dan izin zona, lalu run baru |
-| Wrangler melaporkan pemasangan berhasil, readiness gagal | Kandidat terpasang menurut Wrangler dan **belum tervalidasi**. Workflow gagal tanpa rollback otomatis. Migration yang sudah berhasil tetap berlaku | 🟨 Cocokkan SHA dan versi Worker di **Deployments**, cek log migration, lalu periksa ulang health, HTML, serta status dan MIME aset pada URL publik. Jika stabil, jalankan smoke containment secara terpisah dan catat hasilnya. Jika gagal terus, ikuti bagian 10 setelah memeriksa kompatibilitas schema. Pertahankan containment |
+| Wrangler melaporkan pemasangan berhasil, readiness gagal | Kandidat terpasang menurut Wrangler dan **belum tervalidasi**. Workflow gagal tanpa rollback otomatis. Migration yang sudah berhasil tetap berlaku | 🟨 Cocokkan SHA dan versi Worker di **Deployments**, cek log migration, lalu periksa ulang health, HTML, serta status dan MIME aset pada URL publik. Jika stabil, jalankan smoke 8.1b secara terpisah dari jaringan yang tidak dikecualikan dan catat hasilnya. Jika gagal terus, ikuti bagian 10 setelah memeriksa kompatibilitas schema. Jangan mengubah WAF supaya langkahnya lulus |
 | Smoke test: `fetch failed` di semua | Aplikasi terpasang; alamat belum siap | Bagian 5. **Tidak perlu run baru** |
 | Smoke test: sebagian gagal, atau lingkungannya salah | Aplikasi terpasang dan **tetap tampil ke publik** | 🟨 Cari penyebabnya. Bila berbahaya, tutup aplikasinya (bagian 10) |
-| `smoke:web` gagal | Render, cache, atau pemeriksaan containment tidak memenuhi syarat | 🟨 Baca pemeriksaan yang gagal, lalu ulangi mode smoke yang sama sesudah satu menit. Pertahankan containment. Bila tetap gagal, ikuti bagian 10 |
+| `smoke:web`: "403 dari Cloudflare" di login atau API | Aplikasi terpasang; WAF atau Bot Fight Mode menghentikan pengunjung | 🟦 Lihat **Security → Events** untuk mengetahui aturannya. Jangan membuat aturan Skip atau Allow |
+| `smoke:web`: data privat menjawab selain 401, direktori terbuka, atau pendaftaran tidak dihentikan WAF | **Aplikasi terbuka lebih dari yang disetujui** | 🟦 Pasang lagi aturan WAF penahanan penuh dari cadangan, lalu 🟨 jalankan 8.1c dan ikuti bagian 10 |
+| `smoke:web` gagal karena sebab lain | Render, cache, atau kebijakan tidak memenuhi syarat | 🟨 Baca pemeriksaan yang gagal, lalu ulangi mode yang sama sesudah satu menit. Bila tetap gagal, ikuti bagian 10 |
 | API 500 sesudah secret diisi | Hanya satu secret yang terbaca | 🟦 Ulangi bagian 6 langkah 4 dengan keduanya |
 | `redirect_uri_mismatch` | Aplikasi jalan, login belum | 🟦 Samakan alamat di Google, huruf demi huruf |
 | Run terputus atau hasilnya tidak jelas | Belum diketahui | 🟦 Console, hanya membaca: `SELECT name FROM d1_migrations ORDER BY id`, lalu lihat **Deployments** di Worker. Putuskan sesudah keadaannya jelas |

@@ -99,8 +99,8 @@ jobs:
         env:
           APP_URL: ${{ vars.PRODUCTION_URL }}
           COMMIT: ${{ inputs.commit }}
-      # Runner publik memeriksa containment tanpa token atau pengecualian WAF.
-      - run: pnpm smoke:web "$APP_URL" --contained-production "$COMMIT"
+      # Runner publik memeriksa kebijakan WAF operasional tanpa token atau pengecualian WAF.
+      - run: pnpm smoke:web "$APP_URL" --operational-production "$COMMIT"
         env:
           APP_URL: ${{ vars.PRODUCTION_URL }}
           COMMIT: ${{ inputs.commit }}

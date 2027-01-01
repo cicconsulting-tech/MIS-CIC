@@ -1,13 +1,27 @@
 // Smoke test tampilan setelah deploy: halaman benar-benar tergambar di Chrome, dan cache asetnya aman.
-// Pemakaian: pnpm smoke:web https://alamat-aplikasi. Tanpa login, dan hanya membaca.
+// Pemakaian: pnpm smoke:web https://alamat-aplikasi. Tanpa login, dan tidak menulis apa pun.
+// Production, dari jaringan yang tidak dikecualikan di WAF, ditambah salah satu:
+//   --operational-production <full-sha>  WAF operasional: login terbuka, sisanya dijaga aplikasi
+//   --contained-production <full-sha>    penahanan penuh: selain landing dan health dijawab 403
 import { setTimeout as sleep } from "node:timers/promises";
 import { openBrowser } from "./browser.mjs";
+import { TARGETS } from "./deploy-config.mjs";
+import { containmentProblems, operationalProblems } from "./production-policy.mjs";
 
 const base = process.argv[2] ?? "http://localhost:8787";
-const contained = process.argv[3] === "--contained-production";
-const version = process.argv[4];
-if (contained && !/^[0-9a-f]{40}$/.test(version ?? ""))
-  throw new Error("Smoke production terbatas membutuhkan full SHA untuk memeriksa health.");
+const POLICIES = {
+  "--operational-production": { name: "kebijakan operasional", find: operationalProblems },
+  "--contained-production": { name: "containment production", find: containmentProblems },
+};
+const [, , , mode, version] = process.argv;
+// Salah ketik tidak boleh diam-diam berarti pemeriksaan yang lebih longgar.
+if (mode !== undefined && !Object.hasOwn(POLICIES, mode))
+  throw new Error(`Mode tidak dikenal: ${mode}`);
+const policy = mode && POLICIES[mode];
+const contained = mode === "--contained-production";
+if (policy && !/^[0-9a-f]{40}$/.test(version ?? ""))
+  throw new Error("Smoke production membutuhkan full SHA untuk memeriksa health.");
+const mustHide = policy && !TARGETS.production.indexed;
 const timeout = () => ({ signal: AbortSignal.timeout(10_000) });
 /** Versi baru butuh beberapa detik sampai ke semua lokasi Cloudflare. */
 const ATTEMPTS = Number(process.env.SMOKE_ATTEMPTS ?? 3);
@@ -32,7 +46,7 @@ async function cacheProblems() {
   for (const { path } of pages) {
     const page = await fetch(new URL(path, base), timeout());
     expect(page.status === 200, `${path}: status ${page.status}`);
-    if (contained)
+    if (mustHide)
       expect(page.headers.get("X-Robots-Tag")?.includes("noindex"), `${path}: noindex hilang`);
     expect(/max-age=0|no-cache|no-store/.test(cacheOf(page)), `${path}: HTML boleh tersimpan`);
     const files = [...(await page.text()).matchAll(/"(\/build\/[^"]+)"/g)].map(([, file]) => file);
@@ -58,32 +72,6 @@ async function offersGoogle() {
   const { data } = (await response.json().catch(() => null)) ?? {};
   if (typeof data?.google !== "boolean") throw new Error("/auth/options: respons tidak sah");
   return data.google;
-}
-
-async function containmentProblems() {
-  const problems = [];
-  const health = await fetch(new URL("/api/v1/health", base), { ...timeout(), redirect: "manual" });
-  const { data } = health.ok ? ((await health.json().catch(() => null)) ?? {}) : {};
-  if (
-    data?.environment !== "production" ||
-    data?.version !== version.slice(0, 7) ||
-    data?.status !== "ok" ||
-    data?.checks?.database !== "ok"
-  )
-    problems.push("health production tidak cocok dengan SHA atau database tidak sehat");
-  for (const path of [
-    "/auth/options",
-    "/auth/google/start",
-    "/auth/google/start?door=member",
-    "/api/v1/public/registration",
-    "/api/v1/members",
-    "/api/v1/projects",
-  ]) {
-    const response = await fetch(new URL(path, base), { ...timeout(), redirect: "manual" });
-    if (response.status !== 403)
-      problems.push(`${path}: containment seharusnya 403, aktual ${response.status}`);
-  }
-  return problems;
 }
 
 function optionalBeacon({ url, type, reason }) {
@@ -139,12 +127,13 @@ async function check(name, find) {
 
 const browser = await openBrowser();
 try {
-  const isGoogleOffered = !contained && (await offersGoogle());
-  if (!isGoogleOffered && !contained)
+  // Di production operasional tombol Google wajib ada; di penahanan halamannya tidak dibuka.
+  const isGoogleOffered = policy ? !contained : await offersGoogle();
+  if (!isGoogleOffered && !policy)
     console.log("LEWAT tombol Google: /auth/options tidak menawarkannya");
   const results = await Promise.all([
     check("cache aset", cacheProblems),
-    ...(contained ? [check("containment production", containmentProblems)] : []),
+    ...(policy ? [check(policy.name, () => policy.find({ base, version }))] : []),
     ...pages.map((page) => check(page.path, () => pageProblems(browser, page, isGoogleOffered))),
   ]);
   process.exitCode = results.every(Boolean) ? 0 : 1;

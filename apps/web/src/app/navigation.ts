@@ -6,6 +6,7 @@ import {
   History,
   House,
   IdCard,
+  Inbox,
   ListChecks,
   type LucideIcon,
   Milestone,
@@ -54,6 +55,14 @@ export const navigation: NavigationItem[] = [
     label: "CRM",
     icon: SquareKanban,
     permission: "clients.read",
+    scope: "all",
+  },
+  {
+    to: "/app/pengajuan",
+    group: "Operasional",
+    label: "Pengajuan",
+    icon: Inbox,
+    permission: "clients.identity.read",
     scope: "all",
   },
   {

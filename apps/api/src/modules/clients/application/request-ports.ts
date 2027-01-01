@@ -1,4 +1,10 @@
-import type { OwnRequests, RequestProgramKey, RequestSection } from "@cic/contracts";
+import type {
+  ConsultationRequestPage,
+  ConsultationRequestSearch,
+  OwnRequests,
+  RequestProgramKey,
+  RequestSection,
+} from "@cic/contracts";
 
 /** Keadaan yang menentukan bagaimana, dan boleh tidaknya, sebuah pengajuan disimpan. */
 export type RequestContext = {
@@ -47,4 +53,9 @@ export interface ConsultationRequests {
   save(request: NewRequest, client: { id: string } | { first: FirstClient }): Promise<void>;
   /** Selalu menurut akun yang masuk. */
   listOwn(userId: string): Promise<Omit<OwnRequests, "formVersion">>;
+}
+
+/** Pengajuan semua member, untuk Tim Pusat. Haknya diperiksa use case. */
+export interface ConsultationRequestListReader {
+  search(search: ConsultationRequestSearch): Promise<ConsultationRequestPage>;
 }

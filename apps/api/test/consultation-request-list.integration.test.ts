@@ -1,0 +1,204 @@
+import { env } from "cloudflare:workers";
+import {
+  type ConsultationRequestSearch,
+  consultationRequestPageSchema,
+  consultationRequestSearchSchema,
+} from "@cic/contracts";
+import { beforeEach, describe, expect, it } from "vitest";
+import { requestListStatements } from "../src/modules/clients/infrastructure/d1-consultation-request-list";
+import { customRole, errorOf, prepareClients, type Role, request } from "./client-api";
+import { addClient, sql } from "./client-fixtures";
+import { addUser } from "./fixtures";
+
+const PATH = "/consultation-requests/search";
+const SECRET = "RAHASIA-JAWABAN";
+/** Penanda unik per test: klien dan pengajuan tidak bisa dihapus. */
+let tag = "";
+let sequence = 0;
+
+type Sent = { program?: string; status?: string; at?: number };
+/** Satu member dengan kliennya dan pengajuannya, terlama lebih dulu. */
+async function addRequests(sent: Sent[], client: Record<string, unknown> = {}) {
+  sequence += 1;
+  const member = `anggota-${sequence}`;
+  await addUser({ id: member, realm: "member", roles: ["role-member"] });
+  await sql(
+    "INSERT INTO members (id, user_id, created_at, updated_at) VALUES (?, ?, 1, 1)",
+    member,
+    member,
+  ).run();
+  const clientId = await addClient({
+    business_name: `Usaha ${tag}`,
+    owner_name: "Pemilik Rahasia",
+    member_id: member,
+    created_by: member,
+    ...client,
+  });
+  const ids: string[] = [];
+  for (const { program = "ibc", status = "submitted", at = 1 } of sent) {
+    sequence += 1;
+    const id = `pengajuan-${String(sequence).padStart(5, "0")}`;
+    await sql(
+      `INSERT INTO consultation_requests (id, member_id, client_id, program_id, form_version, status,
+         idempotency_key, created_at, updated_at)
+       SELECT ?, ?, ?, id, 'contoh', ?, ?, ?, ? FROM programs WHERE key = ?`,
+      id,
+      member,
+      clientId,
+      status,
+      id,
+      at,
+      at,
+      program,
+    ).run();
+    for (const section of ["goals", "finance", "sharia"])
+      await sql(
+        "INSERT INTO consultation_request_answers (request_id, section_key, answers_json) VALUES (?, ?, ?)",
+        id,
+        section,
+        JSON.stringify({ isi: SECRET }),
+      ).run();
+    ids.push(id);
+  }
+  return { clientId, ids };
+}
+const search = async (body: Partial<ConsultationRequestSearch> = {}, role: Role = "operations") => {
+  const response = await request(role, "POST", PATH, { q: tag, ...body });
+  expect(response.status, await response.clone().text()).toBe(200);
+  return consultationRequestPageSchema.parse(await response.json());
+};
+const idsOf = async (body: Partial<ConsultationRequestSearch>) =>
+  (await search(body)).data.map(({ id }) => id);
+
+beforeEach(async () => {
+  await prepareClients();
+  tag = `T${crypto.randomUUID().slice(0, 8)}`;
+});
+
+describe("isi daftar", () => {
+  it("memuat setiap pengajuan member beserta kliennya, terbaru lebih dulu", async () => {
+    const { clientId, ids } = await addRequests([
+      { program: "initial_consultation", at: Date.UTC(2026, 11, 30) },
+      { program: "ibc", at: Date.UTC(2026, 11, 31) },
+    ]);
+    const { data, meta } = await search();
+    expect(meta).toEqual({ page: 1, pageSize: 25, total: 2 });
+    expect(data.map(({ id }) => id)).toEqual([...ids].reverse());
+    expect(data[0]).toEqual({
+      id: ids[1],
+      programName: "Initial Business Check",
+      status: "submitted",
+      createdAt: "2026-12-31T00:00:00.000Z",
+      client: {
+        id: clientId,
+        code: expect.stringMatching(/^CIC-C-/),
+        businessName: `Usaha ${tag}`,
+        stageLabel: "Lead masuk",
+        status: "prospect",
+        isArchived: false,
+      },
+    });
+  });
+
+  it("tidak memuat jawaban, kontak, atau nama pemilik, untuk peran apa pun", async () => {
+    await addRequests([{}]);
+    for (const role of ["super-admin", "management", "operations", "marketing"] as const) {
+      const text = await (await request(role, "POST", PATH, { q: tag })).text();
+      expect(text).toContain(tag);
+      for (const hidden of [SECRET, "Pemilik Rahasia", "+62", "anggota-"])
+        expect(text).not.toContain(hidden);
+    }
+  });
+
+  it("query-nya tidak menyentuh tabel jawaban", () => {
+    for (const q of ["", "usaha"]) {
+      const input = { q, status: "submitted", program: "ibc" };
+      const { rows, total } = requestListStatements(consultationRequestSearchSchema.parse(input));
+      expect(rows.sql + total.sql).not.toMatch(/answers|owner_|phone/);
+    }
+  });
+
+  it("tetap menampilkan pengajuan dari klien yang terarsip", async () => {
+    await addRequests([{}], { archived_at: 5 });
+    expect((await search()).data[0]?.client.isArchived).toBe(true);
+  });
+});
+
+describe("saringan, urutan, dan halaman", () => {
+  it("menyaring menurut status dan layanan", async () => {
+    const { ids } = await addRequests([
+      { program: "ibc", status: "submitted" },
+      { program: "ibc", status: "closed" },
+      { program: "pre_assessment", status: "submitted" },
+    ]);
+    expect(await idsOf({ status: "closed" })).toEqual([ids[1]]);
+    expect(await idsOf({ program: "pre_assessment" })).toEqual([ids[2]]);
+    expect(await idsOf({ program: "ibc", status: "submitted" })).toEqual([ids[0]]);
+    expect(await idsOf({ status: "scheduled" })).toEqual([]);
+  });
+
+  it("mencari kode klien dan tidak menganggap tanda persen sebagai pola", async () => {
+    await addRequests([{}]);
+    const code = (await search()).data[0]?.client.code ?? "";
+    expect((await search({ q: code.toLowerCase() })).data.map((row) => row.client.code)).toContain(
+      code,
+    );
+    expect(await idsOf({ q: `${tag}%` })).toEqual([]);
+    // Nama pemilik bukan kolom yang dicari.
+    expect(await idsOf({ q: "Pemilik Rahasia" })).toEqual([]);
+  });
+
+  it("membagi halaman tanpa baris yang hilang atau berulang", async () => {
+    const { ids } = await addRequests(Array.from({ length: 12 }, () => ({})));
+    const sort = "createdAt:asc";
+    const first = await search({ sort, pageSize: 10 });
+    const second = await search({ sort, pageSize: 10, page: 2 });
+    expect(first.meta.total).toBe(12);
+    expect([...first.data, ...second.data].map(({ id }) => id)).toEqual(ids);
+  });
+
+  it.each([
+    { status: "baru" },
+    { program: "pendampingan" },
+    { sort: "ownerName:asc" },
+    { pageSize: 500 },
+    { memberId: "anggota-1" },
+  ])("menolak %j", async (body) => {
+    const response = await request("operations", "POST", PATH, body);
+    expect(response.status).toBe(400);
+    expect((await errorOf(response)).code).toBe("VALIDATION_FAILED");
+  });
+
+  it("daftar bawaan membaca index kunci utama, tanpa mengurutkan seluruh tabel", async () => {
+    const { rows } = requestListStatements(consultationRequestSearchSchema.parse({}));
+    const { results } = await env.DB.prepare(`EXPLAIN QUERY PLAN ${rows.sql}`)
+      .bind(...rows.args)
+      .all<{ detail: string }>();
+    expect(results.map(({ detail }) => detail).join("\n")).toMatch(
+      /SCAN r USING (COVERING )?INDEX sqlite_autoindex_consultation_requests_1/,
+    );
+  });
+});
+
+describe("hak akses", () => {
+  it.each(["qa", "consultant"] as const)("%s ditolak", async (role) => {
+    await addRequests([{}]);
+    const response = await request(role, "POST", PATH, { q: tag });
+    expect(response.status).toBe(403);
+    expect(await response.text()).not.toContain(tag);
+  });
+
+  it("tanpa login ditolak", async () => {
+    expect((await request(null, "POST", PATH, {})).status).toBe(401);
+  });
+
+  it.each([
+    { "clients.identity.read": "all" },
+    { "clients.read": "all" },
+    { "clients.read": "assigned", "clients.identity.read": "all" },
+    { "clients.read": "all", "clients.identity.read": "assigned" },
+  ] as const)("izin yang tidak lengkap ditolak: %j", async (grants) => {
+    const role = await customRole(grants);
+    expect((await request(role, "POST", PATH, {})).status).toBe(403);
+  });
+});

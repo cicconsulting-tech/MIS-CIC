@@ -50,6 +50,8 @@ Syarat persetujuan data wilayah: tanpa login tetap ditolak (401); kedua endpoint
 
 **Proyek (P6-01, 27 Desember 2026):** `projects.read` untuk Super Admin, Manajemen, Operasional, dan Marketing (all), serta QA dan Konsultan (assigned). `projects.manage` dan `clients.delegate` hanya Super Admin dan Operasional (Q-49). Menjadi anggota atau ketua tidak memberi hak mengelola maupun melihat data klien. Rinciannya di [SPRINT_MEMBER_PROJECT bagian 5](../06-planning/SPRINT_MEMBER_PROJECT.md).
 
+**Daftar pengajuan untuk Tim Pusat (1 Januari 2027, menunggu persetujuan pemilik proyek bersama Pull Request-nya):** tanpa izin baru. Membutuhkan `clients.read` dan `clients.identity.read` cakupan `all`, yang bersama-sama hanya dimiliki Super Admin, Manajemen, Operasional, dan Marketing, sama dengan baris "Pengajuan konsultasi" di bawah. QA, Konsultan, dan Member ditolak 403. Isinya hanya layanan, status, waktu, dan ringkasan klien. Membaca jawaban, termasuk keuangan dan akad, serta mengubah status tetap tertutup untuk semua peran sampai Q-63 dijawab.
+
 **Lead Consultant (29 Desember 2026):** disetujui sebagai peran baru, tanpa menggantikan peran mana pun. Izinnya **belum disepakati** (Q-60), jadi belum ada di tabel di bawah dan tidak boleh diberi akses data.
 
 ## 1. System-level permissions

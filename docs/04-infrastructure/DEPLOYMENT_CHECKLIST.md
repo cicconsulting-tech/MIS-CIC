@@ -67,8 +67,10 @@ Belum ada yang tampil ke publik di bagian ini.
 Token adalah kunci yang dipakai GitHub untuk memasang aplikasi ke Cloudflare.
 
 1. Buka **Manage Account → Account API Tokens → Create Token**.
-2. Pilih templat **Edit Cloudflare Workers**, lalu tambahkan izin **D1: Edit**. Batasi hanya untuk akun ini. Beri masa berlaku bila tersedia, dan catat tanggalnya.
+2. Pilih **Create Custom Token**, bukan templat, lalu isi tepat tiga izin di [PRODUCTION_RUNBOOK bagian 3](PRODUCTION_RUNBOOK.md#3-token-cloudflare-dengan-izin-sesedikit-mungkin). Batasi hanya untuk akun ini dan zona `coreisecconsulting.my.id`. Beri masa berlaku, dan catat tanggalnya. Development dan production memakai token yang berbeda.
 3. Token hanya tampil sekali. Biarkan halamannya terbuka, lalu langsung kerjakan B4.
+
+**Jenis token bisa diketahui tanpa membuka isinya.** Token di **Manage Account → Account API Tokens** milik akun dan tidak bergantung pada satu orang; yang di **My Profile → API Tokens** bertindak atas nama pembuatnya. Pemasangan GitHub memakai [token tingkat akun](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/), yang hanya bisa dibuat *Super Administrator* atau anggota dengan izin membuat token. Pemilik token pribadi jangan dilepas dari akun sebelum penggantinya terbukti.
 
 **Tokennya sudah ada di GitHub (23 Desember 2026), jadi cukup diperiksa:** di **Manage Account → Account API Tokens** (atau **My Profile → API Tokens** bila dibuat di sana), buka token itu dan lihat ringkasannya. Yang harus ada: **Account · Workers Scripts · Edit**, **Account · D1 · Edit**, dan **Zone · Workers Routes · Edit** khusus zona `coreisecconsulting.my.id` (untuk memasang domain). Hanya untuk akun ini dan belum kedaluwarsa. Isi tokennya tidak ditampilkan lagi dan tidak perlu dibuka. Bila izinnya kurang, ubah izinnya di sana; nilai tokennya tetap sama. Bila ragu token yang mana, buat baru dan ganti secret di GitHub.
 

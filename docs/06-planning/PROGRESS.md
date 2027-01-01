@@ -6,7 +6,9 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui saat milestone dit
 
 ## Fokus
 
-**Peluncuran operasional production.** Isinya di [keputusan 31 Desember 2026](EARLY_OPERATIONAL_RELEASE.md#keputusan-peluncuran-operasional-31-desember-2026). Production sekarang `654e1e2`, development `59d9440`; rilis berikutnya menunggu izin tertulis. TD-35 sudah di `development` (#244) dan terbukti pada rilis production berikutnya.
+**Peluncuran operasional production.** Isinya di [keputusan 31 Desember 2026](EARLY_OPERATIONAL_RELEASE.md#keputusan-peluncuran-operasional-31-desember-2026). Production sekarang `654e1e2`, development `9826e9b`; rilis berikutnya menunggu izin tertulis. TD-35 sudah di `development` (#244) dan terbukti pada rilis production berikutnya.
+
+**Migrasi akun.** Repository pindah ke `cicconsulting-tech/MIS-CIC` dan pemasangan development sesudahnya lulus. Menurut pemilik proyek, akun baru sudah memegang akses tertinggi di Cloudflare dan di kedua project Google Cloud; resource, domain, dan kredensial login tidak berubah, dan akses lama masih ada. **Sisanya:** token pemasangan tingkat akun lewat [#209](https://github.com/cicconsulting-tech/MIS-CIC/pull/209) dan [peralihan secret](../04-infrastructure/DEPLOYMENT_STRATEGY.md#peralihan-ke-secret-baru), uji login Google di kedua lingkungan, lalu pencabutan akses lama atas izin tertulis.
 
 **[Rencana pengembangan cepat](FAST_DEVELOPMENT_PLAN.md):** batch pertama dan perbaikan portalnya **Deployed** di development `9e88d5e`, **belum Verified**. Skenarionya di [UAT Portal Member](BATCH_UAT_PORTAL_MEMBER.md).
 
@@ -49,7 +51,7 @@ Empat temuan portal dari uji 29 Desember sudah diperbaiki di #196. Temuan dari t
 
 | Lingkungan | Commit | Keadaan |
 |---|---|---|
-| Development | `59d9440` | Data uji. Migration sampai `0015`. Dipasang 1 Januari 2027 pukul 17.59 WIB, [run 53128150351](https://github.com/cicconsulting-tech/MIS-CIC/actions/runs/53128150351) percobaan 2, lulus. Pemasangan pertama sesudah repository pindah akun. Jangan dijalankan ulang |
+| Development | `9826e9b` | Data uji. Migration sampai `0015`. Dipasang 1 Januari 2027 pukul 18.55 WIB, [run 53134461852](https://github.com/cicconsulting-tech/MIS-CIC/actions/runs/53134461852) percobaan 2, lulus. Jangan dijalankan ulang |
 | Production | `654e1e2` | **Deployed, belum Verified, belum Released, dan bukan EOR.** Dipasang dari `main` 31 Desember 2026 pukul 10.44 WIB, [run 52895904446](https://github.com/cicconsulting-tech/MIS-CIC/actions/runs/52895904446), tanpa migration baru. Batas rilis terbatas tetap berlaku sampai 25 Januari 2027 |
 
 `DEPLOY_STAGING` dan `DEPLOY_PRODUCTION` bernilai `false`. **Pemasangan production berikutnya: NO-GO** sampai [blocker rilis](SPRINT_DASHBOARD_01.md#blocker-rilis) terpenuhi dan ada izin tertulis baru.

@@ -94,7 +94,7 @@ Untuk baris terakhir, klaim hanya dilepas dengan tangan sesudah **semua** ini te
 Baca klaimnya, pastikan isinya commit dan permintaan yang diperiksa di atas, baru jalankan baris terakhir. GitHub menolaknya bila klaim itu sudah berganti pemegang.
 
 ```powershell
-$repo = "coreisecconsulting/MIS-CIC"
+$repo = "cicconsulting-tech/MIS-CIC"
 $ref = "refs/tags/deploy-claim/production"
 $tag = gh api "repos/$repo/git/ref/tags/deploy-claim/production" --jq .object.sha
 gh api "repos/$repo/git/commits/$tag" --jq '.parents[].sha, .message'
@@ -113,7 +113,7 @@ Hanya bila `pnpm release run` tidak bisa dipakai, misalnya karena komputernya be
 4. 🟦 Ambil klaim di PowerShell. Bila perintah terakhir gagal, rilis lain sedang memegangnya: **berhenti**.
 
    ```powershell
-   $repo = "coreisecconsulting/MIS-CIC"
+   $repo = "cicconsulting-tech/MIS-CIC"
    $sha = "<SHA lengkap>"
    $request = [guid]::NewGuid().ToString("N")
    $waktu = [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
@@ -143,14 +143,16 @@ Workflow baru hanya membaca `CLOUDFLARE_DEPLOY_TOKEN`, tanpa cadangan ke nama la
 **Development**
 
 1. 🟦 Tunggu UAT yang masih memakai jalur lama selesai. Pastikan kedua sakelar `false` dan tidak ada run yang berjalan.
-2. 🟦 Buat token baru di Cloudflare dengan izin yang sama (DEPLOYMENT_CHECKLIST B3), lalu simpan sebagai `CLOUDFLARE_DEPLOY_TOKEN` di Environment `development`. Secret lama **jangan** dihapus dulu.
+2. 🟦 Buat token **tingkat akun** baru di Cloudflare dengan tiga izin (DEPLOYMENT_CHECKLIST B3), lalu simpan sebagai `CLOUDFLARE_DEPLOY_TOKEN` di Environment `development`. Secret lama **jangan** dihapus dulu.
 3. 🟩 Gabungkan perubahan ini ke `development`. Sejak saat itu commit baru hanya bisa dipasang lewat `pnpm release run`.
 4. 🟩 Jalankan `pnpm release run development` satu kali sebagai latihan.
-5. 🟦 Bila berhasil, hapus `CLOUDFLARE_API_TOKEN` di Environment `development`, lalu cabut token lamanya di Cloudflare.
+5. 🟩 Bila berhasil, dan atas persetujuan pemilik proyek: 🟦 hapus `CLOUDFLARE_API_TOKEN` di Environment `development`, lalu cabut token lamanya di Cloudflare. Selama secret lama masih ada, jangan mengulang run lama.
+
+Bila latihannya gagal, secret lama masih ada: batalkan perubahan ini lewat Pull Request, dan cara pemasangan lama langsung berlaku lagi.
 
 **Production**, saat rilis berikutnya sudah diizinkan secara tertulis
 
-1. 🟦 Buat token baru yang terpisah (PRODUCTION_RUNBOOK bagian 3), lalu simpan sebagai `CLOUDFLARE_DEPLOY_TOKEN` di Environment `production`.
+1. 🟦 Buat token tingkat akun yang terpisah (PRODUCTION_RUNBOOK bagian 3), lalu simpan sebagai `CLOUDFLARE_DEPLOY_TOKEN` di Environment `production`. Pastikan WAF sudah memakai aturan operasional dan pendaftaran tertutup, karena smoke test terakhir memeriksanya (TD-35).
 2. 🟩 Gabungkan ke `main`. **Sampai langkah ini, `main` masih memakai workflow lama**, yang menerima `true` juga untuk run baru.
 3. 🟦 Langsung hapus `CLOUDFLARE_API_TOKEN` di Environment `production`, sebelum memulai rilis.
 4. 🟩 Rilis lewat `pnpm release run production`. Bila token barunya salah, rilis berhenti di langkah titik pemulihan, sebelum migration.

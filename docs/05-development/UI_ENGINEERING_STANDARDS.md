@@ -70,6 +70,6 @@ Pemeriksaan responsif, perbandingan screenshot, dan regresi visual lokal diseles
 - [ ] Test terarah dan required CI memenuhi aturan repository. Status audit, CI, dan UAT dilaporkan
   sesuai hasil sebenarnya.
 
-[PR #222](https://github.com/coreisecconsulting/MIS-CIC/pull/222) menjadi contoh pembanding untuk
+[PR #222](https://github.com/cicconsulting-tech/MIS-CIC/pull/222) menjadi contoh pembanding untuk
 matriks viewport, alur yang diuji di Chrome dengan data fiktif, dan pemeriksaan layar internal pemakai
 komponen bersama.

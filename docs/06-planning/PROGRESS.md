@@ -50,7 +50,7 @@ Empat temuan portal dari uji 29 Desember sudah diperbaiki di #196. Temuan dari t
 | Lingkungan | Commit | Keadaan |
 |---|---|---|
 | Development | `59d9440` | Data uji. Migration sampai `0015`. Dipasang 1 Januari 2027 pukul 17.59 WIB, [run 53128150351](https://github.com/cicconsulting-tech/MIS-CIC/actions/runs/53128150351) percobaan 2, lulus. Pemasangan pertama sesudah repository pindah akun. Jangan dijalankan ulang |
-| Production | `654e1e2` | **Deployed, belum Verified, belum Released, dan bukan EOR.** Dipasang dari `main` 31 Desember 2026 pukul 10.44 WIB, [run 52895904446](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/52895904446), tanpa migration baru. Batas rilis terbatas tetap berlaku sampai 25 Januari 2027 |
+| Production | `654e1e2` | **Deployed, belum Verified, belum Released, dan bukan EOR.** Dipasang dari `main` 31 Desember 2026 pukul 10.44 WIB, [run 52895904446](https://github.com/cicconsulting-tech/MIS-CIC/actions/runs/52895904446), tanpa migration baru. Batas rilis terbatas tetap berlaku sampai 25 Januari 2027 |
 
 `DEPLOY_STAGING` dan `DEPLOY_PRODUCTION` bernilai `false`. **Pemasangan production berikutnya: NO-GO** sampai [blocker rilis](SPRINT_DASHBOARD_01.md#blocker-rilis) terpenuhi dan ada izin tertulis baru.
 

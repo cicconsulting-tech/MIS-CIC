@@ -26,7 +26,6 @@ export default function HomePage() {
         description="Pilih menu untuk mulai bekerja. Isi halaman ini mengikuti peran Anda."
       />
       <div className="flex flex-col gap-4">
-        <QuickActions />
         {(seesClients || seesConsultants) && (
           <CentralSummary
             seesClients={seesClients}
@@ -34,6 +33,8 @@ export default function HomePage() {
             seesConsultants={seesConsultants}
           />
         )}
+        {/* Isinya sama dengan menu, jadi angka dan agenda didahulukan. */}
+        <QuickActions />
       </div>
     </>
   );
@@ -64,14 +65,15 @@ function CentralSummary({ seesClients, seesFollowUps, seesConsultants }: Props) 
         seesFollowUps={seesFollowUps}
         seesConsultants={seesConsultants}
       />
-      <div className="flex flex-col gap-4">
-        {(showsAgenda || showsFollowUps) && (
-          <div className="grid items-start gap-4 wide:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            {showsAgenda && <UpcomingAgenda agenda={data?.agenda} today={data?.today} />}
-            {showsFollowUps && <MyFollowUps mine={data?.clients?.followUps?.mine} />}
-          </div>
-        )}
-        <div className="grid items-start gap-4 wide:auto-cols-fr wide:grid-flow-col">
+      {/* Agenda bisa panjang; kotak lain mengisi kolom di sebelahnya. Tanpa agenda, semua sejajar. */}
+      <div
+        className={`grid items-start gap-4 ${showsAgenda ? "wide:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : ""}`}
+      >
+        {showsAgenda && <UpcomingAgenda agenda={data?.agenda} today={data?.today} />}
+        <div
+          className={`grid items-start gap-4 ${showsAgenda ? "" : "wide:auto-cols-fr wide:grid-flow-col"}`}
+        >
+          {showsFollowUps && <MyFollowUps mine={data?.clients?.followUps?.mine} />}
           {showsClients && <ClientJourney stages={data?.clients?.stages} />}
           {showsConsultants && <ExpertiseDonut consultants={data?.consultants} />}
         </div>

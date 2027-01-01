@@ -12,7 +12,10 @@ export const consultationSteps: readonly { title: string; sections: readonly Req
 
 export function ConsultationStepper({ step }: { step: number }) {
   return (
-    <ol aria-label="Tahap formulir" className="my-5 grid grid-cols-5 sm:my-8">
+    <ol
+      aria-label="Tahap formulir"
+      className="mt-5 grid grid-cols-5 border-t border-line pt-4 max-sm:sr-only"
+    >
       {consultationSteps.map(({ title }, index) => {
         const number = index + 1;
         const active = number === step;
@@ -43,7 +46,7 @@ export function ConsultationStepper({ step }: { step: number }) {
             <span
               className={
                 active
-                  ? "text-xs font-semibold text-ink sm:text-sm"
+                  ? "sr-only font-semibold text-ink sm:not-sr-only sm:text-sm"
                   : "sr-only text-ink-soft sm:not-sr-only sm:text-sm"
               }
             >

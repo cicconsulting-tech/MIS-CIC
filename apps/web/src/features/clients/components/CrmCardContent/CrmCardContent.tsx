@@ -30,7 +30,11 @@ export function CrmCardContent(props: Props) {
       <p className="text-small text-ink-soft">{code}</p>
       <p className="mt-1.5 flex flex-wrap gap-1">
         <StatusBadge tone="info">{stage.label}</StatusBadge>
-        {followUp && <FollowUpBadge marker={followUp} />}
+        {followUp && (
+          <span className="whitespace-nowrap">
+            <FollowUpBadge marker={followUp} />
+          </span>
+        )}
       </p>
       <p className="mt-1.5 text-small text-ink-soft">PIC: {pic ?? "belum ada"}</p>
       {isKept && (

@@ -15,6 +15,7 @@ import { ClientForm } from "../ClientForm";
 import { ClientStagesSection, EMPTY_DRAFT, type StageDraft } from "../ClientStages";
 import { EMPTY_FOLLOW_UP_DRAFT, type FollowUpDraft, FollowUpsSection } from "../FollowUps";
 import { ClientActions } from "./ClientActions";
+import { ClientProjects } from "./ClientProjects";
 
 const day = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" });
 
@@ -79,6 +80,7 @@ export function ClientDetailPanel({ id, notice, onClose }: Props) {
             canArchive={can("clients.archive", "all")}
             onMessage={announce}
           />
+          <ClientProjects id={id} groups={client.data.groups} />
           {can("clients.notes.read", "all") && (
             <FollowUpsSection
               clientId={id}
@@ -142,6 +144,9 @@ function Groups({ groups }: Pick<ClientDetail, "groups">) {
             </DescriptionItem>
             <DescriptionItem label="Sumber">{system.intakeSource?.label}</DescriptionItem>
             <DescriptionItem label="PIC">{system.pic?.label}</DescriptionItem>
+            <DescriptionItem label="Akun Member">
+              {system.hasMember ? "Terhubung" : "Tidak ada"}
+            </DescriptionItem>
           </>
         )}
         {notes?.lostReason && (

@@ -202,7 +202,7 @@ Bila aset utamanya gagal dimuat, HTML menampilkan pesan dan tautan **Muat ulang*
 Sesudah Wrangler melaporkan pemasangan, runner memeriksa URL publik sebelum menjalankan smoke test.
 Health harus melaporkan lingkungan dan versi kandidat. Referensi JS/CSS pada HTML publik harus sama
 dengan build yang dipasang, dan setiap aset harus menjawab 200 dengan MIME yang sesuai. Development
-memeriksa landing dan kedua pintu masuk. Production memeriksa landing sesuai cakupan containment.
+memeriksa landing dan kedua pintu masuk. Production memeriksa landing saja; kedua pintu masuknya diperiksa smoke test sesudahnya.
 Dua putaran berturut-turut harus lulus dalam 120 detik. Hasil ini mengukur jalur publik yang dilihat
 runner. Jika waktu habis, job gagal dengan alasan terakhir.
 

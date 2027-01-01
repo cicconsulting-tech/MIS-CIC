@@ -132,7 +132,7 @@ Diisi saat dijalankan. Selama belum lengkap, larangan di atas berlaku.
 
 ### Hasil sejauh ini, 26 Desember 2026
 
-Pemasangan: run CI [51785727118](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/51785727118) percobaan ke-2, commit `fdd98fe`, versi Worker `e14eafac-f7df-4b6b-a5e1-aff315ac1487`, 25 Desember 2026 pukul 19.46 WIB. Kronologinya di [PROGRESS](../06-planning/PROGRESS.md).
+Pemasangan: run CI [51785727118](https://github.com/cicconsulting-tech/MIS-CIC/actions/runs/51785727118) percobaan ke-2, commit `fdd98fe`, versi Worker `e14eafac-f7df-4b6b-a5e1-aff315ac1487`, 25 Desember 2026 pukul 19.46 WIB. Kronologinya di [PROGRESS](../06-planning/PROGRESS.md).
 
 **Teruji** (dibaca Claude dari log GitHub atau alamat publik, tanpa masuk ke aplikasi):
 

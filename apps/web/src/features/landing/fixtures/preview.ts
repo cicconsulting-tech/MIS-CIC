@@ -1,15 +1,7 @@
-import {
-  Building2,
-  ClipboardCheck,
-  FileCheck,
-  Handshake,
-  Landmark,
-  Sprout,
-  Store,
-  Warehouse,
-} from "lucide-react";
+import { Building2, Landmark, Sprout, Store, Warehouse } from "lucide-react";
 import { consultantMap } from "../consultant-map";
 import { publicContact } from "../contact";
+import { landingContent } from "../content";
 import type { LandingPreview } from "../landing.types";
 
 /**
@@ -69,49 +61,8 @@ export const landingPreview: LandingPreview = {
       { title: "Pendampingan", detail: "Implementasi & monitoring berkala" },
     ],
   },
-  services: {
-    eyebrow: "SOLUSI BISNIS SYARIAH",
-    title: "Layanan Unggulan Kami",
-    items: [
-      {
-        title: "Initial Business Check",
-        icon: ClipboardCheck,
-        accent: "brand",
-        points: [
-          "Audit Kesehatan Keuangan Usaha",
-          "Evaluasi Kepatuhan Akad Syariah",
-          "Peninjauan Struktur Manajemen & SDM",
-          "Identifikasi Celah Operasional",
-        ],
-        action: { label: "Pelajari selengkapnya", href: "#kontak" },
-      },
-      {
-        title: "Pre-Assessment",
-        icon: FileCheck,
-        accent: "accent",
-        badge: "Paling Diminati",
-        points: [
-          "Penilaian Mendalam Sebelum Pendampingan",
-          "Penyusunan Skema Akad Kemitraan",
-          "Rekomendasi Prioritas & Action Plan",
-          "Mitigasi Risiko Legal & Syariah",
-        ],
-        action: { label: "Pelajari selengkapnya", href: "#kontak" },
-      },
-      {
-        title: "Pendampingan Rutin",
-        icon: Handshake,
-        accent: "ink",
-        points: [
-          "Penerapan Rekomendasi Secara Bertahap",
-          "Evaluasi Kinerja & Progress Review",
-          "Konsultasi Rutin Bersama Alumni AKBS",
-          "Pendampingan Sampai Sistem Berjalan",
-        ],
-        action: { label: "Pelajari selengkapnya", href: "#kontak" },
-      },
-    ],
-  },
+  // Daftarnya resmi, jadi sama dengan halaman biasa.
+  services: landingContent.services,
   // `consultants` dan `provinces` sama dengan isi direktori di bawah; dijaga preview.test.tsx.
   statistics: { businesses: 6, projects: 3, consultants: 40, provinces: 13 },
   impact: {

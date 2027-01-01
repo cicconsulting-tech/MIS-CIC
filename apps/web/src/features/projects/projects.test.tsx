@@ -49,7 +49,12 @@ const open = (
       Response.json({ data: { scope: "all", ...item, members, manage } }),
     "GET /api/v1/projects/form-options": () =>
       Response.json({
-        data: { clients: [{ id: "c1", code: "CIC-C-0001", businessName: "Usaha Contoh" }] },
+        data: {
+          clients: [
+            { id: "c1", code: "CIC-C-0001", businessName: "Usaha Contoh", hasMember: false },
+          ],
+          notReady: [],
+        },
       }),
     "GET /api/v1/consultants/filter-options": () =>
       Response.json({
@@ -61,7 +66,13 @@ const open = (
     "GET /api/v1/regions/provinces": () =>
       Response.json({ data: [{ code: "32", name: "Jawa Barat" }] }),
     "GET /api/v1/projects/member-options": () =>
-      Response.json({ data: [{ userId: "k1", name: "Konsultan Satu", origin: "regional" }] }),
+      Response.json({
+        data: [
+          { userId: "k1", name: "Konsultan Satu", origin: "regional" },
+          { userId: "k2", name: "Konsultan Dua", origin: "regional" },
+        ],
+        notReady: [],
+      }),
     ...replies,
   });
 const sent = (path: string) => {
@@ -167,6 +178,119 @@ describe("Proyek", () => {
     });
   });
 
+  it("tanpa klien Layak dan konsultan siap, formulirnya menjelaskan sebab dan tempat memperbaikinya", async () => {
+    open("/app/proyek", {
+      "GET /api/v1/projects/form-options": () =>
+        Response.json({
+          data: {
+            clients: [],
+            notReady: [
+              {
+                id: "c2",
+                code: "CIC-C-0002",
+                businessName: "Usaha Member",
+                hasMember: true,
+                reason: "needs_data",
+              },
+            ],
+          },
+        }),
+      "GET /api/v1/projects/member-options": () =>
+        Response.json({
+          data: [],
+          notReady: [{ consultantId: "p9", name: "Konsultan Baru", reason: "account_disabled" }],
+        }),
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Proyek" }));
+    const client = await screen.findByRole("link", { name: "Usaha Member (CIC-C-0002) · Member" });
+    expect(client.getAttribute("href")).toBe("/app/klien/c2");
+    expect(client.getAttribute("target")).toBe("_blank");
+    expect(client.closest("details")?.open).toBe(true);
+    expect(client.closest("li")?.textContent).toContain("Kelayakannya belum dinilai");
+    const [consultant] = await screen.findAllByRole("link", { name: "Konsultan Baru" });
+    expect(consultant?.getAttribute("href")).toBe("/app/konsultan/p9");
+    expect(consultant?.closest("li")?.textContent).toContain("Akunnya nonaktif");
+  });
+
+  it("memilih tim sekaligus; satu orang tidak bisa memegang dua peran", async () => {
+    open("/app/proyek", {
+      "POST /api/v1/projects": () =>
+        Response.json({ data: { status: "created", id: "p1", code: item.code } }, { status: 201 }),
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Proyek" }));
+    await screen.findByRole("option", { name: "Usaha Contoh (CIC-C-0001)" });
+    await userEvent.selectOptions(screen.getByLabelText("Klien"), "c1");
+    await userEvent.type(screen.getByLabelText("Nama proyek"), "Proyek Baru");
+    await userEvent.selectOptions(screen.getByLabelText("Ketua"), "k1");
+
+    await userEvent.click(screen.getByRole("button", { name: "Tambah anggota tim" }));
+    await waitFor(() =>
+      expect(screen.getAllByRole("option", { name: "Konsultan Dua (Daerah)" })).toHaveLength(2),
+    );
+    await userEvent.selectOptions(screen.getByLabelText("Tambah anggota"), "k1");
+    expect(
+      await screen.findByText("Konsultan Satu (Daerah) sudah ada di proyek ini."),
+    ).toBeTruthy();
+    await userEvent.selectOptions(screen.getByLabelText("Tambah anggota"), "k2");
+    const team = screen.getByRole("list", { name: "Anggota yang dipilih" });
+    expect(within(team).getAllByRole("listitem")).toHaveLength(1);
+    await userEvent.click(
+      within(team).getByRole("button", { name: "Keluarkan Konsultan Dua (Daerah) dari tim" }),
+    );
+    expect(screen.queryByRole("list", { name: "Anggota yang dipilih" })).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText("Tambah anggota"), "k2");
+
+    await userEvent.click(screen.getByRole("button", { name: "Buat proyek" }));
+    await waitFor(() => expect(sent("/api/v1/projects")).toHaveLength(1));
+    expect(sent("/api/v1/projects")[0]?.body).toMatchObject({
+      leadUserId: "k1",
+      members: [{ userId: "k2", role: "consultant" }],
+    });
+  });
+
+  it("ketua yang diganti menjadi orang yang sudah di tim ditahan sebelum dikirim", async () => {
+    open("/app/proyek");
+    await userEvent.click(await screen.findByRole("button", { name: "Proyek" }));
+    await screen.findByRole("option", { name: "Usaha Contoh (CIC-C-0001)" });
+    await userEvent.selectOptions(screen.getByLabelText("Klien"), "c1");
+    await userEvent.type(screen.getByLabelText("Nama proyek"), "Proyek Baru");
+    await userEvent.click(screen.getByRole("button", { name: "Tambah anggota tim" }));
+    await waitFor(() =>
+      expect(screen.getAllByRole("option", { name: "Konsultan Dua (Daerah)" })).toHaveLength(2),
+    );
+    await userEvent.selectOptions(screen.getByLabelText("Tambah anggota"), "k2");
+    await userEvent.selectOptions(screen.getByLabelText("Ketua"), "k2");
+    await userEvent.click(screen.getByRole("button", { name: "Buat proyek" }));
+    expect(
+      await screen.findByText("Satu orang hanya memegang satu peran di satu proyek."),
+    ).toBeTruthy();
+    expect(sent("/api/v1/projects")).toHaveLength(0);
+  });
+
+  it("dari rincian klien: kliennya sudah terpilih, dan menutup formulir membersihkan alamat", async () => {
+    const router = open("/app/proyek?buat=CIC-C-0001");
+    await waitFor(() =>
+      expect((screen.getByLabelText("Klien") as HTMLSelectElement).value).toBe("c1"),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Batal" }));
+    expect(router.state.location.search).toBe("");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("proyek satu klien disaring di server, dan bisa dilepas", async () => {
+    const router = open("/app/proyek?klien=c1");
+    await screen.findByText("Menampilkan proyek satu klien.");
+    const asked = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.map(([url]) => String(url))
+        .filter((url) => url.startsWith("/api/v1/projects?"));
+    expect(asked().at(-1)).toContain("clientId=c1");
+    await userEvent.click(screen.getByRole("button", { name: "Tampilkan semua" }));
+    await waitFor(() => expect(asked().at(-1)).not.toContain("clientId"));
+    expect(router.state.location.search).toBe("");
+  });
+
   it("membatalkan butuh alasan, dan mengirim versinya", async () => {
     open("/app/proyek/p1", { "POST /api/v1/projects/p1/status": version });
     await userEvent.click(await screen.findByRole("button", { name: "Batalkan" }));
@@ -221,6 +345,7 @@ describe("Proyek", () => {
             data: asked().at(-1)?.province
               ? []
               : [{ userId: "k1", name: "Konsultan Satu", origin: "regional" }],
+            notReady: [],
           });
         },
       });

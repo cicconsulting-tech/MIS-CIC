@@ -15,6 +15,6 @@ description: Memeriksa pekerjaan, push ke GitHub, dan membuat Pull Request ke de
 7. Push: `git push --set-upstream origin HEAD`.
 8. Buat Pull Request ke `development`, dengan isi mengikuti `.github/pull_request_template.md`:
    - Bila `gh` tersedia dan sudah login: `gh pr create --base development`.
-   - Bila tidak: beri link `https://github.com/coreisecconsulting/MIS-CIC/compare/development...<branch>?expand=1`, beserta judul dan isi yang siap ditempel.
+   - Bila tidak: beri link `https://github.com/cicconsulting-tech/MIS-CIC/compare/development...<branch>?expand=1`, beserta judul dan isi yang siap ditempel.
 9. Tunggu CI selesai. CI menjalankan seluruh test; bila merah, perbaiki. Beri tahu bahwa pemilik proyek akan memeriksa dan menggabungkannya, dan sebutkan bila butuh tinjauan independen. Jangan menggabungkannya sendiri.
 10. Bila pemilik meminta perbaikan, kerjakan di branch yang sama, lalu ulangi dari langkah 2. Pull Request diperbarui otomatis.

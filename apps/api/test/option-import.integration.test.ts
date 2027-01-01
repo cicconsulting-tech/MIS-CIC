@@ -154,13 +154,13 @@ describe("impor kategori & pilihan", () => {
     expect(await saved()).toHaveLength(1);
   });
 
-  it("hanya pengelola kategori, isian ketat, dan tertutup di production", async () => {
+  it("hanya pengelola kategori, isian ketat, dan tertutup di lingkungan yang tidak dikenal", async () => {
     const rows = [row("Pajak")];
     expect((await post(rows, { actor: null })).status).toBe(401);
     expect((await post(rows, { actor: { ...admin, permissions: new Map() } })).status).toBe(403);
     expect((await post([{ ...row("Pajak"), code: "lain" }])).status).toBe(400);
     expect((await post([{ set: "tidak-ada", label: "Pajak" }])).status).toBe(400);
-    const closed = await post(rows, { bindings: { APP_ENV: "production" } });
+    const closed = await post(rows, { bindings: { APP_ENV: "staging" } });
     expect(closed.status).toBe(403);
     expect(await closed.text()).toContain("massal kategori");
     expect(await saved()).toEqual([]);

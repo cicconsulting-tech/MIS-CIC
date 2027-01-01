@@ -1,6 +1,5 @@
 import { env } from "cloudflare:workers";
 import {
-  BULK_OPEN_IN,
   type BulkOpening,
   type BulkOperation,
   EXPECTED_ACTOR_HEADER,
@@ -10,6 +9,7 @@ import {
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
+import type { Actor } from "../src/kernel/actor";
 import { handleError } from "../src/platform/http/error-handler";
 import type { HttpEnv } from "../src/platform/http/http-env";
 import { requireBulkData } from "../src/platform/http/require-bulk-data";
@@ -24,17 +24,24 @@ const ROUTES: Record<string, BulkOperation> = {
   "POST /api/v1/members/import": "import",
 };
 const permissions = new Map(permissionSchema.options.map((name) => [name, "all"] as const));
-const app = createApp({
-  resolveActor: async () => ({ userId: "u", name: "Semua izin", permissions }),
-});
+const appFor = (granted: Actor["permissions"] | null) =>
+  createApp({
+    resolveActor: async () => granted && { userId: "u", name: "Uji", permissions: granted },
+  });
+const app = appFor(permissions);
 const untouchable = new Proxy({} as D1Database, {
   get: (_, name) => {
     throw new Error(`D1 disentuh lewat ${String(name)}`);
   },
 });
-const call = (route: string, APP_ENV: string | undefined, body: unknown = {}) => {
+const call = (
+  route: string,
+  APP_ENV: string | undefined,
+  body: unknown = {},
+  granted: Actor["permissions"] | null = permissions,
+) => {
   const [method = "", path = ""] = route.split(" ");
-  return app.request(
+  return appFor(granted).request(
     path,
     {
       method,
@@ -63,8 +70,8 @@ describe("gerbang impor dan ekspor massal", () => {
     "%s memakai gerbang %s, tertutup sebelum isian dan database dibaca",
     async (route, operation) => {
       const name = operation === "import" ? "Impor massal" : "Ekspor massal";
-      const closed = ["production", "PRODUCTION", "staging", "", undefined];
-      if (operation === "export") closed.push("development");
+      const closed = ["PRODUCTION", "staging", "", undefined];
+      if (operation === "export") closed.push("development", "production");
       for (const environment of closed)
         for (const body of [{}, { dryRun: true, rows: [] }, { cursor: "x" }]) {
           const response = await call(route, environment, body);
@@ -93,23 +100,28 @@ describe("gerbang impor dan ekspor massal", () => {
     },
   );
 
-  it("development hanya membuka impor", () => {
-    expect(isBulkOpen("import", "development")).toBe(true);
-    expect(isBulkOpen("export", "development")).toBe(false);
+  it.each(["development", "production"])("%s hanya membuka impor", (environment) => {
+    expect(isBulkOpen("import", environment)).toBe(true);
+    expect(isBulkOpen("export", environment)).toBe(false);
   });
 
-  it("keduanya tertutup di production", () => {
-    for (const operation of ["import", "export"] as const) {
-      expect(BULK_OPEN_IN[operation]).not.toContain("production");
-      expect(isBulkOpen(operation, "production")).toBe(false);
-    }
-  });
+  it.each(Object.keys(ROUTES).filter((route) => ROUTES[route] === "import"))(
+    "%s di production: login, izin, dan isian tetap diperiksa sebelum database dibaca",
+    async (route) => {
+      expect((await call(route, "production", {}, null)).status).toBe(401);
+      const denied = await call(route, "production", {}, new Map());
+      expect(denied.status).toBe(403);
+      expect(await denied.text()).not.toContain("Impor massal");
+      for (const body of [{}, { dryRun: true, rows: [] }, { dryRun: false, rows: [{}] }])
+        expect((await call(route, "production", body)).status).toBe(400);
+    },
+  );
 
   it.each([
     ["import", "export"],
     ["export", "import"],
   ] as const)("membuka %s di production tidak membuka %s", async (opened, closed) => {
-    const openIn: BulkOpening = { ...BULK_OPEN_IN, [opened]: ["production"] };
+    const openIn: BulkOpening = { import: [], export: [], [opened]: ["production"] };
     const probe = new Hono<HttpEnv>()
       .post("/import", requireBulkData("import", "uji", openIn), (c) => c.text("terbuka"))
       .post("/export", requireBulkData("export", "uji", openIn), (c) => c.text("terbuka"));

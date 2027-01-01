@@ -167,12 +167,15 @@ async function importButton(
 }
 
 describe.each(REQUIRED)("tombol impor di %s mengikuti izin server", (path, required) => {
-  it("tampil bila semua izinnya ada dan gerbangnya terbuka", async () => {
-    expect(await importButton(path, required)).toBeTruthy();
-  });
+  it.each(["development", "production"])(
+    "tampil di %s bila semua izinnya ada",
+    async (environment) => {
+      expect(await importButton(path, required, { environment })).toBeTruthy();
+    },
+  );
 
-  it("tidak tampil bila gerbangnya tertutup", async () => {
-    expect(await importButton(path, required, { environment: "production" })).toBeNull();
+  it("tidak tampil bila lingkungannya tidak dikenal", async () => {
+    expect(await importButton(path, required, { environment: "staging" })).toBeNull();
   });
 
   it.each(required)("tidak tampil tanpa %s", async (missing) => {
@@ -191,16 +194,19 @@ describe.each(REQUIRED)("tombol impor di %s mengikuti izin server", (path, requi
   });
 });
 
-it("development membuka impor konsultan, dan ekspornya tetap tertutup bagi yang berhak", async () => {
-  const grants = [
-    "consultants.read",
-    "consultants.manage",
-    "consultants.private.read",
-    "consultants.export",
-  ];
-  expect(await importButton("/app/konsultan", grants)).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Ekspor CSV" })).toBeNull();
-});
+it.each(["development", "production"])(
+  "%s membuka impor konsultan, dan ekspornya tetap tertutup bagi yang berhak",
+  async (environment) => {
+    const grants = [
+      "consultants.read",
+      "consultants.manage",
+      "consultants.private.read",
+      "consultants.export",
+    ];
+    expect(await importButton("/app/konsultan", grants, { environment })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ekspor CSV" })).toBeNull();
+  },
+);
 
 /** Izin klien setiap peran, dari 0007_clients.sql dan 0008_client_notes_permissions.sql. */
 it.each([

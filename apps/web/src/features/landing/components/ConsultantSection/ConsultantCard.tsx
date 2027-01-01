@@ -3,6 +3,30 @@ import type { ConsultantProfile } from "../../landing.types";
 import { cardClass } from "../../styles";
 import { Chip } from "../Chip";
 
+function Labels({
+  title,
+  items,
+  tone,
+}: {
+  title: string;
+  items: readonly string[];
+  tone: "brand" | "accent";
+}) {
+  if (items.length === 0) return null;
+  return (
+    <div className="mt-2.5">
+      <dt className="text-xs text-ink-soft">{title}</dt>
+      <dd className="mt-1 flex flex-wrap gap-1">
+        {items.map((item) => (
+          <Chip key={item} tone={tone}>
+            {item}
+          </Chip>
+        ))}
+      </dd>
+    </div>
+  );
+}
+
 export function ConsultantCard({ person }: { person: ConsultantProfile }) {
   return (
     <li className={`${cardClass} min-w-0 p-3.5`}>
@@ -15,13 +39,10 @@ export function ConsultantCard({ person }: { person: ConsultantProfile }) {
           <p className="text-small text-ink-soft">{person.place}</p>
         </div>
       </div>
-      <div className="mt-2.5 flex flex-wrap gap-1">
-        {person.expertise.map((item, index) => (
-          <Chip key={item} tone={index === 0 ? "brand" : "accent"}>
-            {item}
-          </Chip>
-        ))}
-      </div>
+      <dl>
+        <Labels title="Spesialisasi" items={person.expertise} tone="brand" />
+        <Labels title="Bidang Industri" items={person.industries ?? []} tone="accent" />
+      </dl>
     </li>
   );
 }

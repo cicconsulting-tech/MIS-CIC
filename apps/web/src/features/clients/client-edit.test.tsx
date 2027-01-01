@@ -47,7 +47,12 @@ const detail = (changes: { version?: number; archivedAt?: string | null; name?: 
     operations: { dailyManager: null },
     financial: { revenueRange: named("r1", "Rp10-25 juta"), capitalSource: null },
     performance: { businessModel: null, operatingPhase: null },
-    system: { qualification: "qualified", intakeSource: null, pic: named("u9", "Eka") },
+    system: {
+      qualification: "qualified",
+      intakeSource: null,
+      pic: named("u9", "Eka"),
+      hasMember: false,
+    },
     notes: { lostReason: null },
     origin: {
       code: "CIC-C-0001",

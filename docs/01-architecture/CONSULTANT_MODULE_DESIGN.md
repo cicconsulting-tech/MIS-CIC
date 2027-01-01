@@ -132,8 +132,70 @@ L = lihat, U = ubah, – = tidak dikirim dan tidak di-`SELECT`.
 - Hak ubah kontak dan catatan: `consultants.manage` scope all **dan** `consultants.private.read` (tidak bisa mengubah yang tidak bisa dilihat). Aturan ini juga berlaku di server saat membuat profil dengan akun baru, karena isinya memuat kontak (disetujui pemilik proyek 23 Desember 2026). Semua peran yang punya `consultants.manage` scope all saat ini juga punya `consultants.private.read`.
 - Konsultan melihat dan mengubah kontaknya sendiri lewat endpoint profil sendiri (scope own) tanpa `consultants.private.read`, dan tidak pernah menerima catatan internal.
 - Nama, email, dan WA disimpan lewat modul `identity` (bagian 1).
-- **`is_hidden_on_landing` bukan persetujuan publikasi (syarat pemilik proyek, 23 Desember 2026).** Bawaan `false` hanya diterima selama publikasi profil konsultan nonaktif. Nilai `false` berarti "Tim Pusat tidak menyembunyikan", tidak pernah berarti konsultan setuju data pribadinya dipublikasikan. Tidak ada endpoint atau halaman publik yang boleh memakai kolom ini sebagai dasar tampil sebelum Q-04 diputuskan. `GET /public/landing/consultants` (LP-02B) karena itu mensyaratkan baris `consent_records` bertujuan `public_profile`; kolom ini hanya bisa menyembunyikan. Layar untuk memberi persetujuan itu belum ada.
+- **Digantikan bagian 10A sejak 31 Desember 2026; dipertahankan sebagai riwayat.** **`is_hidden_on_landing` bukan persetujuan publikasi (syarat pemilik proyek, 23 Desember 2026).** Bawaan `false` hanya diterima selama publikasi profil konsultan nonaktif. Nilai `false` berarti "Tim Pusat tidak menyembunyikan", tidak pernah berarti konsultan setuju data pribadinya dipublikasikan. Tidak ada endpoint atau halaman publik yang boleh memakai kolom ini sebagai dasar tampil sebelum Q-04 diputuskan. `GET /public/landing/consultants` (LP-02B) karena itu mensyaratkan baris `consent_records` bertujuan `public_profile`; kolom ini hanya bisa menyembunyikan. Layar untuk memberi persetujuan itu belum ada.
 - Test wajib di implementasi: setiap peran pada rincian, daftar, pencarian, dan ekspor; peran dengan ekspor tanpa `consultants.private.read` tidak menerima kolom pribadi; konsultan tidak menerima catatan.
+
+## 10A. Publikasi di landing page
+
+Keputusan pemilik proyek, 31 Desember 2026 (Q-04). Menggantikan syarat persetujuan `public_profile` dari LP-02B.
+
+| Hal | Aturan |
+|---|---|
+| Siapa yang tampil | Semua konsultan yang tercatat, otomatis, termasuk yang baru ditambah atau diimpor |
+| Siapa yang tidak | Yang diarsipkan. Langsung hilang, dan kembali bila dipulihkan |
+| Tidak diperiksa | Persetujuan publikasi, kesediaan menerima proyek, status akun, dan peran akun |
+| Kolom yang keluar | Nama, Spesialisasi (`expertise`), Bidang Industri (`industries`), kota/kabupaten, provinsi, dan penanda publik acak-tetap. Hanya pilihan yang masih aktif. Daftarnya tertutup di server (`publicConsultantSchema`) |
+
+- **Status akun tidak dipakai**, karena akun konsultan baru selalu nonaktif sampai diaktifkan Super Admin (Q-33). Akibatnya, **menonaktifkan akun tidak menghapus seseorang dari landing page; arsipkan profilnya.**
+- **`is_hidden_on_landing`** tetap berlaku sebagai pengecualian per orang, misalnya bila konsultannya keberatan. Bawaannya `0` dan belum ada tombolnya di layar; hanya lewat API oleh pengelola konsultan.
+- **Kesediaan menerima proyek** tetap dipakai untuk penugasan (BR-06), bukan untuk publikasi.
+- `consent_records` untuk Member dan pengajuan konsultasi tidak berubah. Tujuan `public_profile` tetap ada di skema, tetapi tidak lagi dibaca.
+- **Jumlah:** API membagi hasil per 200 orang (`nextPage`), dan landing membaca semua halaman sebelum menghitung peta, ranking, saringan, dan kartu. Bila satu halaman gagal, tidak ada angka yang ditampilkan. Di atas 200 orang, perubahan data di sela pembacaan bisa melewatkan satu orang sampai halaman dimuat ulang. Batasnya 2.000 orang.
+- **Bidang Industri** berasal dari isian Bidang keahlian di profil konsultan (Q-76). Konsultan hanya bisa memilih dari daftar Bidang usaha. Nama pilihannya diketik pengelola di Kategori & Pilihan atau lewat impor, dan ikut tampil ke publik, jadi daftar yang aktif di production perlu diperiksa sebelum gerbangnya dibuka.
+
+**Biaya dan simpanan (TD-36).** Urutannya: gerbang, pembatas laju, versi data, simpanan, lalu database.
+
+| Bagian | Cara kerja |
+|---|---|
+| Pembatas laju | `PUBLIC_DIRECTORY_LIMITER`: 60 permintaan per menit per jaringan, dihitung per lokasi Cloudflare. Lewat dari itu dijawab 429 tanpa menyentuh database |
+| Pembatas daftar | `PUBLIC_DIRECTORY_LIST_LIMITER`: setiap halaman dibaca dari database paling banyak sekitar 10 kali per menit per lokasi. Kunjungan lain menunggu sampai 1 detik untuk memakai jawaban yang baru tersimpan, lalu dijawab 429; data lama tidak pernah dikirim |
+| Versi data | Catatan audit terakhir dari delapan kejadian yang bisa mengubah direktori (`DIRECTORY_CHANGES`), paling banyak sekitar 24 baris dibaca. Audit ditulis di batch yang sama dengan perubahannya, jadi versinya langsung berganti. Login dan pekerjaan lain tidak memengaruhinya |
+| Simpanan | Cache API, paling lama 1 jam. Kuncinya memuat lingkungan, versi aplikasi, versi data, dan halaman; development dan production berbagi cache satu domain |
+
+- Tambah, ubah, arsip, pulihkan, dan perubahan nama pilihan langsung terlihat. Gerbang yang ditutup mengalahkan simpanan.
+- **Perubahan lewat SQL langsung** tidak menulis audit, jadi baru terlihat paling lama 1 jam kemudian. Begitu juga pemulihan database (Time Travel), yang bisa memakai ulang nomor audit. Bila harus langsung hilang, simpan perubahan satu konsultan lewat aplikasi sesudahnya, atau tutup gerbangnya.
+- Bila tiga perubahan sejenis tersimpan hampir bersamaan dan tidak urut waktu, yang ketiga bisa baru terlihat paling lama 1 jam kemudian. Sangat jarang; perubahan sejenis berikutnya langsung membetulkannya.
+- Penulis baru ke `consultants`, `consultant_options`, `users`, atau `master_options` wajib menulis audit di batch yang sama, dan kejadian barunya digolongkan di `read-public-directory.test.ts`.
+
+**Gerbang darurat.** `PUBLIC_DIRECTORY` di `wrangler.jsonc`: hanya nilai persis `open` yang membuka. Selain itu API menjawab daftar kosong tanpa membaca database.
+
+| Lingkungan | Nilai |
+|---|---|
+| Local | `open` (data fiktif) |
+| Development | `closed` sejak uji gerbang TD-36, sama dengan production |
+| Production | `closed` |
+
+- **Membuka production** mengikuti syarat di bawah.
+- **Menutup saat insiden:** ubah variabel itu menjadi `closed` di dashboard Cloudflare (Worker production, Settings, Variables), lalu samakan lewat Pull Request supaya pemasangan berikutnya tidak membukanya lagi. Peta tetap tampil, tanpa nama dan angka.
+
+### Syarat membuka direktori di production
+
+Dicatat saat LP-06 ditutup, 31 Desember 2026. Semuanya wajib. Per 1 Januari 2027 baru yang bertanda ✅ terpenuhi, untuk akun Cloudflare yang sekarang.
+
+| Syarat | Bukti | Oleh |
+|---|---|---|
+| ✅ Pembatas laju diterima Cloudflare di paket Free (`a037ce6`) | Pemasangan development berhasil, dan permintaan ke-61 dalam semenit dijawab 429 | Pemasangan atas izin pemilik proyek |
+| ✅ Simpanan bekerja di Cloudflare, tidak hanya di komputer lokal (`a037ce6` dan `59d9440`) | Di development, arsip, ubah, dan pulihkan terlihat dalam 1 sampai 3 detik, dan daftar langsung kosong sesudah gerbang ditutup | Pengembang |
+| Diulang bila akun Cloudflare berganti | Dua bukti di atas berlaku untuk akun tempat aplikasi akhirnya berjalan | Pengembang, sesudah migrasi akun |
+| WAF: satu aturan rate limiting untuk `/auth/` dan `/api/v1/public/` | Aturan aktif di dashboard | Pemilik proyek |
+| WAF: `GET /api/v1/public/landing/consultants` boleh dibuka pengunjung | Dijawab 200 dari jaringan luar | Pemilik proyek |
+| Nama Bidang usaha dan Expertise yang aktif di production sudah diperiksa | Tidak ada catatan internal atau nama orang | Pemilik proyek |
+| Jumlah konsultan masih jauh di bawah 275 | Bila mendekati, hitung ulang batasnya (TD-36) | Pengembang |
+| Izin tertulis yang menyebut pembukaan direktori | Dicatat di dokumen rilis | Pemilik proyek |
+
+Sesudah semuanya terpenuhi: Pull Request yang mengubah `PUBLIC_DIRECTORY` di `wrangler.jsonc` dan `scripts/deploy-config.mjs`, serta pemeriksaan direktori di `scripts/production-policy.mjs`, lalu pemasangan production dengan izinnya sendiri. Syarat rilis production yang lain, termasuk TD-35, tetap berlaku.
+
+**Risiko yang tersisa** ada di [TD-36](../06-planning/TECHNICAL_DEBT.md) dan daftar di atas: kuota Worker dan D1, galat sesaat saat banyak konsultan diubah berturut-turut, batas bersama satu alamat, dan jeda paling lama 1 jam untuk perubahan lewat SQL langsung.
 
 ## 11. Impor dan ekspor CSV
 

@@ -15,7 +15,21 @@ EOR membuka bagian internal aplikasi lebih dulu untuk Tim Pusat. **Yang diubah h
 | Konsultan, termasuk Profil Saya | Email, Google Drive, kalender, dan Zoom |
 | Klien, papan CRM, dan follow up internal (P4-09) | Impor dan ekspor klien (P4-10), pengingat di Beranda (P4-15) |
 
-**Impor dan ekspor massal konsultan ditutup di production selama EOR.** Ditolak di server, bukan hanya disembunyikan, dan tertutup bila pengaturannya tidak ada. Development tetap terbuka. Membukanya di production butuh keputusan baru, sesudah TD-04, TD-06, TD-07, TD-09, dan pengukuran impor diselesaikan.
+### Keputusan peluncuran operasional, 31 Desember 2026
+
+Keputusan pemilik proyek. **Berlaku di atas** keputusan lama yang berbeda, di dokumen ini maupun di dokumen sprint.
+
+| Fitur di production | Keputusan |
+|---|---|
+| Impor massal Klien, Konsultan, Pengguna, Member, serta Kategori & Pilihan | **Dibuka** untuk peran yang berwenang. Dari utang yang dulu menahannya hanya TD-06 yang menyangkut impor |
+| Ekspor massal konsultan | **Tertutup**, backlog. Menunggu TD-04, TD-07, TD-09, dan INC-01 |
+| Pengajuan konsultasi | **Tertutup** sampai pengelolaan pengajuan untuk Tim Pusat selesai (Q-63) |
+| Direktori konsultan publik | Semula: tidak menampilkan data asli sampai ada mekanisme persetujuan konsultan. **Diperbarui 31 Desember 2026 (Q-04):** tampil otomatis tanpa persetujuan per konsultan. Gerbangnya di production tetap **tertutup** sampai ada izin tertulis |
+| Pendaftaran Member | Dibuka lagi sesudah rilis stabil, **hanya untuk peserta pilot yang diundang** |
+| Pembatasan alamat IP sementara di WAF | Dipersempit sesudah rilis stabil, supaya pengguna bisa masuk dari mana saja. Pembatasan pendaftaran pilot dan proteksi lain tetap |
+| INC-01 | Tetap **OPEN** |
+
+Setiap rilis dan perubahan WAF tetap butuh izin tertulis tersendiri.
 
 **Q-25 (email pengirim) belum berlaku**, selama tidak ada fitur yang mengirim email.
 
@@ -39,7 +53,7 @@ Di antara kedua gerbang, production tidak menerima data bisnis, asli maupun fikt
 | E1 | P4-08A dan P4-09 Verified lewat [Batch UAT M1](BATCH_UAT_M1.md), termasuk ulangan TD-14 dan TD-15 | A | ⬜ |
 | E2 | TD-18 diperbaiki menurut bagian 4, mendapat GO dari tinjauan independen, dan sisa risikonya diputuskan pemilik | A | ⬜ Integrated |
 | E3 | TD-08 diperbaiki di semua endpoint tulis | A | ⬜ Integrated |
-| E4 | Impor dan ekspor massal ditolak server di production, terbukti lewat test dan pemeriksaan sesudah rilis | A | ⬜ Integrated |
+| E4 | Ekspor massal ditolak server di production, terbukti lewat test dan pemeriksaan sesudah rilis | A | ⬜ Integrated |
 | E5 | UAT minimum EOR lulus untuk setiap peran internal, di 375 px, desktop, dan satu HP sungguhan | A | ⬜ |
 | E6 | Pemeriksaan OWASP; tidak ada temuan keamanan sedang atau lebih yang terbuka, termasuk TD-16 | A | ⬜ |
 | E7 | p95 CPU di bawah 10 ms untuk endpoint yang dipakai; kuota paket Free cukup | A | ⬜ Impor p95 7 ms; endpoint lain belum |
@@ -51,7 +65,7 @@ Di antara kedua gerbang, production tidak menerima data bisnis, asli maupun fikt
 | E13 | [Data acuan](../04-infrastructure/MASTER_DATA_SETUP.md) resmi terisi lewat Kategori & Pilihan, bukan seed | B | ⬜ |
 | E14 | Panduan pengguna dan pelatihan singkat | B | ⬜ |
 
-Utang teknis yang tidak menahan EOR: TD-12, TD-13, dan TD-17, beserta TD-03, TD-04, TD-06, TD-07, dan TD-09 selama impor dan ekspor massal tertutup.
+Utang teknis yang tidak menahan EOR: TD-12, TD-13, dan TD-17, beserta TD-03, TD-04, TD-06, TD-07, dan TD-09 selama ekspor massal tertutup.
 
 ## 4. Perbaikan TD-18
 

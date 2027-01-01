@@ -17,7 +17,7 @@ export function ClientStagesSection({ clientId, draft, onDraft }: Props) {
   const stages = useClientStages(clientId);
   const titleId = useId();
   return (
-    <section aria-labelledby={titleId} className="mt-5">
+    <section aria-labelledby={titleId} className="mt-5 border-t border-line pt-4">
       <h4 id={titleId} className="mb-2.5 font-display font-bold text-brand">
         Tahap klien
       </h4>

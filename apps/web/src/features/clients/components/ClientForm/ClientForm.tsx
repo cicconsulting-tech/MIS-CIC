@@ -130,7 +130,7 @@ export function ClientForm(props: Props) {
     });
 
   return (
-    <Dialog title={editing ? "Ubah klien" : "Klien baru"} onClose={onClose}>
+    <Dialog title={editing ? "Ubah klien" : "Klien baru"} size="wide" onClose={onClose}>
       {!props.editing && props.wasReset && (
         <p role="status" className="mb-3 rounded-control bg-accent-soft px-3 py-2 text-accent-ink">
           Izin Anda berubah, jadi formulir dikosongkan. Isi lagi datanya.

@@ -98,6 +98,27 @@ let server;
 let base;
 /** Versi yang menjawab HTML, JavaScript, dan CSS; `keep404` meniru aturan cache lama. */
 let live;
+/** Production dengan WAF operasional: login terbuka, sisanya ditolak aplikasi. */
+function operationalAnswer({ method, url }) {
+  const { pathname } = new URL(url, base);
+  const answers = {
+    "/auth/options": json(200, { data: { google: true, localUsers: [] } }),
+    "/api/v1/public/registration": json(200, { data: { isOpen: false } }),
+    "/api/v1/public/landing/consultants": json(200, { data: { profiles: [], nextPage: null } }),
+  };
+  if (method === "POST" && pathname === "/api/v1/public/members")
+    return { status: 403, body: "<!DOCTYPE html>Cloudflare" };
+  if (pathname === "/auth/google/start") {
+    const target = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+    target.searchParams.set("redirect_uri", `${base}/auth/google/callback`);
+    const cookie = "__Host-cic_oauth=x; Path=/; HttpOnly; Secure";
+    return { status: 302, body: "", headers: { Location: target.href, "Set-Cookie": cookie } };
+  }
+  if (answers[pathname]) return answers[pathname];
+  if (!pathname.startsWith("/api/v1/")) return undefined;
+  const refused = json(401, { error: { code: "UNAUTHENTICATED", message: "Masuk dulu." } });
+  return { ...refused, headers: { "Cache-Control": "no-store" } };
+}
 let requests;
 
 const serve = (
@@ -109,10 +130,11 @@ const serve = (
     beacon = false,
     contained = false,
     unblocked,
+    operational = false,
     manager = false,
   } = {},
 ) => {
-  live = { html, js, css, keep404, beacon, contained, unblocked, manager };
+  live = { html, js, css, keep404, beacon, contained, unblocked, operational, manager };
   requests = [];
 };
 
@@ -159,7 +181,7 @@ before(
           .writeHead(200, { "Content-Type": "application/json" })
           .end(JSON.stringify({ data: signedIn[pathname](request.method) }));
       const answer =
-        live.contained && pathname === "/api/v1/health"
+        (live.contained || live.operational) && pathname === "/api/v1/health"
           ? json(200, {
               data: {
                 environment: "production",
@@ -170,9 +192,14 @@ before(
             })
           : live.contained && pathname !== live.unblocked && /^\/(auth|api)\//.test(pathname)
             ? json(403, {})
-            : api[pathname];
+            : live.operational
+              ? operationalAnswer(request)
+              : api[pathname];
       if (answer) {
-        response.writeHead(answer.status, { "Content-Type": "application/json" });
+        response.writeHead(answer.status, {
+          "Content-Type": "application/json",
+          ...answer.headers,
+        });
         return response.end(answer.body);
       }
       const kind = pathname.startsWith("/build/") ? pathname.split(".").at(-1) : "html";
@@ -185,7 +212,8 @@ before(
         delete headers[name];
       if (live.keep404 && upstream.status === 404)
         headers["cache-control"] = "public, max-age=31536000, immutable";
-      if (live.contained) headers["x-robots-tag"] = "noindex";
+      if (live.contained || (live.operational && live.unblocked !== "noindex"))
+        headers["x-robots-tag"] = "noindex";
       if (live.beacon && headers["content-type"]?.startsWith("text/html")) {
         const html = (await upstream.text()).replace(
           "</body>",
@@ -376,7 +404,7 @@ test("pembanding: cache lama tetap rusak ketika pengguna kembali ke halaman logi
   await page.close();
 });
 
-test("smoke:web mengabaikan beacon CSP opsional, menolak halaman kosong dan containment terbuka", async () => {
+test("smoke:web mengabaikan beacon CSP opsional, menolak halaman kosong, dan memeriksa kebijakan production", async () => {
   const smoke = async (...options) => {
     const child = spawn(process.execPath, ["scripts/smoke-web.mjs", base, ...options], {
       cwd: root,
@@ -404,6 +432,27 @@ test("smoke:web mengabaikan beacon CSP opsional, menolak halaman kosong dan cont
   const open = await smoke("--contained-production", productionSha);
   assert.equal(open.code, 1, open.output);
   assert.match(open.output, /\/auth\/options: containment seharusnya 403/);
+
+  serve("a", { operational: true });
+  const operational = await smoke("--operational-production", productionSha);
+  assert.equal(operational.code, 0, operational.output);
+  // Halaman masuk benar-benar dibuka, beserta tombol Google-nya.
+  for (const page of ["/app/masuk", "/portal/masuk"]) assert.ok(requests.includes(page), page);
+  serve("a", { contained: true });
+  const stillClosed = await smoke("--operational-production", productionSha);
+  assert.equal(stillClosed.code, 1, stillClosed.output);
+  assert.match(stillClosed.output, /GAGAL kebijakan operasional/);
+  serve("a", { operational: true, unblocked: "noindex" });
+  const searchable = await smoke("--operational-production", productionSha);
+  assert.equal(searchable.code, 1, searchable.output);
+  assert.match(searchable.output, /\/portal\/masuk: noindex hilang/);
+
+  for (const wrong of [
+    ["--operational", productionSha],
+    ["--operational-production", "7777777"],
+    ["--operational-production"],
+  ])
+    assert.notEqual((await smoke(...wrong)).code, 0, wrong.join(" "));
 });
 
 const SETTINGS = "/app/member/pendaftaran";
@@ -457,6 +506,31 @@ const openManager = async (path, isOpen = false) => {
   return page;
 };
 
+/** Dari daftar Member: statusnya dulu, lalu halaman yang boleh memuat Turnstile. */
+const openSettings = async (page) => {
+  await press(page, button("Pengaturan pendaftaran"));
+  await press(page, button("Lanjut membuka"));
+  await arrives(page, SETTINGS);
+};
+
+test("pengaturan pendaftaran: Batal dan menutup pendaftaran dari daftar Member tidak memuat ulang", async () => {
+  const page = await openManager("/app/member", true);
+  await page.evaluate("window.dokumen = 1");
+  await page.waitFor(`!!${button("Pengaturan pendaftaran")}`);
+  // `click()` dari skrip tidak memindahkan fokus seperti tetikus atau keyboard.
+  await page.evaluate(`${button("Pengaturan pendaftaran")}.focus()`);
+  await press(page, button("Pengaturan pendaftaran"));
+  await press(page, button("Tutup pendaftaran"));
+  await visible(page, "Pendaftaran ditutup.");
+  await visible(page, "Lanjut membuka");
+  await press(page, button("Batal"));
+  assert.ok(await page.waitFor('!document.querySelector("dialog")'));
+  assert.equal(await page.evaluate("window.dokumen"), 1);
+  assert.equal(await page.evaluate("document.activeElement.textContent"), "Pengaturan pendaftaran");
+  assert.equal(await allowsTurnstile(page), "ditolak");
+  await page.close();
+});
+
 test("pengaturan pendaftaran: Turnstile jalan di sana, lalu tertutup lagi lewat setiap jalan keluar", async () => {
   const exits = {
     "tombol Batal": ["/app/member", (page) => press(page, button("Batal"))],
@@ -476,8 +550,7 @@ test("pengaturan pendaftaran: Turnstile jalan di sana, lalu tertutup lagi lewat 
   for (const [name, [target, leave]] of Object.entries(exits)) {
     const page = await openManager("/app/member");
     assert.equal(await allowsTurnstile(page), "ditolak", `${name}: sebelum masuk`);
-    await press(page, button("Pengaturan pendaftaran"));
-    await arrives(page, SETTINGS);
+    await openSettings(page);
     assert.equal(await allowsTurnstile(page), "diizinkan", `${name}: di pengaturan`);
 
     await leave(page);
@@ -493,8 +566,7 @@ test("pengaturan pendaftaran: Turnstile jalan di sana, lalu tertutup lagi lewat 
 
 test("pengaturan pendaftaran: Kembali dan Maju selalu memakai aturan halaman yang tampil", async () => {
   const page = await openManager("/app/member");
-  await press(page, button("Pengaturan pendaftaran"));
-  await arrives(page, SETTINGS);
+  await openSettings(page);
   await visible(page, "Pendaftaran publik ditutup.");
   await press(page, button("Batal"));
   await arrives(page, "/app/member");

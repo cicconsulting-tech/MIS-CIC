@@ -14,12 +14,15 @@ import {
   Users,
   UsersRound,
 } from "lucide-react";
+import { matchPath } from "react-router";
 import { useCan } from "@/session/session";
 
 export type NavigationItem = {
   to: string;
   label: string;
   icon: LucideIcon;
+  /** Judul kelompok di menu samping desktop. Menu sekelompok ditulis berurutan. */
+  group?: string;
   /** Menu hanya tampil untuk yang punya izin ini. Pasang izin yang sama di routes.tsx. */
   permission?: Permission;
   /** Bila diisi, izinnya harus dimiliki dengan cakupan ini. Lihat `useCan`. */
@@ -31,6 +34,7 @@ export const navigation: NavigationItem[] = [
   { to: "/app", label: "Beranda", icon: House },
   {
     to: "/app/konsultan",
+    group: "Operasional",
     label: "Konsultan",
     icon: UsersRound,
     permission: "consultants.read",
@@ -38,6 +42,7 @@ export const navigation: NavigationItem[] = [
   },
   {
     to: "/app/klien",
+    group: "Operasional",
     label: "Klien",
     icon: Building2,
     permission: "clients.read",
@@ -45,6 +50,7 @@ export const navigation: NavigationItem[] = [
   },
   {
     to: "/app/crm",
+    group: "Operasional",
     label: "CRM",
     icon: SquareKanban,
     permission: "clients.read",
@@ -52,6 +58,7 @@ export const navigation: NavigationItem[] = [
   },
   {
     to: "/app/proyek",
+    group: "Operasional",
     label: "Proyek",
     icon: FolderKanban,
     permission: "projects.read",
@@ -59,6 +66,7 @@ export const navigation: NavigationItem[] = [
   },
   {
     to: "/app/proyek-saya",
+    group: "Operasional",
     label: "Proyek Saya",
     icon: FolderKanban,
     permission: "projects.read",
@@ -66,20 +74,29 @@ export const navigation: NavigationItem[] = [
   },
   {
     to: "/app/member",
+    group: "Operasional",
     label: "Member",
     icon: IdCard,
     permission: "members.read",
     scope: "all",
   },
-  { to: "/app/pengguna", label: "Pengguna", icon: Users, permission: "users.manage" },
+  {
+    to: "/app/pengguna",
+    group: "Administrasi",
+    label: "Pengguna",
+    icon: Users,
+    permission: "users.manage",
+  },
   {
     to: "/app/kategori",
+    group: "Administrasi",
     label: "Kategori",
     icon: ListChecks,
     permission: "master-data.manage",
   },
   {
     to: "/app/tahap-klien",
+    group: "Administrasi",
     label: "Tahap Klien",
     icon: Milestone,
     permission: "crm-stages.manage",
@@ -87,19 +104,28 @@ export const navigation: NavigationItem[] = [
   },
   {
     to: "/app/riwayat-aktivitas",
+    group: "Administrasi",
     label: "Riwayat Aktivitas",
     icon: History,
     permission: "audit-logs.read",
   },
-  { to: "/app/status", label: "Status", icon: Activity },
+  { to: "/app/status", group: "Sistem", label: "Status", icon: Activity },
   {
     to: "/app/profil",
+    group: "Sistem",
     label: "Profil",
     icon: UserRound,
     permission: "consultants.manage",
     scope: "own",
   },
 ];
+
+const matches = ({ to }: NavigationItem, pathname: string) =>
+  matchPath({ path: to, end: to === "/app" }, pathname) !== null;
+
+/** Menu tempat alamat ini berada, termasuk rinciannya. */
+export const findCurrent = (items: readonly NavigationItem[], pathname: string) =>
+  items.find((item) => matches(item, pathname));
 
 /**
  * Menu yang boleh dilihat pengguna ini. Hanya untuk tampilan: halaman tetap dijaga

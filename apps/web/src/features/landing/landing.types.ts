@@ -39,11 +39,8 @@ export type LandingStep = { title: string; detail?: string | undefined };
 export type ServiceAccent = "brand" | "accent" | "ink";
 export type LandingService = {
   title: string;
-  points: readonly string[];
   icon: LucideIcon;
   accent: ServiceAccent;
-  badge?: string | undefined;
-  action?: LandingLink | undefined;
 };
 
 export type LandingQuote = { text: string; source: string };
@@ -54,15 +51,17 @@ export type ConsultantProfile = {
   name: string;
   /** "Kota, Provinsi", atau nama provinsi saja. */
   place: string;
+  /** Tampil sebagai "Spesialisasi". */
   expertise: readonly string[];
+  /** Tampil sebagai "Bidang Industri". Kosong berarti bagiannya tidak digambar. */
+  industries?: readonly string[];
 };
 
 /** Berkas peta provinsi berlisensi beserta atribusi yang wajib tampil di dekat peta. */
 export type LandingMap = { url: string; credit: string; creditHref: string };
 
 /**
- * Direktori profil yang disetujui tampil. Peta dan ranking dihitung dari `people`, jadi bisa lebih kecil
- * daripada `LandingStatistics.consultants` bila tidak semua konsultan bersedia tampil.
+ * Direktori konsultan. Peta, ranking, saringan, dan kartu semuanya dihitung dari `people`.
  */
 export type ConsultantDirectory = {
   expertise: readonly string[];
@@ -74,6 +73,8 @@ export type ConsultantDirectory = {
 
 export type LandingDirectorySource = {
   load: (signal: AbortSignal) => Promise<ConsultantDirectory>;
+  /** Terpisah dari `load`, supaya peta tetap tampil tanpa profil. */
+  map: LandingMap;
   notice?: string;
 };
 

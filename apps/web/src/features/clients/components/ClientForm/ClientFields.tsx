@@ -1,7 +1,7 @@
 import type { ClientFormOptions, OptionSet, Province } from "@cic/contracts";
 import type { FieldPath, UseFormReturn } from "react-hook-form";
 import { ErrorNotice } from "@/components/molecules/ErrorNotice";
-import { SelectField, TextAreaField, TextField } from "@/components/molecules/FormField";
+import { FieldRow, SelectField, TextAreaField, TextField } from "@/components/molecules/FormField";
 import { useCities } from "@/lib/regions";
 import { useCan } from "@/session/session";
 import { qualificationLabels } from "../../labels";
@@ -58,16 +58,18 @@ export function ClientFields({ form, options, provinces, kept, onPhoneChange }: 
   return (
     <>
       <TextField label="Nama usaha" autoComplete="off" {...text("businessName")} />
-      <TextField label="Nama pemilik" autoComplete="off" {...text("ownerName")} />
-      <TextField
-        label="Nomor WA pemilik"
-        type="tel"
-        autoComplete="off"
-        placeholder="+62 812 3456 7890"
-        hint="Lengkap dengan kode negara, diawali +."
-        error={errors.ownerPhoneE164?.message}
-        {...form.register("ownerPhoneE164", { onChange: onPhoneChange })}
-      />
+      <FieldRow>
+        <TextField label="Nama pemilik" autoComplete="off" {...text("ownerName")} />
+        <TextField
+          label="Nomor WA pemilik"
+          type="tel"
+          autoComplete="off"
+          placeholder="+62 812 3456 7890"
+          hint="Lengkap dengan kode negara, diawali +."
+          error={errors.ownerPhoneE164?.message}
+          {...form.register("ownerPhoneE164", { onChange: onPhoneChange })}
+        />
+      </FieldRow>
       <FormSection
         title="Pemilik dan profil usaha"
         {...section}

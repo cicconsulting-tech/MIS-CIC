@@ -208,7 +208,20 @@ export function ConsultationForm({
       aria-labelledby="consultation-step-title"
       className="mx-auto w-full min-w-0 max-w-5xl"
     >
-      <ConsultationStepper step={step} />
+      <div className="mb-4 rounded-panel border border-line bg-surface p-4 sm:mb-6 sm:px-8">
+        <div className="grid gap-2">
+          <span className="text-sm font-medium text-ink-soft">
+            {current ? `Tahap ${step} dari ${consultationSteps.length}` : "Pemilihan layanan"}
+          </span>
+          <progress
+            aria-label="Posisi tahap formulir"
+            max={consultationSteps.length}
+            value={step}
+            className="h-2 w-full appearance-none overflow-hidden rounded-full bg-line [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-brand [&::-webkit-progress-bar]:bg-line [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-brand"
+          />
+        </div>
+        <ConsultationStepper step={step} />
+      </div>
       <div className="rounded-panel border border-line bg-surface shadow-hover">
         <div className="grid gap-5 p-4 sm:gap-7 sm:p-8">
           <h2
@@ -216,11 +229,11 @@ export function ConsultationForm({
             key={step}
             ref={focusHeading}
             tabIndex={-1}
-            className="font-display text-xl font-bold text-brand-strong sm:text-2xl"
+            className="scroll-mt-4 rounded-sm font-display text-xl font-bold text-brand-strong sm:text-2xl"
           >
             {current?.title ?? "Pilih layanan"}
           </h2>
-          <fieldset disabled={send.isPending} className="grid min-w-0 gap-6">
+          <fieldset disabled={send.isPending} className="grid min-w-0 gap-5 wrap-anywhere sm:gap-6">
             {!current && (
               <SelectField
                 label="Layanan (wajib)"
@@ -278,23 +291,12 @@ export function ConsultationForm({
           )}
           {sendError != null && <ErrorNotice error={sendError} />}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-b-panel border-t border-line bg-canvas p-4 sm:px-8 sm:py-5">
-          <div className="grid w-full gap-1.5 sm:w-48">
-            <span className="text-sm font-medium text-ink-soft">
-              {current ? `Tahap ${step} dari ${consultationSteps.length}` : "Pemilihan layanan"}
-            </span>
-            <progress
-              aria-label="Posisi tahap formulir"
-              max={consultationSteps.length}
-              value={step}
-              className="h-2 w-full appearance-none overflow-hidden rounded-full bg-line [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-brand [&::-webkit-progress-bar]:bg-line [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-brand"
-            />
-          </div>
-          <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-4 rounded-b-panel border-t border-line bg-canvas p-4 sm:px-8 sm:py-5">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center sm:justify-end sm:gap-3">
             <Button
               type="button"
               variant="ghost"
-              className="px-2! sm:px-4!"
+              className="justify-self-start px-2! sm:px-4!"
               disabled={send.isPending}
               onClick={requestCancel}
             >
@@ -318,7 +320,7 @@ export function ConsultationForm({
             <Button
               type="submit"
               busy={send.isPending}
-              className="bg-accent-ink! text-surface! hover:bg-accent-ink/90!"
+              className="col-span-2 bg-accent-ink! text-surface! hover:bg-accent-ink/90! sm:col-auto"
             >
               {final ? "Kirim pengajuan" : "Selanjutnya"}
               {final ? (

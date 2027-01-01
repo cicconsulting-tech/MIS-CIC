@@ -21,7 +21,10 @@ type Props = {
 /** Ringkasan, pilihan baris per halaman, dan tombol halaman. Internal untuk `DataTable`. */
 export function Pagination({ meta, lastPage, onPageChange, onPageSizeChange }: Props) {
   return (
-    <nav aria-label="Halaman" className="mt-4 flex flex-wrap items-center justify-between gap-3">
+    <nav
+      aria-label="Halaman"
+      className="flex flex-wrap items-center justify-between gap-3 max-desktop:mt-4 desktop:border-t desktop:border-line desktop:px-4 desktop:py-3 desktop:[&_select]:text-sm"
+    >
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-sm text-ink-soft">
           {meta.total} data, halaman {meta.page} dari {lastPage}
@@ -35,9 +38,10 @@ export function Pagination({ meta, lastPage, onPageChange, onPageSizeChange }: P
           />
         )}
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5">
         <Button
           variant="secondary"
+          size="sm"
           disabled={meta.page <= 1}
           onClick={() => onPageChange(String(meta.page - 1))}
         >
@@ -48,7 +52,8 @@ export function Pagination({ meta, lastPage, onPageChange, onPageSizeChange }: P
             <Button
               key={number}
               variant={number === meta.page ? "primary" : "secondary"}
-              className="min-w-11 desktop:min-w-10"
+              size="sm"
+              className="min-w-11 desktop:min-w-8"
               aria-label={`Halaman ${number}`}
               aria-current={number === meta.page ? "page" : undefined}
               onClick={() => number !== meta.page && onPageChange(String(number))}
@@ -58,6 +63,7 @@ export function Pagination({ meta, lastPage, onPageChange, onPageSizeChange }: P
           ))}
         <Button
           variant="secondary"
+          size="sm"
           disabled={meta.page >= lastPage}
           onClick={() => onPageChange(String(meta.page + 1))}
         >

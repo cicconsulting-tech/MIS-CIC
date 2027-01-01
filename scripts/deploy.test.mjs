@@ -114,6 +114,15 @@ const mixups = {
   "APP_ENV local di production": (env) => {
     env.production.vars.APP_ENV = "local";
   },
+  "direktori publik terbuka di production tanpa izin": (env) => {
+    env.production.vars.PUBLIC_DIRECTORY = "open";
+  },
+  "hitungan pembatas tercampur": (env) => {
+    env.development.ratelimits = env.production.ratelimits;
+  },
+  "pembatas production hilang": (env) => {
+    delete env.production.ratelimits;
+  },
   "secret ditulis di berkas": (env) => {
     env.production.vars.GOOGLE_CLIENT_SECRET = "contoh";
   },
@@ -733,7 +742,7 @@ test("rilis production: diperiksa, diperiksa lagi, titik pemulihan, migration, a
     "        env:",
     "          APP_URL: ${{ vars.PRODUCTION_URL }}",
     "          COMMIT: ${{ inputs.commit }}",
-    '      - run: pnpm smoke:web "$APP_URL" --contained-production "$COMMIT"',
+    '      - run: pnpm smoke:web "$APP_URL" --operational-production "$COMMIT"',
     "        env:",
     "          APP_URL: ${{ vars.PRODUCTION_URL }}",
     "          COMMIT: ${{ inputs.commit }}",

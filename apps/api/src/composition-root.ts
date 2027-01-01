@@ -87,6 +87,10 @@ import {
   createListFormOptions,
   createListLinkableUsers,
 } from "./modules/consultants/application/read-consultant";
+import {
+  createReadPublicDirectory,
+  DIRECTORY_CHANGES,
+} from "./modules/consultants/application/read-public-directory";
 import { D1ConsultantEditor } from "./modules/consultants/infrastructure/d1-consultant-editor";
 import { D1ConsultantExportReader } from "./modules/consultants/infrastructure/d1-consultant-export-reader";
 import { D1ConsultantImportStore } from "./modules/consultants/infrastructure/d1-consultant-import-store";
@@ -175,6 +179,8 @@ import type { DashboardServices } from "./modules/reporting/presentation/dashboa
 import { createCheckHealth } from "./modules/system/application/check-health";
 import { D1DatabaseProbe } from "./modules/system/infrastructure/d1-database-probe";
 import type { SystemServices } from "./modules/system/presentation/system.routes";
+import { createEdgeTextCache } from "./platform/cache/edge-text-cache";
+import { auditMarker } from "./platform/database/audit-log";
 import type { ActorResolver } from "./platform/http/authenticate";
 
 // Merakit use case dengan implementasinya. Dipanggil per request karena `env` datang per request.
@@ -423,16 +429,28 @@ export function consultantImportServices(env: Env): ConsultantImportServices {
 }
 
 /**
- * Direktori publik hanya terbuka untuk data contoh di local dan development. Membukanya di production
- * membutuhkan keputusan Q-04 dan persetujuan pemilik proyek.
+ * Gerbang darurat untuk seluruh direktori publik: `PUBLIC_DIRECTORY` di wrangler.jsonc. Tanpa
+ * persetujuan per konsultan (Q-04). Membukanya di production membutuhkan izin pemilik proyek.
  */
 export function publicConsultantServices(env: Env): PublicConsultantServices {
-  const { environment } = loadConfig(env);
+  const { environment, version, isPublicDirectoryOpen } = loadConfig(env);
   return {
-    isOpen: environment === "local" || environment === "development",
-    listPublicConsultants: createListPublicConsultants({
-      consultants: new D1PublishedConsultants(env.DB),
-      publicIdOf: publicConsultantId,
+    isOpen: isPublicDirectoryOpen,
+    allowsRequest: async (network) =>
+      (await env.PUBLIC_DIRECTORY_LIMITER.limit({ key: network })).success,
+    readDirectory: createReadPublicDirectory({
+      list: createListPublicConsultants({
+        consultants: new D1PublishedConsultants(env.DB),
+        publicIdOf: publicConsultantId,
+      }),
+      dataVersion: () => auditMarker(env.DB, DIRECTORY_CHANGES),
+      // Dibagi semua pengunjung, karena yang dibatasi beban ke database. Dihitung per halaman, supaya
+      // permintaan ke halaman kosong tidak menghabiskan jatah halaman pertama.
+      mayList: async (page) =>
+        (await env.PUBLIC_DIRECTORY_LIST_LIMITER.limit({ key: `halaman-${page}` })).success,
+      pause: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      // Versi aplikasi ikut di kunci, karena bentuk jawabannya bisa berubah antar pemasangan.
+      cache: createEdgeTextCache(["public-directory", environment, version], 3600),
     }),
   };
 }

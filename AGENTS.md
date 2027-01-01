@@ -40,6 +40,8 @@ dan dokumen lain dibaca sesuai kebutuhan tugas.
 
 ## Verifikasi dan penyerahan
 
+- Untuk perubahan UI, agen menjalankan inspeksi browser, menilai screenshot, dan memperbaiki
+  temuan sebelum PR dinyatakan selesai. Ikuti [UI Engineering Standards](docs/05-development/UI_ENGINEERING_STANDARDS.md).
 - Untuk dokumentasi dan aset berisiko rendah, periksa perubahan dan tautan yang relevan.
   Periksa juga metadata dan hak distribusi aset sebelum publikasi.
 - Level risiko, pengujian terarah, tinjauan independen, status, Batch UAT dan bentuk laporan

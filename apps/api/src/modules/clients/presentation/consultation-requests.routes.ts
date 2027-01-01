@@ -46,14 +46,14 @@ export type ConsultationRequestListServices = {
   search: (actor: Actor, search: ConsultationRequestSearch) => Promise<ConsultationRequestPage>;
 };
 
-/** Daftar untuk Tim Pusat. Cakupan dan hak atas daftar klien diperiksa use case. */
+/** Daftar untuk Tim Pusat. Cakupan izinnya dan hak atas daftar klien diperiksa use case. */
 export function createConsultationRequestListRoutes(
   services: (env: Env) => ConsultationRequestListServices,
 ): Hono<HttpEnv> {
   // Membaca lewat POST, supaya kata pencarian tidak ada di alamat.
   return new Hono<HttpEnv>().post(
     "/search",
-    requires("clients.identity.read"),
+    requires("consultation-requests.read"),
     sameActor,
     validate("json", consultationRequestSearchSchema),
     async (c) => c.json(await services(c.env).search(c.get("actor"), c.req.valid("json"))),

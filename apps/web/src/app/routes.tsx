@@ -110,7 +110,7 @@ export const routes: RouteObject[] = [
           { path: "klien/:id?", element: <ClientsPage /> },
           { path: "crm/:id?", element: <CrmPage /> },
           {
-            element: <RequirePermission permission="clients.identity.read" scope="all" />,
+            element: <RequirePermission permission="consultation-requests.read" scope="all" />,
             children: [{ path: "pengajuan", element: <RequestsPage /> }],
           },
         ],

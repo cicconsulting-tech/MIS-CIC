@@ -111,11 +111,11 @@ Memakai `currentConsultationForm`, `requestSectionTitles`, `visibleQuestions`, d
 
 Dipecah supaya bagian yang tidak menunggu keputusan bisa dipakai lebih dulu.
 
-**2D-1, hanya baca, tanpa izin dan migration baru:**
+**2D-1, hanya baca, dengan izin `consultation-requests.read` yang belum dibagikan ke peran mana pun.** Pembagiannya menunggu persetujuan dan memakai migration sesudah `0016` dan `0017`:
 
-- [ ] Tim Pusat melihat semua pengajuan, termasuk yang kedua dari member yang sama dan milik klien yang sudah berakhir atau terarsip.
+- [ ] Pemegang izinnya melihat semua pengajuan, termasuk yang kedua dari member yang sama dan milik klien yang sudah berakhir atau terarsip.
 - [ ] Saringan status dan layanan, pencarian usaha atau kode klien, urutan, dan halaman.
-- [ ] Jawaban formulir tidak dibaca dari database. QA, Konsultan, dan Member ditolak.
+- [ ] Jawaban formulir tidak dibaca dari database. Semua peran tanpa izin khusus ditolak, walau memegang semua izin klien.
 
 **2D-2, menunggu Q-63:** membaca kebutuhan, siapa yang melihat bagian keuangan dan akad, serta mengubah status dan aturan perpindahannya.
 

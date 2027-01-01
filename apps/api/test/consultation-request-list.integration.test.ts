@@ -3,10 +3,12 @@ import {
   type ConsultationRequestSearch,
   consultationRequestPageSchema,
   consultationRequestSearchSchema,
+  permissionSchema,
 } from "@cic/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 import { requestListStatements } from "../src/modules/clients/infrastructure/d1-consultation-request-list";
-import { customRole, errorOf, prepareClients, type Role, request } from "./client-api";
+import { hashToken } from "../src/modules/identity/application/tokens";
+import { customRole, errorOf, prepareClients, ROLES, type Role, request } from "./client-api";
 import { addClient, sql } from "./client-fixtures";
 import { addUser } from "./fixtures";
 
@@ -15,6 +17,9 @@ const SECRET = "RAHASIA-JAWABAN";
 /** Penanda unik per test: klien dan pengajuan tidak bisa dihapus. */
 let tag = "";
 let sequence = 0;
+/** Belum ada peran bawaan yang memegang izinnya, jadi pembacanya peran buatan. */
+const GRANTS = { "clients.read": "all", "consultation-requests.read": "all" } as const;
+let reader: Role;
 
 type Sent = { program?: string; status?: string; at?: number };
 /** Satu member dengan kliennya dan pengajuannya, terlama lebih dulu. */
@@ -62,7 +67,7 @@ async function addRequests(sent: Sent[], client: Record<string, unknown> = {}) {
   }
   return { clientId, ids };
 }
-const search = async (body: Partial<ConsultationRequestSearch> = {}, role: Role = "operations") => {
+const search = async (body: Partial<ConsultationRequestSearch> = {}, role: Role = reader) => {
   const response = await request(role, "POST", PATH, { q: tag, ...body });
   expect(response.status, await response.clone().text()).toBe(200);
   return consultationRequestPageSchema.parse(await response.json());
@@ -72,6 +77,7 @@ const idsOf = async (body: Partial<ConsultationRequestSearch>) =>
 
 beforeEach(async () => {
   await prepareClients();
+  reader = await customRole(GRANTS);
   tag = `T${crypto.randomUUID().slice(0, 8)}`;
 });
 
@@ -100,10 +106,17 @@ describe("isi daftar", () => {
     });
   });
 
-  it("tidak memuat jawaban, kontak, atau nama pemilik, untuk peran apa pun", async () => {
+  it("tidak memuat jawaban, kontak, atau nama pemilik, juga bagi yang boleh melihat identitas", async () => {
     await addRequests([{}]);
-    for (const role of ["super-admin", "management", "operations", "marketing"] as const) {
-      const text = await (await request(role, "POST", PATH, { q: tag })).text();
+    const identity = await customRole({
+      ...GRANTS,
+      "clients.identity.read": "all",
+      "clients.financial.read": "all",
+    });
+    for (const role of [reader, identity]) {
+      const response = await request(role, "POST", PATH, { q: tag });
+      expect(response.headers.get("Cache-Control")).toContain("no-store");
+      const text = await response.text();
       expect(text).toContain(tag);
       for (const hidden of [SECRET, "Pemilik Rahasia", "+62", "anggota-"])
         expect(text).not.toContain(hidden);
@@ -164,7 +177,7 @@ describe("saringan, urutan, dan halaman", () => {
     { pageSize: 500 },
     { memberId: "anggota-1" },
   ])("menolak %j", async (body) => {
-    const response = await request("operations", "POST", PATH, body);
+    const response = await request(reader, "POST", PATH, body);
     expect(response.status).toBe(400);
     expect((await errorOf(response)).code).toBe("VALIDATION_FAILED");
   });
@@ -178,14 +191,72 @@ describe("saringan, urutan, dan halaman", () => {
       /SCAN r USING (COVERING )?INDEX sqlite_autoindex_consultation_requests_1/,
     );
   });
+
+  it("halaman pertama hanya membaca baris halamannya, berapa pun jumlah pengajuannya", async () => {
+    await addRequests(Array.from({ length: 150 }, () => ({})));
+    const { rows } = requestListStatements(consultationRequestSearchSchema.parse({ pageSize: 10 }));
+    const { meta, results } = await env.DB.prepare(rows.sql)
+      .bind(...rows.args)
+      .all();
+    expect(results).toHaveLength(10);
+    // Sekitar tujuh per baris. Menelusuri semua pengajuan berarti di atas 150.
+    expect(meta.rows_read).toBeLessThan(100);
+  });
 });
 
 describe("hak akses", () => {
-  it.each(["qa", "consultant"] as const)("%s ditolak", async (role) => {
+  /** Ditolak, dan jawabannya tidak memuat apa pun tentang pengajuannya. */
+  async function refused(role: Role) {
     await addRequests([{}]);
     const response = await request(role, "POST", PATH, { q: tag });
     expect(response.status).toBe(403);
     expect(await response.text()).not.toContain(tag);
+  }
+
+  it("belum dibagikan ke peran mana pun sampai disetujui", async () => {
+    const { results } = await sql(
+      "SELECT role_id FROM role_permissions WHERE permission_key = 'consultation-requests.read' AND role_id LIKE 'role-%'",
+    ).all();
+    expect(results).toEqual([]);
+  });
+
+  it.each(ROLES)("peran bawaan %s ditolak tanpa izin khusus", refused);
+
+  it("izin khusus beserta izin melihat klien membuka daftarnya", async () => {
+    const { ids } = await addRequests([{}]);
+    expect((await search({}, reader)).data.map(({ id }) => id)).toEqual(ids);
+  });
+
+  it("Member ditolak saat memanggil alamatnya langsung, walau perannya keliru diberi izin", async () => {
+    await addRequests([{}]);
+    const granted = crypto.randomUUID();
+    await sql(
+      "INSERT INTO roles (id, key, name, realm, is_central, created_at) VALUES (?, ?, 'Uji', 'member', 0, 0)",
+      granted,
+      granted,
+    ).run();
+    for (const [permission, scope] of Object.entries(GRANTS))
+      await sql(
+        "INSERT INTO role_permissions (role_id, permission_key, scope) VALUES (?, ?, ?)",
+        granted,
+        permission,
+        scope,
+      ).run();
+    for (const roles of [["role-member"], ["role-member", granted]]) {
+      const id = crypto.randomUUID();
+      await addUser({ id, realm: "member", roles });
+      await sql(
+        "INSERT INTO sessions (id_hash, user_id, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?, ?)",
+        await hashToken(`sesi-${id}`),
+        id,
+        Date.now(),
+        Date.now(),
+        Date.now() + 3_600_000,
+      ).run();
+      const response = await request(id as Role, "POST", PATH, { q: tag });
+      expect(response.status).toBe(403);
+      expect(await response.text()).not.toContain(tag);
+    }
   });
 
   it("tanpa login ditolak", async () => {
@@ -193,12 +264,17 @@ describe("hak akses", () => {
   });
 
   it.each([
-    { "clients.identity.read": "all" },
-    { "clients.read": "all" },
-    { "clients.read": "assigned", "clients.identity.read": "all" },
-    { "clients.read": "all", "clients.identity.read": "assigned" },
+    // Semua izin klien tetap tidak membuka daftar pengajuan.
+    Object.fromEntries(
+      permissionSchema.options
+        .filter((name) => name.startsWith("clients."))
+        .map((name) => [name, "all" as const]),
+    ),
+    { "consultation-requests.read": "all" },
+    { "clients.read": "assigned", "consultation-requests.read": "all" },
+    { "clients.read": "all", "consultation-requests.read": "assigned" },
+    { "clients.read": "all", "consultation-requests.read": "own" },
   ] as const)("izin yang tidak lengkap ditolak: %j", async (grants) => {
-    const role = await customRole(grants);
-    expect((await request(role, "POST", PATH, {})).status).toBe(403);
+    await refused(await customRole(grants));
   });
 });

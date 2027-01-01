@@ -12,7 +12,7 @@ import { denied, meData, openApp, type Replies } from "../../test/render-app";
  */
 const ALL = [
   "clients.read",
-  "clients.identity.read",
+  "consultation-requests.read",
   "clients.notes.read",
   "consultants.read",
   "users.manage",

@@ -38,6 +38,7 @@ export function requestListStatements(search: ConsultationRequestSearch): {
   const order = SORTS[search.sort];
   return {
     // Halaman dipilih lebih dulu, lalu klien dan layanannya dibaca untuk paling banyak 50 baris.
+    // CROSS JOIN mengunci urutan itu; tanpanya SQLite menelusuri lagi seluruh pengajuan.
     rows: {
       sql: `WITH picked AS (
          SELECT r.id FROM consultation_requests r ${filters} ORDER BY ${order} LIMIT ? OFFSET ?
@@ -45,7 +46,7 @@ export function requestListStatements(search: ConsultationRequestSearch): {
        SELECT r.id, r.status, r.created_at, pr.name AS program_name,
          c.id AS client_id, c.code, c.business_name, c.archived_at,
          s.label AS stage_label, s.client_status
-       FROM picked JOIN consultation_requests r ON r.id = picked.id
+       FROM picked CROSS JOIN consultation_requests r ON r.id = picked.id
        JOIN programs pr ON pr.id = r.program_id
        JOIN clients c ON c.id = r.client_id JOIN crm_stages s ON s.id = c.crm_stage_id
        ORDER BY ${order}`,

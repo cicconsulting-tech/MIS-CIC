@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { denied, openApp, type Replies, signedIn } from "../../../test/render-app";
 
 const SEARCH = "/api/v1/consultation-requests/search";
-const ALLOWED = ["clients.read", "clients.identity.read"];
+const ALLOWED = ["clients.read", "consultation-requests.read"];
 const sent = {
   id: "p1",
   programName: "Initial Business Check",
@@ -64,18 +64,23 @@ describe("daftar pengajuan", () => {
     expect(await screen.findByRole("alert")).toBeTruthy();
   });
 
-  it.each([[["clients.read"]], [["clients.identity.read"]]])(
-    "dengan izin %j saja, halamannya tertutup dan tidak meminta data",
-    async (permissions) => {
-      open(() => page([sent]), permissions);
-      expect(await screen.findByRole("heading", { name: "Tidak punya akses" })).toBeTruthy();
-      expect(searches()).toHaveLength(0);
-    },
-  );
+  // Menu dan alamat langsung harus memberi jawaban yang sama untuk gabungan izin yang sama.
+  it("dengan kedua izin, menunya tampil dan halamannya terbuka", async () => {
+    open(() => page([sent]));
+    expect(await screen.findByRole("link", { name: "Toko Contoh" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Pengajuan" })).toBeTruthy();
+  });
 
-  it("menunya tidak tampil bagi QA", async () => {
-    open(() => page([]), ["clients.read"], "/app/perangkat");
-    expect(await screen.findByRole("link", { name: "Klien" })).toBeTruthy();
+  it.each([
+    ["izin klien yang dimiliki Marketing", ["clients.read", "clients.identity.read"]],
+    ["izin klien saja", ["clients.read"]],
+    ["izin daftar pengajuan tanpa izin klien", ["consultation-requests.read"]],
+    ["cakupan assigned", ["clients.read", "consultation-requests.read:assigned"]],
+    ["izin klien bercakupan assigned", ["clients.read:assigned", "consultation-requests.read"]],
+  ])("dengan %s, menunya tidak ada dan alamat langsungnya tertutup", async (_name, permissions) => {
+    open(() => page([sent]), permissions);
+    expect(await screen.findByRole("heading", { name: "Tidak punya akses" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Pengajuan" })).toBeNull();
+    expect(searches()).toHaveLength(0);
   });
 });

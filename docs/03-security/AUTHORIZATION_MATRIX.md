@@ -50,7 +50,21 @@ Syarat persetujuan data wilayah: tanpa login tetap ditolak (401); kedua endpoint
 
 **Proyek (P6-01, 27 Desember 2026):** `projects.read` untuk Super Admin, Manajemen, Operasional, dan Marketing (all), serta QA dan Konsultan (assigned). `projects.manage` dan `clients.delegate` hanya Super Admin dan Operasional (Q-49). Menjadi anggota atau ketua tidak memberi hak mengelola maupun melihat data klien. Rinciannya di [SPRINT_MEMBER_PROJECT bagian 5](../06-planning/SPRINT_MEMBER_PROJECT.md).
 
-**Daftar pengajuan untuk Tim Pusat (1 Januari 2027, menunggu persetujuan pemilik proyek bersama Pull Request-nya):** tanpa izin baru. Membutuhkan `clients.read` dan `clients.identity.read` cakupan `all`, yang bersama-sama hanya dimiliki Super Admin, Manajemen, Operasional, dan Marketing, sama dengan baris "Pengajuan konsultasi" di bawah. QA, Konsultan, dan Member ditolak 403. Isinya hanya layanan, status, waktu, dan ringkasan klien. Membaca jawaban, termasuk keuangan dan akad, serta mengubah status tetap tertutup untuk semua peran sampai Q-63 dijawab.
+**Daftar pengajuan untuk Tim Pusat (2 Januari 2027):** izin `consultation-requests.read` ada di katalog, tetapi **belum dibagikan ke peran mana pun**, jadi daftarnya tertutup untuk semua orang. Izin ini tidak pernah diturunkan dari izin klien, termasuk `clients.identity.read`. Daftarnya membutuhkan izin ini **dan** `clients.read`, keduanya cakupan `all`, karena setiap baris memuat ringkasan kliennya. API, menu, dan halamannya memakai syarat yang sama. Isinya hanya layanan, status, waktu, dan ringkasan klien. Membaca jawaban, termasuk keuangan dan akad, serta mengubah status tetap tertutup sampai Q-63 dijawab.
+
+| Peran | Usulan untuk `consultation-requests.read` | Keadaan |
+|---|---|---|
+| Super Admin, Operasional | all | Diusulkan, **menunggu persetujuan** |
+| Manajemen, Lead Consultant | – | Menunggu keputusan (Lead Consultant juga Q-60) |
+| Marketing, QA, Konsultan, Member | – | Tidak diusulkan. Untuk Marketing ini lebih ketat daripada baris "Pengajuan konsultasi" di bawah dan usulan Q-63 |
+
+Sesudah disetujui, migration-nya hanya berisi pembagian ini. Nomornya dibagikan integrator sesudah `0016` dan `0017`, yang dipakai sprint Matching & Scheduling (PR #249):
+
+```sql
+INSERT INTO role_permissions (role_id, permission_key, scope) VALUES
+  ('role-super-admin', 'consultation-requests.read', 'all'),
+  ('role-operations', 'consultation-requests.read', 'all');
+```
 
 **Lead Consultant (29 Desember 2026):** disetujui sebagai peran baru, tanpa menggantikan peran mana pun. Izinnya **belum disepakati** (Q-60), jadi belum ada di tabel di bawah dan tidak boleh diberi akses data.
 

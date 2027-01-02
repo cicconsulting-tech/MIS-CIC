@@ -37,7 +37,7 @@ Satu tugas, satu pemilik, satu branch, satu worktree. Paling banyak satu tugas i
 
 Batch pertama: **1A dan 2A**. 2D naik ke Level 3 karena membutuhkan izin baru untuk membaca kebutuhan klien.
 
-**Nomor migration:** `0015` untuk 2A. `0016` untuk 2D-1 (PR #250). `0017` dan `0018` untuk T1 dan T3 di [sprint Matching & Scheduling](SPRINT_MATCHING_SCHEDULING.md) sejak 2 Januari 2027; 3A dan 3D memakai nomor bebas berikutnya saat dikerjakan. Gender (CL-07) memakai nomor berikutnya sesudah Q-61 dijawab. Nomor baru dicatat di sini sebelum dipakai, dan digabung berurutan.
+**Nomor migration:** `0015` untuk 2A. `0016` untuk 2D-1 (PR #250). `0017` untuk T1 di [sprint Matching & Scheduling](SPRINT_MATCHING_SCHEDULING.md). `0018` dan `0019` untuk A1 dan A2 di [Sprint A](SPRINT_A_BUSINESS_FOUNDATION.md) sejak 2 Januari 2027; T3, yang semula memakai `0018`, mengambil nomor sesudahnya. 3A dan 3D memakai nomor bebas berikutnya saat dikerjakan. Gender (CL-07) memakai nomor berikutnya sesudah Q-61 dijawab. Nomor baru dicatat di sini sebelum dipakai, dan digabung berurutan.
 
 ## 3. Pembagian file
 

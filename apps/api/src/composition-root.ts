@@ -46,6 +46,13 @@ import {
   createGetClient,
   createListClientFormOptions,
 } from "./modules/clients/application/read-client";
+import {
+  createGetServiceCase,
+  createListOwnerCases,
+  createListPipelines,
+  createMoveServiceCase,
+  createOpenServiceCase,
+} from "./modules/clients/application/service-cases";
 import { dateInWib } from "./modules/clients/domain/week";
 import { D1ClientEditor } from "./modules/clients/infrastructure/d1-client-editor";
 import { D1ClientFollowUps } from "./modules/clients/infrastructure/d1-client-follow-ups";
@@ -59,6 +66,7 @@ import { D1ConsultationRequestList } from "./modules/clients/infrastructure/d1-c
 import { D1ConsultationRequests } from "./modules/clients/infrastructure/d1-consultation-requests";
 import { D1CrmBoard } from "./modules/clients/infrastructure/d1-crm-board";
 import { D1CrmSettings } from "./modules/clients/infrastructure/d1-crm-settings";
+import { D1ServiceCases } from "./modules/clients/infrastructure/d1-service-cases";
 import { requestEntryId } from "./modules/clients/infrastructure/request-entry-id";
 import type { ClientImportServices } from "./modules/clients/presentation/client-import.routes";
 import type { ClientServices } from "./modules/clients/presentation/clients.routes";
@@ -67,6 +75,7 @@ import type {
   ConsultationRequestServices,
 } from "./modules/clients/presentation/consultation-requests.routes";
 import type { CrmServices } from "./modules/clients/presentation/crm.routes";
+import type { ServiceCaseServices } from "./modules/clients/presentation/service-cases.routes";
 import { createSummarizeConsultants } from "./modules/consultants/application/consultant-summary";
 import {
   createCreateConsultant,
@@ -257,6 +266,18 @@ export function consultationRequestServices(env: Env): ConsultationRequestServic
 }
 
 /** Hanya membaca, jadi tidak ikut gerbang pengajuan di atas. */
+export function serviceCaseServices(env: Env): ServiceCaseServices {
+  const cases = new D1ServiceCases(env.DB);
+  const writing = { cases, newId: uuidV7, now };
+  return {
+    listPipelines: createListPipelines({ cases }),
+    listOfOwner: createListOwnerCases({ cases }),
+    get: createGetServiceCase({ cases }),
+    open: createOpenServiceCase(writing),
+    move: createMoveServiceCase(writing),
+  };
+}
+
 export function consultationRequestListServices(env: Env): ConsultationRequestListServices {
   const list = new D1ConsultationRequestList(env.DB);
   return {

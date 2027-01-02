@@ -464,10 +464,58 @@ Pengajuan konsultasi dari portal member.
 | preferred_shift_id | TEXT | ya | - | FK consultation_shifts | Shift yang diinginkan |
 | status | TEXT | tidak | `'submitted'` | - | Status pengajuan. Nilai: `submitted`, `in_review`, `scheduled`, `closed`, `cancelled` |
 | idempotency_key | TEXT | tidak | - | U | Mencegah kirim ganda |
+| case_id | TEXT | ya | - | FK service_cases | Kasus layanan asalnya, harus milik klien yang sama. Diisi mulai A5 |
 | created_at | INTEGER | tidak | - | - | Waktu kirim |
 | updated_at | INTEGER | tidak | - | - | Waktu diubah |
 
 index ix_requests_status (status, created_at); index ix_requests_member (member_id, created_at).
+
+### pipelines
+
+Jalur kerja: satu Umum, satu Follow-up, dan satu untuk setiap layanan (migration `0019`).
+
+| Kolom | Tipe | Null | Default | Kunci | Keterangan |
+|---|---|---|---|---|---|
+| id | TEXT | tidak | - | PK | Tetap untuk Umum dan Follow-up; UUIDv7 untuk layanan |
+| kind | TEXT | tidak | - | - | `general`, `follow_up`, `service`. Tidak berubah |
+| program_id | TEXT | ya | - | FK programs, U | Wajib hanya untuk `service` |
+| label | TEXT | tidak | - | - | Nama di layar |
+| is_active | INTEGER | tidak | `1` | - | 0 berarti tidak menerima kasus baru |
+| created_at, updated_at, version | INTEGER | tidak | `0`, `0`, `1` | - | Waktu dan versi |
+
+### pipeline_stages
+
+| Kolom | Tipe | Null | Default | Kunci | Keterangan |
+|---|---|---|---|---|---|
+| id | TEXT | tidak | - | PK | Kunci utama |
+| pipeline_id | TEXT | tidak | - | FK pipelines | Pipeline-nya |
+| label | TEXT | tidak | - | - | Nama tahap. Di Umum selalu sama dengan crm_stages |
+| kind | TEXT | tidak | - | - | `open`, `agreement`, `running`, `completed`, `lost`. Dipakai semua aturan; tidak berubah |
+| sort_order | INTEGER | tidak | - | - | Urutan |
+| crm_stage_id | TEXT | ya | - | FK crm_stages, U | Hanya untuk Umum |
+| is_active, version | INTEGER | tidak | `1` | - | Masih dipakai, dan versinya |
+
+### service_cases
+
+Satu layanan yang diikuti satu pemilik. Kasus milik klien tidak bisa dihapus.
+
+| Kolom | Tipe | Null | Default | Kunci | Keterangan |
+|---|---|---|---|---|---|
+| id | TEXT | tidak | - | PK | UUIDv7; `general-{klien}` dan `follow-up-{member}` dibuat database |
+| pipeline_id | TEXT | tidak | - | FK pipelines | Pipeline-nya |
+| stage_id | TEXT | tidak | - | FK pipeline_stages | Hanya berubah lewat riwayat |
+| client_id | TEXT | ya | - | FK clients | Pemilik, kecuali di Follow-up |
+| member_id | TEXT | ya | - | FK members | Pemilik di Follow-up. Tepat satu dari keduanya terisi |
+| pic_user_id | TEXT | ya | - | FK users | Penanggung jawab |
+| closed_at | INTEGER | ya | - | - | Terisi selama tahapnya `completed` atau `lost` |
+| created_by | TEXT | ya | - | FK users | Kosong bila dibuat sistem |
+| created_at, updated_at, version | INTEGER | tidak | - | - | Waktu dan versi |
+
+Satu kasus aktif per pemilik per pipeline: ux_cases_client_open dan ux_cases_member_open.
+
+### service_case_history
+
+Hanya ditambah. Sama bentuknya dengan client_stage_history: kasus, tahap asal, tahap tujuan, alasan, pelaku, dan waktu. Riwayat Umum memakai ID yang sama dengan riwayat tahap kliennya.
 
 ### client_results
 

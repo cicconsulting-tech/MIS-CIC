@@ -317,6 +317,13 @@ export function auditDetails(
       if (typeof metadata.singlePage === "boolean")
         add("Pengiriman", metadata.singlePage ? "Satu halaman" : "Beberapa halaman");
       break;
+    case "service-case.opened":
+      add("Pipeline", shortText(metadata.pipeline));
+      break;
+    case "service-case.stage-changed":
+      add("Dari", shortText(metadata.from));
+      add("Ke", shortText(metadata.to));
+      break;
     case "program.created":
       add("Nama", shortText(metadata.name));
       break;

@@ -108,18 +108,27 @@ export class D1ProgramRepository implements ProgramRepository {
   async insert({ id, icon, createdAt, ...program }: NewProgram, actor: Actor): Promise<void> {
     await this.#save(
       new D1UnitOfWork(this.db)
-        .add(
-          this.#orm.insert(programs).values({
-            ...program,
-            id,
-            iconKey: icon,
-            isActive: true,
-            // Selalu di urutan terakhir. Dihitung di SQL supaya tidak balapan.
-            sortOrder: sql`(SELECT COALESCE(MAX(sort_order), 0) + 1 FROM programs)`,
-            createdAt,
-            updatedAt: createdAt,
-            version: 1,
-          }),
+        // Urutan terakhir dan batas jumlah dihitung di perintah ini juga, supaya tidak balapan. Bila
+        // batasnya tercapai, penjaganya membatalkan seluruh batch.
+        .addVersioned(
+          this.db
+            .prepare(
+              `INSERT INTO programs (id, key, name, summary, icon_key, is_public, is_requestable,
+                 is_active, sort_order, created_at, updated_at, version)
+               SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, COALESCE(MAX(sort_order), 0) + 1, ?8, ?8, 1
+               FROM programs HAVING COUNT(*) < ?9`,
+            )
+            .bind(
+              id,
+              program.key,
+              program.name,
+              program.summary,
+              icon,
+              program.isPublic ? 1 : 0,
+              program.isRequestable ? 1 : 0,
+              createdAt,
+              PROGRAM_LIMIT,
+            ),
         )
         .add(
           auditLog(this.db, {

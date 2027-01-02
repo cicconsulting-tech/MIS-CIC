@@ -32,12 +32,21 @@ export function createCreateProgram({ programs, newId, now }: Dependencies) {
   return async (actor: Actor, { summary, ...input }: CreateProgram): Promise<Program> => {
     const key = programKey(input.name);
     if (!key) throw new ValidationError({ name: "Pakai huruf atau angka biasa." });
-    if ((await programs.list()).length >= PROGRAM_LIMIT)
-      throw new BusinessRuleError(
-        `Layanan paling banyak ${PROGRAM_LIMIT}, termasuk yang nonaktif.`,
-      );
+    const checkLimit = async () => {
+      if ((await programs.list()).length >= PROGRAM_LIMIT)
+        throw new BusinessRuleError(
+          `Layanan paling banyak ${PROGRAM_LIMIT}, termasuk yang nonaktif.`,
+        );
+    };
+    await checkLimit();
     const program = { ...input, id: newId(), key, summary: summary || null };
-    await programs.insert({ ...program, createdAt: now() }, actor);
+    try {
+      await programs.insert({ ...program, createdAt: now() }, actor);
+    } catch (error) {
+      // Tempat terakhir terisi sesudah diperiksa: pemeriksaan ulang menyebut alasan yang tepat.
+      if (error instanceof StaleVersionError) await checkLimit();
+      throw error;
+    }
     return { ...program, isActive: true, version: 1 };
   };
 }

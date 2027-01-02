@@ -1,6 +1,6 @@
 # Dampak Feedback Stakeholder, 2 Januari 2027
 
-**Status:** analisis, menunggu persetujuan pemilik proyek. Belum ada kode atau migration dari dokumen ini.
+**Status:** arah Sprint A dan rencana Sprint C disetujui pemilik proyek, 2 Januari 2027. Pelaksanaan Sprint A ada di [SPRINT_A_BUSINESS_FOUNDATION](SPRINT_A_BUSINESS_FOUNDATION.md). Sprint C belum dimulai. Jawaban sementara di bagian 7 bersifat **provisional**, bukan keputusan stakeholder.
 
 **Dasar:** ringkasan feedback dari pemilik proyek (enam butir dan judul sembilan sprint), skema sampai `0017`, kode `0c49fcf`, [audit 29 Desember](../00-discovery/REQUIREMENT_AUDIT_2026_12_29.md), dan [celah alur klien](../00-discovery/CLIENT_JOURNEY_GAP.md). **Naskah feedback lengkapnya belum diterima.** Sprint B dan E sampai I hanya dipetakan dari judulnya ke kebutuhan yang sudah tercatat; isinya harus dicocokkan lagi.
 
@@ -90,14 +90,29 @@ Menggabungkan dua daftar bisa membuka data tanpa ada yang mengubah izin:
 | **A5** Papan CRM per layanan | Pilih pipeline, pindah tahap, atur tahap per pipeline | M | 2 | A2; isi tahapnya Q-81 | Claude 2 sesudah cutover |
 | **A6** Landing membaca master layanan | Endpoint publik dengan pembatas laju dan simpanan seperti direktori konsultan; bila gagal, tampil daftar bawaan | M | 3 | A1, Q-82 | Codex |
 
-### Sprint C — Project Management (prioritas 2)
+### Sprint C — Integrasi Member, CRM, dan Proyek (prioritas 2)
+
+**Belum boleh dimulai** sebelum A1 dan A2 terintegrasi. Urutannya: #261 → #264 → #266 → A3, A4, A5 → Sprint C, tanpa PR bertumpuk.
+
+**Sudah ada, tidak diulang:** ketua dan sampai 20 anggota dalam satu formulir, pencarian konsultan menurut expertise dan wilayah tugas, tombol "Buat proyek" dari klien Layak, dan skor tiga teratas (T5a). Kasus layanan dan Follow-up otomatis ada di A2.
 
 | Tugas | Isi | Ukuran | Level | Bergantung pada |
 |---|---|---|---|---|
-| **C1** Pilih Member | Pemilih Member menggantikan Klien. Member tanpa data usaha diminta melengkapinya dulu | S | 2 | A4 |
-| **C2** Proyek dari kasus layanan | Tautan kasus ke proyek, tombol "Buat proyek" di kasus | S | 3 | A2 |
-| **C3** Proyek pendampingan | Membuka jenis `engagement` dengan konfirmasi administrasi | M | 3 | **Q-55** |
-| **C4** Ketua, PIC, pengawas | Peran proyek tambahan | S | 3 | **Q-54** |
+| **C1** Follow-up semua Member | Catatan, jadwal, dan PIC pada kasus Follow-up, dengan migration. Sekarang catatan dan jadwal hanya bisa untuk klien, dan PIC kasus belum bisa diisi | M | 3 | A3 |
+| **C2** Pilih Member | Pemilih Member menggantikan Klien di formulir proyek | S | 2 | A4 |
+| **C3** Proyek dari kasus layanan | Tautan kasus ke proyek, boleh kosong, dengan migration; tombol "Buat proyek" di kasus | S | 3 | A2; tombolnya A5 |
+| **C4** Peran khusus di proyek | Sebutan berupa teks bebas di samping ketua, konsultan, atau QA (Q-88). Satu PR dan satu migration dengan C3 | S | 3 | A2 |
+| **C5** Tiga rekomendasi di formulir proyek | Memakai skor T5a, tanpa mesin kedua | M | 3 | C2, T3, T5b, **Q-89** |
+
+Nomor migration diambil sesudah `0019`, menurut urutan penggabungan dengan T3. Di luar paket ini: proyek pendampingan (**Q-55**) serta PIC Pusat dan pengawas sebagai peran proyek (**Q-54**).
+
+**Selesai bila:**
+
+- **C1:** Member tanpa data usaha atau yang tidak Layak tetap bisa dicatat, dijadwalkan, dan diberi PIC. Penutupan manual wajib beralasan dan masuk audit; data Member dan riwayat kasusnya tetap ada (Q-90).
+- **C2:** Member dicari dari satu daftar; yang belum punya data usaha diarahkan melengkapinya; klien tanpa akun tetap bisa dipilih; syarat Layak tetap diperiksa server.
+- **C3:** kasus milik klien lain ditolak; kasus menampilkan proyeknya; proyek lama tanpa kasus tetap sah; tahap CRM tidak berubah otomatis.
+- **C4:** test membuktikan sebutan tidak menambah izin atau akses data klien.
+- **C5:** alasan setiap rekomendasi tampil; pilihan manual wajib beralasan; konsultan yang tidak memenuhi syarat wajib ditolak server.
 
 ### Sprint D — Matching & Scheduling lanjutan (prioritas 3)
 
@@ -124,11 +139,14 @@ flowchart LR
   A1 --> A2
   A1 --> A6
   A2 --> A3
-  A2 --> A4 --> C1
+  A2 --> A4 --> C2
+  A3 --> C1
   A2 --> A5
-  A2 --> C2
+  A2 --> C3["C3 dan C4"]
+  C2 --> C5
   A2 --> T3b["T3 disesuaikan"] --> D["Sprint D"]
-  C2 --> E["Sprint E"]
+  D --> C5
+  C3 --> E["Sprint E"]
   F["Sprint F"]
 ```
 
@@ -137,7 +155,7 @@ flowchart LR
 | Sekarang | T2 sampai digabung, lalu A1 | Tinjauan #254, lalu A1 | Cutover production |
 | 1 | A2 | Sakelar pendaftaran (H), TD-33 (B) | Cutover, lalu F |
 | 2 | A4 | A3, lalu A6 | A5 |
-| 3 | C1, C2 | Layar sesuai Sprint B | T3 yang sudah disesuaikan |
+| 3 | C1, C2, lalu C3 bersama C4 | Layar sesuai Sprint B | T3 yang sudah disesuaikan |
 
 - **File bersama** (`app.ts`, `composition-root.ts`, `routes.tsx`, `navigation.ts`, jenis audit) diubah di commit terakhir.
 - **Nomor migration:** `0018` untuk A1 dan `0019` untuk A2. T3, yang semula memakai `0018`, mengambil nomor berikutnya. Nomor digabung berurutan.
@@ -168,7 +186,8 @@ flowchart LR
 | **Q-83** | Sesudah disatukan, apa yang dilihat Marketing dan QA? | Akses dua peran itu di A4 | A4 untuk tiga peran lain |
 | **Q-85** | Leaderboard mengukur apa, dan siapa yang melihatnya? | Seluruh Sprint G | – |
 | **Q-86** | Integrasi mana yang didahulukan, dan akun siapa? | Seluruh Sprint I | – |
-| Q-55 | Syarat administrasi sebelum pendampingan | C3 | C1, C2 |
+| Q-55 | Syarat administrasi sebelum pendampingan | Proyek pendampingan | C1 sampai C4 |
+| **Q-89** | Siapa yang memilih konsultan proyek, dan beban proyek dihitung dari apa? | C5 | C1 sampai C4 |
 | Q-63 | Siapa yang membaca dan mengubah pengajuan | Awal Sprint E | – |
 | Q-77 | Siapa yang memilih konsultan dan menawarkan jadwal | T11 | T3 sampai T8 |
 
@@ -178,6 +197,9 @@ flowchart LR
 |---|---|---|
 | Q-84 | Bolehkah satu member punya beberapa kasus aktif? | Satu per layanan; beberapa layanan boleh bersamaan |
 | Q-87 | Siapa PIC member baru, dan berapa lama batas follow-up pertamanya? | Masuk tanpa PIC dan tampil di antrean "Belum ada PIC" |
+| Q-88 | Peran khusus proyek: teks bebas atau daftar? | Teks bebas, hanya sebutan, tanpa izin atau akses data baru |
+| Q-90 | Kapan follow-up Member yang tidak Layak dianggap selesai? | Ditutup manual dengan alasan dan audit; tidak ada data atau riwayat yang dihapus |
+| Q-91 | "Lulusan" berarti Asal kelas atau Angkatan? | Asal kelas, tanpa perubahan struktur data |
 | Q-19 | Satu usaha dengan beberapa akun, atau sebaliknya | Tetap satu member satu usaha |
 
 ## 8. Yang tidak dikerjakan

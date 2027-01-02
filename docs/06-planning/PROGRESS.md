@@ -2,9 +2,19 @@
 
 Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui saat milestone ditutup. Histori, keputusan lama, dan buktinya ada di [PROGRESS_ARCHIVE](PROGRESS_ARCHIVE.md); dibaca hanya bila dibutuhkan. Arti status ada di [GIT_WORKFLOW bagian 8](../05-development/GIT_WORKFLOW.md#8-status-pekerjaan).
 
-**Diperbarui:** 1 Januari 2027
+**Diperbarui:** 2 Januari 2027
 
 ## Fokus
+
+**Feedback stakeholder 2 Januari 2027.** Target: Sprint A dan B bisa digunakan di development, lalu satu UAT terintegrasi. Urutan penggabungan: #261 → #264 → #266 → A3, A4, A5 → Sprint C. `main` tidak dibawa ke `development`.
+
+| Sprint | Keadaan |
+|---|---|
+| [A Business Foundation](SPRINT_A_BUSINESS_FOUNDATION.md) | A1 di #264 dan A2 di #266 (draft), menunggu #261 digabung lebih dulu. A3, A4, dan A5 belum dimulai; isi tahap A5 menunggu Q-81 |
+| B UI/UX | #267 (administrasi) dan #268 (portal Member) Integrated, belum dicoba di development. Dianggap selesai untuk sementara |
+| [C Member, CRM, dan Proyek](FEEDBACK_IMPACT_2027_01_02.md#4-sprint) | Rencana disetujui; implementasi menunggu A1 dan A2 terintegrasi. C5 menunggu T3, T5b, dan Q-89 |
+
+Q-81, Q-83, Q-84, dan Q-87 sampai Q-91 memakai jawaban **provisional**, bukan keputusan stakeholder.
 
 **Peluncuran operasional production.** Isinya di [keputusan 31 Desember 2026](EARLY_OPERATIONAL_RELEASE.md#keputusan-peluncuran-operasional-31-desember-2026). Production sekarang `654e1e2`, development `9826e9b`; rilis berikutnya menunggu izin tertulis. TD-35 sudah di `development` (#244) dan terbukti pada rilis production berikutnya.
 

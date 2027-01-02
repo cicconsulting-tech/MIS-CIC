@@ -6,6 +6,7 @@ import { Button } from "@/components/atoms/Button";
 import { ErrorNotice } from "@/components/molecules/ErrorNotice";
 import { Panel } from "@/components/molecules/Panel";
 import { useToast } from "@/components/molecules/Toast";
+import { DateCalendar } from "@/components/organisms/DateCalendar";
 import { ConfirmDialog } from "@/components/organisms/Dialog";
 import { formatDay } from "@/lib/calendar-day";
 import { shiftHours } from "@/lib/shifts";
@@ -65,40 +66,53 @@ export function DateExceptions({ availability }: { availability: MyAvailabilityR
         Untuk tanggal yang berbeda dari jadwal mingguan. Cuti selalu mengalahkan buka khusus.
       </p>
       {revoke.error && <ErrorNotice error={revoke.error} />}
-      {exceptions.length === 0 ? (
-        <p>Belum ada tanggal khusus mulai hari ini.</p>
-      ) : (
-        <ul className="divide-y divide-line">
-          {exceptions.map((exception) => {
-            const { label, tone } = kinds[exception.kind];
+      <DateCalendar label="Kalender tanggal khusus saya" dates={exceptions}>
+        {(selected) => {
+          const items = exceptions.filter(
+            ({ startsOn, endsOn }) => !selected || (startsOn <= selected && selected <= endsOn),
+          );
+          if (items.length === 0)
             return (
-              <li
-                key={exception.id}
-                className="flex flex-wrap items-center justify-between gap-3 py-3"
-              >
-                <div>
-                  <p className="flex flex-wrap items-center gap-2 font-medium">
-                    {range(exception)} <StatusBadge tone={tone}>{label}</StatusBadge>
-                  </p>
-                  <p className="text-sm text-ink-soft">{hours(exception)}</p>
-                </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  aria-label={`Cabut ${label.toLowerCase()} ${range(exception)}, ${hours(exception)}`}
-                  disabled={revoke.isPending}
-                  onClick={() => {
-                    revoke.reset();
-                    setRevoking(exception);
-                  }}
-                >
-                  Cabut
-                </Button>
-              </li>
+              <p>
+                {selected
+                  ? "Tidak ada tanggal khusus pada hari ini."
+                  : "Belum ada tanggal khusus mulai hari ini."}
+              </p>
             );
-          })}
-        </ul>
-      )}
+          return (
+            <ul className="divide-y divide-line">
+              {items.map((exception) => {
+                const { label, tone } = kinds[exception.kind];
+                return (
+                  <li
+                    key={exception.id}
+                    className="flex flex-wrap items-center justify-between gap-3 py-3"
+                  >
+                    <div>
+                      <p className="flex flex-wrap items-center gap-2 font-medium">
+                        {range(exception)} <StatusBadge tone={tone}>{label}</StatusBadge>
+                      </p>
+                      <p className="text-sm text-ink-soft">{hours(exception)}</p>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      aria-label={`Cabut ${label.toLowerCase()} ${range(exception)}, ${hours(exception)}`}
+                      disabled={revoke.isPending}
+                      onClick={() => {
+                        revoke.reset();
+                        setRevoking(exception);
+                      }}
+                    >
+                      Cabut
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          );
+        }}
+      </DateCalendar>
       {adding && <ExceptionForm availability={availability} onClose={() => setAdding(false)} />}
       {revoking && (
         <ConfirmDialog

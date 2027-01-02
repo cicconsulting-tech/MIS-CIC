@@ -11,6 +11,7 @@ import { TextField } from "@/components/molecules/FormField";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { Panel } from "@/components/molecules/Panel";
 import { useToast } from "@/components/molecules/Toast";
+import { DateCalendar } from "@/components/organisms/DateCalendar";
 import { ConfirmDialog, Dialog, DialogActions } from "@/components/organisms/Dialog";
 import { formatDay, todayInWib } from "@/lib/calendar-day";
 import { applyServerErrors } from "@/lib/form-errors";
@@ -70,38 +71,56 @@ function ClosedDates() {
       {remove.error && <ErrorNotice error={remove.error} />}
       {dates.isPending && <LoadingSkeleton label="Memuat tanggal tutup…" rows={4} />}
       {dates.isError && <ErrorNotice error={dates.error} onRetry={() => dates.refetch()} />}
-      {dates.data?.length === 0 && (
-        <EmptyState icon={CalendarOff} title="Belum ada tanggal tutup mulai hari ini" />
-      )}
-      {dates.data && dates.data.length > 0 && (
+      {dates.isSuccess && (
         <Panel>
-          <ul className="divide-y divide-line">
-            {dates.data.map((date) => (
-              <li
-                key={date.closedOn}
-                className="flex flex-wrap items-center justify-between gap-3 py-3"
-              >
-                <div>
-                  <p className="font-medium">{formatDay(date.closedOn)}</p>
-                  <p className="text-sm text-ink-soft">{date.label}</p>
-                </div>
-                {canChange && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    aria-label={`Hapus tanggal tutup ${formatDay(date.closedOn)}`}
-                    disabled={remove.isPending}
-                    onClick={() => {
-                      remove.reset();
-                      setRemoving(date);
-                    }}
-                  >
-                    Hapus
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
+          <DateCalendar
+            label="Kalender tanggal tutup"
+            dates={dates.data.map(({ closedOn }) => ({ startsOn: closedOn, endsOn: closedOn }))}
+          >
+            {(selected) => {
+              const items = dates.data.filter(({ closedOn }) => !selected || closedOn === selected);
+              if (items.length === 0)
+                return (
+                  <EmptyState
+                    icon={CalendarOff}
+                    title={
+                      selected
+                        ? "Tidak ada tanggal tutup pada hari ini"
+                        : "Belum ada tanggal tutup mulai hari ini"
+                    }
+                  />
+                );
+              return (
+                <ul className="divide-y divide-line">
+                  {items.map((date) => (
+                    <li
+                      key={date.closedOn}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3"
+                    >
+                      <div>
+                        <p className="font-medium">{formatDay(date.closedOn)}</p>
+                        <p className="text-sm text-ink-soft">{date.label}</p>
+                      </div>
+                      {canChange && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          aria-label={`Hapus tanggal tutup ${formatDay(date.closedOn)}`}
+                          disabled={remove.isPending}
+                          onClick={() => {
+                            remove.reset();
+                            setRemoving(date);
+                          }}
+                        >
+                          Hapus
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              );
+            }}
+          </DateCalendar>
         </Panel>
       )}
       {adding && <ClosedDateForm onClose={() => setAdding(false)} />}

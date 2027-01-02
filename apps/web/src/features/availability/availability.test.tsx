@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { dayAfter, formatDay, todayInWib } from "@/lib/calendar-day";
 import { denied, openApp, type Replies, signedIn } from "../../../test/render-app";
 
 const PATH = "/api/v1/me/availability";
@@ -56,6 +57,27 @@ describe("akses", () => {
     open(schedule, { [`GET ${PATH}`]: () => denied(404, "NOT_FOUND", "Tidak ada.") });
     expect(await screen.findByText(/belum punya profil konsultan yang aktif/)).toBeTruthy();
   });
+});
+
+it("menampilkan rincian cuti pada salah satu tanggal dalam rentangnya", async () => {
+  const user = userEvent.setup();
+  const today = todayInWib();
+  const otherDate = dayAfter(dayAfter(today));
+  open(() =>
+    schedule({
+      exceptions: [
+        { ...LEAVE, startsOn: today, endsOn: dayAfter(today) },
+        { ...LEAVE, id: "buka-1", kind: "available", startsOn: otherDate, endsOn: otherDate },
+      ],
+    }),
+  );
+  await user.click(await screen.findByRole("button", { name: "Lihat kalender" }));
+  await user.click(screen.getByRole("button", { name: `${formatDay(today)}, ada kegiatan` }));
+  expect(screen.getByText("Cuti")).toBeTruthy();
+  expect(screen.getByText("Sepanjang hari")).toBeTruthy();
+  expect(screen.queryByText("Buka khusus")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Tutup kalender" }));
+  expect(screen.getByText("Buka khusus")).toBeTruthy();
 });
 
 describe("jadwal mingguan", () => {

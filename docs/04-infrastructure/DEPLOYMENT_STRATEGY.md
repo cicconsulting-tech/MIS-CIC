@@ -48,6 +48,21 @@ Rilis production pertama tetap menunggu Phase R. Boleh tidaknya rilis dicatat di
 - **Jangan mengulang run rilis lama** (*Re-run*). GitHub memakai commit dan konfirmasi yang lama tanpa bertanya lagi, sehingga kode lama bisa terpasang di atas database yang lebih baru. Mulai run baru, dan periksa dulu bila commit-nya lebih lama daripada yang sedang berjalan.
 - Bila pengembang kedua bergabung, nyalakan lagi *Required reviewers* dan *Prevent self-review* di Environment `production`. Workflow tidak perlu diubah.
 
+### Sebelum promosi `development` berikutnya: batalkan revert #262
+
+**Wajib.** #262 membawa `development` ke `main` tanpa sengaja pada 2 Januari 2027, lalu dibatalkan dengan revert supaya `main` kembali setara `baf49f9`, tanpa migration 0016 dan 0017. Git menganggap isi #262 sudah pernah masuk. Jadi menggabungkan `development` begitu saja **menghapus** fitur dan migration itu dari hasilnya.
+
+Dikerjakan sesudah rilis kandidat ini selesai dan promosinya diizinkan. Jangan merilis `main` di antara langkah 2 dan 6.
+
+1. 🟦 Pemilik proyek membuat branch `fix/batalkan-revert-262` dari `main` di GitHub.
+2. 🟨 Di branch itu, `git revert` untuk **dua commit**, dari yang terbaru: `fix(ci): allow only the #262 recovery to drop migrations`, lalu `revert: restore main to baf49f9 by reverting #262`. Yang pertama menghapus pengecualian CI beserta test dan bagian dokumen ini; yang kedua mengembalikan isi #262. Commit kebijakan pendaftaran **tetap**.
+3. 🟨 Pastikan `0016` dan `0017` ada lagi, `RECOVERY_262` tidak ada lagi di `scripts/`, dan percobaan `git merge-tree --write-tree HEAD origin/development` bersih dengan hasil yang sama dengan `development`. Selisih apa pun harus bisa dijelaskan.
+4. 🟦 Pull Request ke `main`, CI hijau, tinjauan Level 3, lalu digabung.
+5. 🟦 Baru buka Pull Request `development` ke `main` seperti biasa.
+6. 🟨 Promosinya membawa migration baru: backup dan latihan `--upgrade` berlaku lagi (PRODUCTION_RUNBOOK bagian 13).
+
+**Jangan membawa `main` ke `development`** sebelum langkah 4 selesai, termasuk lewat tombol **Update branch** di Pull Request `development` ke `main`. Akibatnya fitur ikut terhapus dari `development`.
+
 ### Satu perintah untuk langkah yang berulang
 
 Dijalankan pemilik proyek di PowerShell sendiri, untuk development maupun production:

@@ -111,7 +111,7 @@ Memakai `currentConsultationForm`, `requestSectionTitles`, `visibleQuestions`, d
 
 Dipecah supaya bagian yang tidak menunggu keputusan bisa dipakai lebih dulu.
 
-**2D-1, hanya baca, dengan izin `consultation-requests.read` yang belum dibagikan ke peran mana pun.** Pembagiannya menunggu persetujuan dan memakai migration sesudah `0016` dan `0017`:
+**2D-1, hanya baca.** Izin `consultation-requests.read`, sementara hanya untuk Super Admin dan Operasional (migration `0016`). Sprint Matching & Scheduling memakai `0017` dan `0018` (PR #249).
 
 - [ ] Pemegang izinnya melihat semua pengajuan, termasuk yang kedua dari member yang sama dan milik klien yang sudah berakhir atau terarsip.
 - [ ] Saringan status dan layanan, pencarian usaha atau kode klien, urutan, dan halaman.

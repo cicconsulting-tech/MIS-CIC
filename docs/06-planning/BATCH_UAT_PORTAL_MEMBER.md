@@ -50,9 +50,9 @@ Tanpa akun uji Member, U5 sampai U15 tidak bisa dijalankan di development.
 
 | U18 | Member 1 mengirim pengajuan kedua dengan layanan lain; Operasional membuka **Pengajuan** | Keduanya tampil, terbaru lebih dulu, dengan layanan, waktu WIB, dan status Terkirim. Tidak ada jawaban formulir | Belum |
 | U19 | Di sana, saring status dan layanan, cari nama usaha, lalu tekan nama usahanya | Daftarnya mengikuti saringan; rincian klien terbuka | Belum |
-| U20 | Marketing, QA, dan Konsultan mencari menu Pengajuan, lalu membuka `/app/pengajuan` | Menunya tidak ada, dan halamannya "Tidak punya akses" | Belum |
+| U20 | Manajemen, Marketing, QA, dan Konsultan mencari menu Pengajuan, lalu membuka `/app/pengajuan` | Menunya tidak ada, dan halamannya "Tidak punya akses" | Belum |
 
-U18 sampai U20 membutuhkan versi yang memuat tugas 2D-1, bukan `9e88d5e`. U18 dan U19 juga menunggu pembagian izin `consultation-requests.read`; sebelum itu Operasional pun ditolak.
+U18 sampai U20 membutuhkan versi yang memuat tugas 2D-1 dan migration `0016`, bukan `9e88d5e`.
 
 U6 sampai U10 dan U12 sampai U14 sudah lulus **di komputer lokal** pada `9e88d5e` dengan akun contoh. Penyimpanan profil di U5 juga lulus, tetapi tanda berhasilnya tidak diperiksa. Itu bukan hasil development.
 

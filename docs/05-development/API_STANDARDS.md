@@ -243,7 +243,7 @@ Izin `portal.requests` cakupan `own`; pemiliknya selalu dari sesi. Bentuknya di 
 - 409 `CONFLICT`: versi formulir berganti. 422 `BUSINESS_RULE`: pengajuan tertutup, profil dasar belum lengkap, atau tanpa persetujuan data yang berlaku.
 - Pengajuan pertama membuat satu klien di Lead masuk dengan nama usaha, pemilik, WA, dan kota saja. Audit `consultation-request.created` hanya memuat layanannya.
 
-**Daftar untuk Tim Pusat (bagian 2D yang tidak menunggu Q-63):** `POST /consultation-requests/search` membutuhkan `consultation-requests.read` **dan** `clients.read`, keduanya cakupan `all`. Izin pertama belum dibagikan ke peran mana pun ([matriks](../03-security/AUTHORIZATION_MATRIX.md)).
+**Daftar untuk Tim Pusat (bagian 2D yang tidak menunggu Q-63):** `POST /consultation-requests/search` membutuhkan `consultation-requests.read` **dan** `clients.read`, keduanya cakupan `all`. Izin pertama sementara hanya untuk Super Admin dan Operasional ([matriks](../03-security/AUTHORIZATION_MATRIX.md)).
 
 - Badan: `{ page, pageSize, q, status, program, sort }`. `q` mencari nama usaha dan kode klien saja. Isian lain ditolak 400.
 - Jawaban: layanan, status, waktu, serta kode, nama usaha, tahap, dan tanda arsip kliennya. Jawaban formulir, kontak, dan nama pemilik tidak dibaca dari database.

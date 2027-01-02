@@ -17,7 +17,7 @@ const SECRET = "RAHASIA-JAWABAN";
 /** Penanda unik per test: klien dan pengajuan tidak bisa dihapus. */
 let tag = "";
 let sequence = 0;
-/** Belum ada peran bawaan yang memegang izinnya, jadi pembacanya peran buatan. */
+/** Hanya dua izin yang diwajibkan, tanpa izin lain yang kebetulan dimiliki peran bawaan. */
 const GRANTS = { "clients.read": "all", "consultation-requests.read": "all" } as const;
 let reader: Role;
 
@@ -213,14 +213,15 @@ describe("hak akses", () => {
     expect(await response.text()).not.toContain(tag);
   }
 
-  it("belum dibagikan ke peran mana pun sampai disetujui", async () => {
-    const { results } = await sql(
-      "SELECT role_id FROM role_permissions WHERE permission_key = 'consultation-requests.read' AND role_id LIKE 'role-%'",
-    ).all();
-    expect(results).toEqual([]);
+  const ALLOWED: readonly Role[] = ["super-admin", "operations"];
+
+  it.each(ALLOWED)("%s membuka daftarnya", async (role) => {
+    const { ids } = await addRequests([{}, {}]);
+    expect((await search({}, role)).data.map(({ id }) => id)).toEqual([...ids].reverse());
   });
 
-  it.each(ROLES)("peran bawaan %s ditolak tanpa izin khusus", refused);
+  // Manajemen menunggu konfirmasi; yang lain memang tidak diberi.
+  it.each(ROLES.filter((role) => !ALLOWED.includes(role)))("%s ditolak", refused);
 
   it("izin khusus beserta izin melihat klien membuka daftarnya", async () => {
     const { ids } = await addRequests([{}]);

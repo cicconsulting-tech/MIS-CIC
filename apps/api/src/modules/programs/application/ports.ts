@@ -20,7 +20,10 @@ export interface ProgramRepository {
     id: string,
     direction: MoveProgram["direction"],
   ): Promise<{ current: ProgramPosition; neighbor: ProgramPosition | null } | null>;
-  /** `ValidationError` bila nama atau kuncinya sudah dipakai. */
+  /**
+   * `ValidationError` bila nama atau kuncinya sudah dipakai. `StaleVersionError`, tanpa menyimpan apa
+   * pun, bila `PROGRAM_LIMIT` sudah tercapai; batasnya diperiksa di perintah tulisnya.
+   */
   insert(program: NewProgram, actor: Actor): Promise<void>;
   /** `StaleVersionError` bila sudah diubah orang lain. */
   update(change: ProgramChange, actor: Actor): Promise<void>;

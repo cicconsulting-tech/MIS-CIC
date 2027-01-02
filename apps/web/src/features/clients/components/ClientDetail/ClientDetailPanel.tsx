@@ -12,8 +12,9 @@ import { useCan } from "@/session/session";
 import { useClient } from "../../api";
 import { qualificationLabels, statusLabels } from "../../labels";
 import { ClientForm } from "../ClientForm";
-import { ClientStagesSection, EMPTY_DRAFT, type StageDraft } from "../ClientStages";
+import { ClientStagesSection } from "../ClientStages";
 import { EMPTY_FOLLOW_UP_DRAFT, type FollowUpDraft, FollowUpsSection } from "../FollowUps";
+import { EMPTY_DRAFT, type StageDraft } from "../StageMove";
 import { ClientActions } from "./ClientActions";
 import { ClientProjects } from "./ClientProjects";
 

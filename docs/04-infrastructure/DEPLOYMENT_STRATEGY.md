@@ -28,6 +28,23 @@ flowchart LR
   S -->|gagal| R["Rollback"]
 ```
 
+### Irama rilis, keputusan 2 Januari 2027
+
+- **Development:** tetap continuous delivery. Setiap pemasangan masih membutuhkan izin pemilik proyek.
+- **Production:** per milestone, bukan per fitur. Di antara dua milestone, `DEPLOY_PRODUCTION` tetap `false` dan tidak ada persiapan rilis khusus.
+- **Milestone berikutnya:** Sprint A, B, dan C yang tidak bergantung pada penjadwalan lanjutan. C5 boleh masuk milestone pengelolaan konsultasi.
+- **Keamanan tidak menunggu milestone:** cadangan rutin, INC-01, dan token lama. Daftarnya di [PROGRESS](../06-planning/PROGRESS.md#keamanan-yang-tidak-menunggu-rilis).
+
+**Promosi `development` ke `main` berikutnya tidak boleh langsung.** #262 pernah digabung ke `main` tanpa sengaja lalu dibatalkan dengan revert, jadi Git menganggap isinya sudah pernah masuk. Percobaan 3 Januari 2027: penggabungan langsung bentrok dan menghilangkan fitur serta migration `0016` dan `0017`; sesudah revert-nya dibatalkan, hasilnya bersih dan lengkap. Langkahnya ada di dokumen ini **versi `main`**, bagian [batalkan revert #262](https://github.com/cicconsulting-tech/MIS-CIC/blob/main/docs/04-infrastructure/DEPLOYMENT_STRATEGY.md#sebelum-promosi-development-berikutnya-batalkan-revert-262). Ringkasnya:
+
+1. Pemilik proyek membuat branch `fix/batalkan-revert-262` dari `main`.
+2. Di branch itu, batalkan commit `4168772` (`revert: restore main to baf49f9 by reverting #262`), lalu pastikan hasil gabungannya dengan `development` lengkap. Masuk ke `main` lewat Pull Request dan tinjauan Level 3.
+3. Baru buka Pull Request `development` ke `main`.
+4. Tinjau fitur yang ikut terbawa tetapi belum dimaksudkan untuk production, misalnya menu penjadwalan. Promosi membawa **seluruh** isi `development`.
+5. Production masih di migration `0015`, jadi backup baru dan latihan `--upgrade` wajib ([PRODUCTION_RUNBOOK bagian 13](PRODUCTION_RUNBOOK.md#13-naik-dari-8b4188e-ke-migration-0014)).
+
+**Jangan membawa `main` ke `development`** sebelum langkah 2 selesai, termasuk lewat tombol **Update branch**. Fiturnya ikut terhapus dari `development`.
+
 ### Rilis production
 
 Hanya lewat workflow **Rilis production** (`.github/workflows/deploy-production.yml`), dimulai pemilik proyek. Tidak ada push atau penggabungan yang memasang production. Workflow ini baru bisa dijalankan setelah berkasnya ada di `main`.
@@ -152,7 +169,7 @@ Bila latihannya gagal, secret lama masih ada: batalkan perubahan ini lewat Pull 
 
 **Production**, saat rilis berikutnya sudah diizinkan secara tertulis
 
-1. 🟦 Buat token tingkat akun yang terpisah (PRODUCTION_RUNBOOK bagian 3), lalu simpan sebagai `CLOUDFLARE_DEPLOY_TOKEN` di Environment `production`. Pastikan WAF sudah memakai aturan operasional dan pendaftaran tertutup, karena smoke test terakhir memeriksanya (TD-35).
+1. 🟦 Buat token tingkat akun yang terpisah (PRODUCTION_RUNBOOK bagian 3), lalu simpan sebagai `CLOUDFLARE_DEPLOY_TOKEN` di Environment `production`. Pastikan WAF sudah memakai aturan operasional dan pendaftaran Member terbuka, karena smoke test terakhir memeriksanya (TD-35).
 2. 🟩 Gabungkan ke `main`. **Sampai langkah ini, `main` masih memakai workflow lama**, yang menerima `true` juga untuk run baru.
 3. 🟦 Langsung hapus `CLOUDFLARE_API_TOKEN` di Environment `production`, sebelum memulai rilis.
 4. 🟩 Rilis lewat `pnpm release run production`. Bila token barunya salah, rilis berhenti di langkah titik pemulihan, sebelum migration.

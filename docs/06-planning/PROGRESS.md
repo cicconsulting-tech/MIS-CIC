@@ -2,13 +2,23 @@
 
 Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui saat milestone ditutup. Histori, keputusan lama, dan buktinya ada di [PROGRESS_ARCHIVE](PROGRESS_ARCHIVE.md); dibaca hanya bila dibutuhkan. Arti status ada di [GIT_WORKFLOW bagian 8](../05-development/GIT_WORKFLOW.md#8-status-pekerjaan).
 
-**Diperbarui:** 1 Januari 2027
+**Diperbarui:** 3 Januari 2027
 
 ## Fokus
 
-**Peluncuran operasional production.** Isinya di [keputusan 31 Desember 2026](EARLY_OPERATIONAL_RELEASE.md#keputusan-peluncuran-operasional-31-desember-2026). Production sekarang `654e1e2`, development `9826e9b`; rilis berikutnya menunggu izin tertulis. TD-35 sudah di `development` (#244) dan terbukti pada rilis production berikutnya.
+**Feedback stakeholder 2 Januari 2027.** Target: Sprint A dan B bisa digunakan di development, lalu satu UAT terintegrasi. Urutan penggabungan: #261 → #264 → #266 → A3, A4, A5 → Sprint C. `main` tidak dibawa ke `development`.
 
-**Migrasi akun.** Repository pindah ke `cicconsulting-tech/MIS-CIC` dan pemasangan development sesudahnya lulus. Menurut pemilik proyek, akun baru sudah memegang akses tertinggi di Cloudflare dan di kedua project Google Cloud; resource, domain, dan kredensial login tidak berubah, dan akses lama masih ada. **Sisanya:** token pemasangan tingkat akun lewat [#209](https://github.com/cicconsulting-tech/MIS-CIC/pull/209) dan [peralihan secret](../04-infrastructure/DEPLOYMENT_STRATEGY.md#peralihan-ke-secret-baru), uji login Google di kedua lingkungan, lalu pencabutan akses lama atas izin tertulis.
+| Sprint | Keadaan |
+|---|---|
+| [A Business Foundation](SPRINT_A_BUSINESS_FOUNDATION.md) | A1 di #264 dan A2 di #266 (draft), menunggu #261 digabung lebih dulu. A3, A4, dan A5 belum dimulai; isi tahap A5 menunggu Q-81 |
+| B UI/UX | #267 (administrasi) dan #268 (portal Member) Integrated, belum dicoba di development. Dianggap selesai untuk sementara |
+| [C Member, CRM, dan Proyek](FEEDBACK_IMPACT_2027_01_02.md#4-sprint) | Rencana disetujui; implementasi menunggu A1 dan A2 terintegrasi. C5 menunggu T3, T5b, dan Q-89 |
+
+Q-81, Q-83, Q-84, dan Q-87 sampai Q-91 memakai jawaban **provisional**, bukan keputusan stakeholder.
+
+**Peluncuran operasional production.** Isinya di [keputusan 31 Desember 2026](EARLY_OPERATIONAL_RELEASE.md#keputusan-peluncuran-operasional-31-desember-2026). Production sekarang `654e1e2`, development `0c49fcf`. **Sejak 2 Januari 2027 production dirilis per milestone** ([irama rilis](../04-infrastructure/DEPLOYMENT_STRATEGY.md#irama-rilis-keputusan-2-januari-2027)); berikutnya Sprint A, B, dan C tanpa penjadwalan lanjutan, dengan izin tertulis tersendiri. Persiapan rilis `baf49f9` ditutup tanpa pemasangan, dan alatnya disimpan. TD-35 sudah di `development` (#244) dan terbukti pada rilis production berikutnya.
+
+**Migrasi akun.** Repository pindah ke `cicconsulting-tech/MIS-CIC` dan pemasangan development sesudahnya lulus. Menurut pemilik proyek, akun baru sudah memegang akses tertinggi di Cloudflare dan di kedua project Google Cloud; resource, domain, dan kredensial login tidak berubah, dan akses lama masih ada. Token pemasangan tingkat akun (#209) terbukti di development, dan secret lama production di GitHub sudah dihapus. **Sisanya:** pembuktian token production pada rilis milestone, lalu pencabutan akses lama atas izin tertulis.
 
 **[Rencana pengembangan cepat](FAST_DEVELOPMENT_PLAN.md):** batch pertama dan perbaikan portalnya **Deployed** di development `9e88d5e`, **belum Verified**. Skenarionya di [UAT Portal Member](BATCH_UAT_PORTAL_MEMBER.md).
 
@@ -52,7 +62,7 @@ Empat temuan portal dari uji 29 Desember sudah diperbaiki di #196. Temuan dari t
 
 | Lingkungan | Commit | Keadaan |
 |---|---|---|
-| Development | `9826e9b` | Data uji. Migration sampai `0015`. Dipasang 1 Januari 2027 pukul 18.55 WIB, [run 53134461852](https://github.com/cicconsulting-tech/MIS-CIC/actions/runs/53134461852) percobaan 2, lulus. Jangan dijalankan ulang |
+| Development | `0c49fcf` | Data uji. Migration sampai `0016`. Dipasang 2 Januari 2027 |
 | Production | `654e1e2` | **Deployed, belum Verified, belum Released, dan bukan EOR.** Dipasang dari `main` 31 Desember 2026 pukul 10.44 WIB, [run 52895904446](https://github.com/cicconsulting-tech/MIS-CIC/actions/runs/52895904446), tanpa migration baru. Batas rilis terbatas tetap berlaku sampai 25 Januari 2027 |
 
 `DEPLOY_STAGING` dan `DEPLOY_PRODUCTION` bernilai `false`. **Pemasangan production berikutnya: NO-GO** sampai [blocker rilis](SPRINT_DASHBOARD_01.md#blocker-rilis) terpenuhi dan ada izin tertulis baru.
@@ -65,8 +75,17 @@ Empat temuan portal dari uji 29 Desember sudah diperbaiki di #196. Temuan dari t
 
 Bukti dan rincian INC-01 disimpan di luar repository.
 
+## Keamanan yang tidak menunggu rilis
+
+| Pekerjaan | Keadaan | Paling lambat |
+|---|---|---|
+| Cadangan rutin terenkripsi, mingguan (E10) | Alatnya siap dan sudah ditinjau. Cadangan terakhir 31 Desember 2026; pemulihan di komputer kedua belum dibuktikan | 7 Januari 2027 |
+| INC-01 | Sisa bukti dan jawaban di catatan privat | 25 Januari 2027, sebelum metrik D1 kedaluwarsa |
+| Token Cloudflare lama | Tidak dipakai workflow mana pun di `main`. Pencabutan menunggu izin tertulis | 25 Januari 2027 |
+| Token production tanpa masa berlaku (TD-16) | Terbuka | 25 Januari 2027 |
+
 ## Tenggat dan keputusan yang ditunggu
 
-- **25 Januari 2027:** rilis terbatas berakhir. Sebelum itu token development diganti dan token production diberi masa berlaku (TD-16).
+- **25 Januari 2027:** rilis terbatas berakhir. Bila rilis milestone belum selesai, pemilik proyek memutuskan perpanjangan atau penutupan akses sebelum tanggal ini. Sebelum itu token development diganti dan token production diberi masa berlaku (TD-16).
 - **Stakeholder:** penasihat hukum, Super Admin kedua, volume data awal, dan rancangan cadangan.
 - Pertanyaan bisnis yang terbuka: [OPEN_QUESTIONS](../00-discovery/OPEN_QUESTIONS.md). Utang teknis: [TECHNICAL_DEBT](TECHNICAL_DEBT.md).

@@ -21,6 +21,7 @@ export * from "./import";
 export * from "./list";
 export * from "./master-data";
 export * from "./me";
+export * from "./member-directory";
 export * from "./members";
 export * from "./option-import";
 export * from "./permissions";

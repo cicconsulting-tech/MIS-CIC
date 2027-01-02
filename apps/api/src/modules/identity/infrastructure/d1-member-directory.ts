@@ -28,21 +28,22 @@ const SORTS: Record<MemberSearch["sort"], string> = {
   "createdAt:desc": "m.created_at DESC, m.list_key",
 };
 
-const LIMITED_COLUMNS = `u.full_name AS name, u.phone_e164 AS phoneE164,
+/** Alias: `m` members, `u` users, `c` cities. Haknya diperiksa pemanggil. */
+export const LIMITED_COLUMNS = `u.full_name AS name, u.phone_e164 AS phoneE164,
   m.business_name AS businessName,
   (SELECT label FROM master_options WHERE id = m.business_sector_option_id) AS sector,
   c.name AS city, (SELECT name FROM provinces WHERE code = c.province_code) AS province, u.status`;
-const FULL_COLUMNS = `${LIMITED_COLUMNS}, m.id, u.version, u.email,
+export const FULL_COLUMNS = `${LIMITED_COLUMNS}, m.id, u.version, u.email,
   m.district_name AS districtName, m.business_address AS businessAddress,
   date(m.created_at / 1000, 'unixepoch', '+7 hours') AS registeredOn`;
 
-const MEMBERS = "members m JOIN users u ON u.id = m.user_id AND u.realm = 'member'";
-const LIMITED_SEARCH = [
+export const MEMBERS = "members m JOIN users u ON u.id = m.user_id AND u.realm = 'member'";
+export const LIMITED_SEARCH = [
   "u.full_name",
   "m.business_name",
   "(SELECT name FROM cities WHERE code = m.city_code)",
 ];
-const FULL_SEARCH = [...LIMITED_SEARCH, "u.email", "m.district_name"];
+export const FULL_SEARCH = [...LIMITED_SEARCH, "u.email", "m.district_name"];
 
 type View = "full" | "limited";
 type Statement = { sql: string; args: (string | number)[] };

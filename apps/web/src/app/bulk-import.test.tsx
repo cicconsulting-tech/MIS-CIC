@@ -14,7 +14,8 @@ const READS = {
   "GET /api/v1/admin/users": () => Response.json({ data: [], meta: page }),
   "GET /api/v1/regions/provinces": () => Response.json({ data: [] }),
   "GET /api/v1/members/filter-options": () => Response.json({ data: { sectors: [] } }),
-  "POST /api/v1/members/search": () => Response.json({ view: "full", data: [], meta: page }),
+  "POST /api/v1/member-directory/search": () =>
+    Response.json({ view: "full", data: [], meta: page }),
 };
 const CLIENT_HEADER =
   "nama_usaha,nama_pemilik,wa_pemilik,jabatan_pemilik,kode_bidang_usaha,kode_kepemilikan,kode_bentuk_usaha,kode_lama_usaha,kode_kota,jumlah_karyawan,jumlah_cabang,kode_sumber,tahap_asal,wa_sama_disetujui";

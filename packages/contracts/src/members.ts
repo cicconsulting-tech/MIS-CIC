@@ -173,7 +173,7 @@ export const memberSearchSchema = listQuerySchema.extend({
 });
 export type MemberSearch = z.infer<typeof memberSearchSchema>;
 
-const limitedMemberSchema = z.strictObject({
+export const limitedMemberSchema = z.strictObject({
   name: z.string(),
   phoneE164: z.string().nullable(),
   businessName: z.string().nullable(),
@@ -183,7 +183,7 @@ const limitedMemberSchema = z.strictObject({
   status: z.enum(["active", "disabled"]),
 });
 export type LimitedMember = z.infer<typeof limitedMemberSchema>;
-const fullMemberSchema = limitedMemberSchema.extend({
+export const fullMemberSchema = limitedMemberSchema.extend({
   id: z.string(),
   version: z.number().int().positive(),
   email: z.string(),

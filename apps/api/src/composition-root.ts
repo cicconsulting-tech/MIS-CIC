@@ -42,6 +42,7 @@ import {
   createListRequestPrograms,
   createSearchConsultationRequests,
 } from "./modules/clients/application/list-consultation-requests";
+import { createSearchMemberDirectory } from "./modules/clients/application/member-directory";
 import {
   createGetClient,
   createListClientFormOptions,
@@ -59,6 +60,7 @@ import { D1ConsultationRequestList } from "./modules/clients/infrastructure/d1-c
 import { D1ConsultationRequests } from "./modules/clients/infrastructure/d1-consultation-requests";
 import { D1CrmBoard } from "./modules/clients/infrastructure/d1-crm-board";
 import { D1CrmSettings } from "./modules/clients/infrastructure/d1-crm-settings";
+import { D1MemberDirectoryReader } from "./modules/clients/infrastructure/d1-member-directory-reader";
 import { requestEntryId } from "./modules/clients/infrastructure/request-entry-id";
 import type { ClientImportServices } from "./modules/clients/presentation/client-import.routes";
 import type { ClientServices } from "./modules/clients/presentation/clients.routes";
@@ -304,6 +306,9 @@ export function accountImportServices(env: Env): AccountImportServices {
     }),
   };
 }
+
+export const searchMemberDirectory = (env: Env) =>
+  createSearchMemberDirectory({ directory: new D1MemberDirectoryReader(env.DB) });
 
 export function memberServices(env: Env): MemberServices {
   const members = new D1MemberDirectory(env.DB);

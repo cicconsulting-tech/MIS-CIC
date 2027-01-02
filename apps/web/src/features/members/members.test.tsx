@@ -26,9 +26,14 @@ const full = {
   registeredOn: "2026-12-28",
 };
 const EMPTY = { phoneE164: null, businessName: null, sector: null, city: null, province: null };
-const page = (view: "full" | "limited", data: object[]) =>
+const rows = (view: "full" | "limited", data: object[]) =>
   Response.json({ view, data, meta: { page: 1, pageSize: 25, total: data.length } });
-const SEARCH = "/api/v1/members/search";
+const page = (view: "full" | "limited", members: object[]) =>
+  rows(
+    view,
+    members.map((member) => ({ member, client: null, hasSamePhone: false })),
+  );
+const SEARCH = "/api/v1/member-directory/search";
 const SETTINGS = "/app/member/pendaftaran";
 const open = (permissions: string[], replies: Replies, path = "/app/member") => {
   const client = createQueryClient();
@@ -342,6 +347,99 @@ describe("Tim Pusat", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/baru saja berubah/);
     await waitFor(() => expect(calls(SEARCH).length).toBeGreaterThan(before));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("Member dan klien", () => {
+  const client = {
+    id: "k1",
+    code: "CIC-C-0001",
+    businessName: "Katering Citra",
+    ownerName: "Citra Contoh",
+    ownerPhoneE164: "+6281200000009",
+    sector: null,
+    city: "Kota Bandung",
+    province: "Jawa Barat",
+    pic: null,
+    stage: { key: "lead_in", label: "Lead masuk" },
+    archivedAt: null,
+  };
+  const STAGES = {
+    "GET /api/v1/clients/filter-options": () =>
+      Response.json({
+        data: {
+          stages: [{ id: "lead_in", label: "Lead masuk" }],
+          sectors: [],
+          sources: [],
+          pics: [],
+        },
+      }),
+  };
+  const mixed = (view: "full" | "limited", member: object) =>
+    rows(view, [
+      { member, client: { ...client, id: "k2", code: "CIC-C-0002" }, hasSamePhone: false },
+      { member: null, client, hasSamePhone: true },
+    ]);
+
+  it("klien tanpa akun tampil di daftar yang sama, bertautan ke rinciannya, tanpa tindakan akun", async () => {
+    open([...MANAGER, "clients.read"], {
+      ...STAGES,
+      [`POST ${SEARCH}`]: () => mixed("full", full),
+    });
+    const row = (await screen.findByText("Citra Contoh")).closest("tr") as HTMLElement;
+    for (const text of ["Katering Citra", "Lead masuk", "Belum punya akun", "+6281200000009"])
+      expect(within(row).getByText(text)).toBeTruthy();
+    expect(within(row).getByText("Nomor WA sama dengan data lain")).toBeTruthy();
+    expect(within(row).getByRole("link", { name: "CIC-C-0001" }).getAttribute("href")).toBe(
+      "/app/klien/k1",
+    );
+    expect(within(row).queryByRole("button")).toBeNull();
+    const own = screen.getByText(full.name).closest("tr") as HTMLElement;
+    expect(within(own).getByRole("link", { name: "CIC-C-0002" })).toBeTruthy();
+    expect(within(own).getByRole("button", { name: `Nonaktifkan ${full.name}` })).toBeTruthy();
+  });
+
+  it("menyaring menurut jenis, tahap, dan arsip", async () => {
+    const user = userEvent.setup();
+    open([...MANAGER, "clients.read"], {
+      ...STAGES,
+      [`POST ${SEARCH}`]: () => mixed("full", full),
+    });
+    await screen.findByText("Citra Contoh");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Tampilkan" }), "client");
+    await screen.findByRole("option", { name: "Lead masuk" });
+    await user.selectOptions(screen.getByRole("combobox", { name: "Tahap klien" }), "lead_in");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Arsip" }), "archived");
+    await waitFor(() =>
+      expect(lastSearch()).toMatchObject({ kind: "client", stage: "lead_in", archive: "archived" }),
+    );
+  });
+
+  it("Marketing melihat klien di daftar yang sama, tanpa kolom khusus Tim Pusat", async () => {
+    open([...MARKETING, "clients.read"], {
+      ...STAGES,
+      [`POST ${SEARCH}`]: () => mixed("limited", base),
+    });
+    const table = await screen.findByRole("table", { name: "Daftar member" });
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((cell) => cell.textContent),
+    ).toEqual(["Nama", "Klien", "Status", "WA", "Usaha", "Jenis bisnis", "Kota", "Provinsi"]);
+    expect(within(table).getByText("Citra Contoh")).toBeTruthy();
+  });
+
+  it("tanpa izin klien: saringan di alamat diabaikan dan pilihannya tidak ada", async () => {
+    open(
+      MANAGER,
+      { [`POST ${SEARCH}`]: () => page("full", [full]) },
+      "/app/member?kind=client&stage=lead_in&archive=archived",
+    );
+    await screen.findByText(full.name);
+    expect(lastSearch()).toMatchObject({ kind: "all", stage: "", archive: "active" });
+    for (const name of ["Tampilkan", "Tahap klien", "Arsip"])
+      expect(screen.queryByRole("combobox", { name })).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "Klien" })).toBeNull();
   });
 });
 

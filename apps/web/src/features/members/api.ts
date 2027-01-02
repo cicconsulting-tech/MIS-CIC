@@ -1,13 +1,15 @@
 import {
   type ChangeRegistrationPolicy,
   changeRegistrationPolicyResponseSchema,
+  clientFilterOptionsResponseSchema,
   type FullMember,
   type LimitedMember,
   type ManualMemberInput,
+  type MemberDirectoryRow,
   type MemberImportRow,
+  memberDirectoryPageSchema,
   memberFilterOptionsResponseSchema,
   memberImportResponseSchema,
-  memberPageSchema,
   memberVersionResponseSchema,
   type Page,
   registerMemberResponseSchema,
@@ -26,11 +28,14 @@ import {
 const LIST = ["members", "list"];
 const POLICY = ["members", "registration-policy"];
 
-/** `id` pada `limited` hanya nomor baris di layar; server tidak mengirim pengenal apa pun. */
-export type MemberRow =
-  ({ view: "full" } & FullMember) | ({ view: "limited"; id: string } & LimitedMember);
+/** Satu orang atau usaha. `member` null bila belum punya akun, `client` null bila belum ada datanya. */
+export type MemberRow = Pick<MemberDirectoryRow, "client" | "hasSamePhone"> & {
+  /** Hanya pengenal baris di layar: pada `limited` server tidak mengirim pengenal member. */
+  id: string;
+  member: ({ view: "full" } & FullMember) | ({ view: "limited" } & LimitedMember) | null;
+};
 
-/** `search` sama bentuknya dengan `memberSearchSchema`, sebagai teks seperti di alamat. */
+/** `search` sama bentuknya dengan `memberDirectorySearchSchema`, sebagai teks seperti di alamat. */
 export function useMembers(search: Record<string, string>) {
   const authorization = useAuthorizationKey();
   const read = usePrivateRead();
@@ -39,17 +44,24 @@ export function useMembers(search: Record<string, string>) {
     queryKey: [...LIST, authorization, search],
     queryFn: ({ queryKey, signal }) =>
       read(queryKey, (headers) =>
-        apiSearch("/members/search", search, memberPageSchema, { headers, signal }),
+        apiSearch("/member-directory/search", search, memberDirectoryPageSchema, {
+          headers,
+          signal,
+        }),
       ),
     select: (page): Page<MemberRow> => ({
       meta: page.meta,
       data:
         page.view === "full"
-          ? page.data.map((member) => ({ view: "full", ...member }))
-          : page.data.map((member, index) => ({
-              view: "limited",
-              id: `baris-${page.meta.page}-${index}`,
-              ...member,
+          ? page.data.map(({ member, ...row }, index) => ({
+              ...row,
+              id: member?.id ?? row.client?.id ?? `baris-${index}`,
+              member: member && { view: "full", ...member },
+            }))
+          : page.data.map(({ member, ...row }, index) => ({
+              ...row,
+              id: row.client?.id ?? `baris-${page.meta.page}-${index}`,
+              member: member && { view: "limited", ...member },
             })),
     }),
     // Halaman sebelumnya tetap tampil selagi memuat, kecuali milik akun atau izin lain.
@@ -72,6 +84,23 @@ export function useMemberSectors() {
       ),
     select: (response) => response.data.sectors,
     enabled: authorization !== null,
+  });
+}
+
+/** Hanya untuk yang boleh melihat klien. */
+export function useStageOptions(isEnabled: boolean) {
+  const authorization = useAuthorizationKey();
+  const read = usePrivateRead();
+  return useQuery({
+    ...PRIVATE_DATA,
+    staleTime: 5 * 60_000,
+    queryKey: ["members", "stage-options", authorization],
+    queryFn: ({ queryKey, signal }) =>
+      read(queryKey, (headers) =>
+        apiGet("/clients/filter-options", clientFilterOptionsResponseSchema, { headers, signal }),
+      ),
+    select: (response) => response.data.stages,
+    enabled: authorization !== null && isEnabled,
   });
 }
 

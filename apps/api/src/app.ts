@@ -23,6 +23,7 @@ import {
   registrationServices,
   resolveActor,
   schedulingSetupServices,
+  searchMemberDirectory,
   systemServices,
 } from "./composition-root";
 import type { Actor, SessionActor } from "./kernel/actor";
@@ -34,6 +35,7 @@ import {
   createConsultationRequestRoutes,
 } from "./modules/clients/presentation/consultation-requests.routes";
 import { createCrmRoutes } from "./modules/clients/presentation/crm.routes";
+import { createMemberDirectoryRoutes } from "./modules/clients/presentation/member-directory.routes";
 import { createConsultantRoutes } from "./modules/consultants/presentation/consultants.routes";
 import { createConsultantImportRoutes } from "./modules/consultants/presentation/import.routes";
 import { createOwnProfileRoutes } from "./modules/consultants/presentation/own-profile.routes";
@@ -101,6 +103,7 @@ export function createApp(options: Options = {}): Hono<HttpEnv> {
   app.route("/api/v1/portal", createMemberProfileRoutes(memberProfileServices));
   app.route("/api/v1/portal", createConsultationRequestRoutes(consultationRequestServices));
   app.route("/api/v1/members", createMemberRoutes(memberServices, registration));
+  app.route("/api/v1/member-directory", createMemberDirectoryRoutes(searchMemberDirectory));
   app.route("/api/v1/admin", createMasterDataRoutes(masterDataServices));
   app.route("/api/v1/admin", createAuditRoutes(auditServices));
   app.route("/api/v1/regions", createRegionRoutes(regionServices));

@@ -1,4 +1,4 @@
-import type { OwnRequests, PortalStep, RequestStatus } from "@cic/contracts";
+import type { OwnRequests, PortalStep } from "@cic/contracts";
 import { CheckCircle2, ClipboardList, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -7,6 +7,7 @@ import { Button } from "@/components/atoms/Button";
 import { EmptyState } from "@/components/molecules/EmptyState";
 import { ErrorNotice } from "@/components/molecules/ErrorNotice";
 import { PageHeader } from "@/components/molecules/PageHeader";
+import { requestStatuses } from "@/lib/request-status";
 import { useAuthorizationKey } from "@/session/private-data";
 import { ConsultationForm } from "./ConsultationForm";
 import { useMemberProfile } from "./member-profile-api";
@@ -23,22 +24,6 @@ const stages: Record<PortalStep, string> = {
   extended_engagement: "Pendampingan lanjutan",
   completed: "Selesai",
 };
-
-const statuses: Record<RequestStatus, string> = {
-  submitted: "Terkirim",
-  in_review: "Dalam peninjauan",
-  scheduled: "Terjadwal",
-  closed: "Selesai",
-  cancelled: "Dibatalkan",
-};
-
-const statusTones = {
-  submitted: "info",
-  in_review: "attention",
-  scheduled: "info",
-  closed: "success",
-  cancelled: "neutral",
-} as const;
 
 const date = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" });
 
@@ -153,8 +138,8 @@ function RequestHistory({ data }: { data: OwnRequests }) {
             >
               <h3 className="wrap-anywhere font-semibold">{request.programName}</h3>
               <div>
-                <StatusBadge tone={statusTones[request.status]}>
-                  {statuses[request.status]}
+                <StatusBadge tone={requestStatuses[request.status].tone}>
+                  {requestStatuses[request.status].label}
                 </StatusBadge>
               </div>
               <time className="text-sm text-ink-soft" dateTime={request.createdAt}>

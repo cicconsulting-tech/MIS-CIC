@@ -6,6 +6,7 @@ import {
   History,
   House,
   IdCard,
+  Inbox,
   ListChecks,
   type LucideIcon,
   Milestone,
@@ -27,6 +28,8 @@ export type NavigationItem = {
   permission?: Permission;
   /** Bila diisi, izinnya harus dimiliki dengan cakupan ini. Lihat `useCan`. */
   scope?: Scope;
+  /** Izin kedua yang juga wajib, dengan cakupan yang sama. */
+  also?: Permission;
 };
 
 /** Menu ditambahkan bersama fiturnya, supaya tidak ada menu yang mengarah ke halaman kosong. */
@@ -55,6 +58,15 @@ export const navigation: NavigationItem[] = [
     icon: SquareKanban,
     permission: "clients.read",
     scope: "all",
+  },
+  {
+    to: "/app/pengajuan",
+    group: "Operasional",
+    label: "Pengajuan",
+    icon: Inbox,
+    permission: "consultation-requests.read",
+    scope: "all",
+    also: "clients.read",
   },
   {
     to: "/app/proyek",
@@ -133,7 +145,10 @@ export const findCurrent = (items: readonly NavigationItem[], pathname: string) 
  */
 export function useNavigation(): NavigationItem[] {
   const can = useCan();
-  return navigation.filter(({ permission, scope }) => !permission || can(permission, scope));
+  return navigation.filter(
+    ({ permission, scope, also }) =>
+      (!permission || can(permission, scope)) && (!also || can(also, scope)),
+  );
 }
 
 /** Bilah bawah di HP memuat empat menu. Bila lebih, sisanya dibuka lewat tombol Lainnya. */

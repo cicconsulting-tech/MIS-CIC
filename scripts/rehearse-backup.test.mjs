@@ -70,7 +70,7 @@ for (const amount of [9, 10])
     assert.deepEqual(result.problems, []);
     assert.deepEqual(
       [result.applied, result.total, result.triggers, result.superAdmins],
-      [amount, 15, 54, 1],
+      [amount, 16, 54, 1],
     );
     const table = (name) => result.tables.find(({ tabel }) => tabel === name);
     assert.deepEqual(table("users"), { tabel: "users", sebelum: 2, sesudah: 2, hilang: 0 });

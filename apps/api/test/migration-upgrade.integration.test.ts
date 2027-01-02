@@ -2,7 +2,7 @@ import { applyD1Migrations } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { beforeEach, expect, it } from "vitest";
 
-// Database seperti production sekarang (0010) dinaikkan ke 0015 di D1, bukan dipasang dari nol.
+// Database seperti production sekarang (0010) dinaikkan ke yang terakhir di D1, bukan dipasang dari nol.
 const db = env.UPGRADE_DB;
 const production = env.TEST_MIGRATIONS.slice(0, 10);
 const rowsOf = async (sql: string) =>
@@ -62,7 +62,7 @@ beforeEach(async () => {
   ]);
 });
 
-it("0011 sampai 0015 mempertahankan semua baris, sesi, tautan Google, dan Super Admin", async () => {
+it("0011 sampai yang terakhir mempertahankan semua baris, sesi, tautan Google, dan Super Admin", async () => {
   const columns: Record<string, string> = {};
   for (const { type, name } of await rowsOf(OBJECTS)) {
     if (type !== "table") continue;

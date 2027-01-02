@@ -17,8 +17,10 @@ import {
   memberServices,
   myAvailabilityServices,
   ownProfileServices,
+  programServices,
   projectServices,
   publicConsultantServices,
+  publicServiceServices,
   regionServices,
   registrationServices,
   resolveActor,
@@ -49,6 +51,10 @@ import {
 import { createMemberRoutes } from "./modules/identity/presentation/members.routes";
 import { createMasterDataRoutes } from "./modules/master-data/presentation/master-data.routes";
 import { createRegionRoutes } from "./modules/master-data/presentation/regions.routes";
+import {
+  createProgramRoutes,
+  createPublicServiceRoutes,
+} from "./modules/programs/presentation/programs.routes";
 import { createProjectRoutes } from "./modules/projects/presentation/projects.routes";
 import { createDashboardRoutes } from "./modules/reporting/presentation/dashboard.routes";
 import { createMyAvailabilityRoutes } from "./modules/scheduling/presentation/my-availability.routes";
@@ -82,6 +88,7 @@ export function createApp(options: Options = {}): Hono<HttpEnv> {
   app.route("/auth", createAuthRoutes(options.authServices ?? authServices, registration));
   app.route("/api/v1/public", createRegistrationRoutes(registration));
   app.route("/api/v1/public", createPublicConsultantRoutes(publicConsultantServices));
+  app.route("/api/v1/public", createPublicServiceRoutes(publicServiceServices));
 
   // Butuh login: semua route di bawah ini.
   const testResolver = options.resolveActor;
@@ -102,6 +109,7 @@ export function createApp(options: Options = {}): Hono<HttpEnv> {
   app.route("/api/v1/portal", createConsultationRequestRoutes(consultationRequestServices));
   app.route("/api/v1/members", createMemberRoutes(memberServices, registration));
   app.route("/api/v1/admin", createMasterDataRoutes(masterDataServices));
+  app.route("/api/v1/programs", createProgramRoutes(programServices));
   app.route("/api/v1/admin", createAuditRoutes(auditServices));
   app.route("/api/v1/regions", createRegionRoutes(regionServices));
   app.route("/api/v1/clients", createClientRoutes(clientServices));

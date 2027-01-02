@@ -1,5 +1,5 @@
 import type { SchedulingSettings, SchedulingSetup } from "@cic/contracts";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { Actor } from "../../../kernel/actor";
 import { auditLog } from "../../../platform/database/audit-log";
@@ -58,22 +58,21 @@ export class D1SchedulingSetup implements SchedulingSetupRepository {
   }
 
   async insertShift(
-    { id, name, startMinute, endMinute, weekdays, at }: NewShift,
+    { id, name, startMinute, endMinute, weekdays, at, limit }: NewShift,
     actor: Actor,
   ): Promise<void> {
     await new D1UnitOfWork(this.db)
-      .add(
-        this.#orm.insert(shifts).values({
-          id,
-          name,
-          startMinute,
-          endMinute,
-          weekdayMask: weekdayMaskOf(weekdays),
-          isActive: true,
-          sortOrder: sql<number>`(SELECT COALESCE(MAX(sort_order), 0) + 1 FROM consultation_shifts)`,
-          updatedAt: at,
-          version: 1,
-        }),
+      // Urutan terakhir dan batas jumlah dihitung di perintah ini juga, supaya tidak balapan. Bila
+      // batasnya tercapai, penjaganya membatalkan seluruh batch.
+      .addVersioned(
+        this.db
+          .prepare(
+            `INSERT INTO consultation_shifts (id, name, start_minute, end_minute, weekday_mask,
+               is_active, sort_order, updated_at, version)
+             SELECT ?1, ?2, ?3, ?4, ?5, 1, COALESCE(MAX(sort_order), 0) + 1, ?6, 1
+             FROM consultation_shifts HAVING COUNT(*) < ?7`,
+          )
+          .bind(id, name, startMinute, endMinute, weekdayMaskOf(weekdays), at, limit),
       )
       .add(
         auditLog(this.db, {

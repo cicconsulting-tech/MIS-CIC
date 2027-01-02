@@ -50,7 +50,7 @@ export interface AvailabilityRepository {
   ): Promise<void>;
 }
 
-export type NewShift = CreateShift & { id: string; at: number };
+export type NewShift = CreateShift & { id: string; at: number; limit: number };
 export type ShiftChange = Pick<ConsultationShift, "id" | "name" | "weekdays" | "isActive"> & {
   expectedVersion: number;
   at: number;
@@ -60,6 +60,10 @@ export interface SchedulingSetupRepository {
   read(): Promise<SchedulingSetup>;
   /** Gagal dengan StaleVersionError bila setelannya sudah diubah orang lain. */
   updateSettings(change: SchedulingSettings & { at: number }, actor: Actor): Promise<void>;
+  /**
+   * Batas jumlah diperiksa di perintah tulisnya. Gagal dengan StaleVersionError, tanpa menyimpan apa
+   * pun, bila sudah tercapai.
+   */
   insertShift(shift: NewShift, actor: Actor): Promise<void>;
   /** Gagal dengan StaleVersionError bila shift-nya sudah diubah orang lain. */
   updateShift(change: ShiftChange, actor: Actor): Promise<void>;

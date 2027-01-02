@@ -4,6 +4,7 @@ import {
   shiftResponseSchema,
 } from "@cic/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
+import { MAX_SHIFTS } from "../src/modules/scheduling/application/setup";
 import { customRole, errorOf, prepareClients, ROLES, type Role, request } from "./client-api";
 import { sql } from "./client-fixtures";
 
@@ -123,6 +124,33 @@ describe("shift", () => {
       isActive: true,
     });
     expect(missing.status).toBe(404);
+  });
+
+  it("dua penambahan bersamaan saat sudah ada 49 shift: satu tersimpan", async () => {
+    await sql(
+      `WITH RECURSIVE n(i) AS (SELECT 1 + (SELECT COUNT(*) FROM consultation_shifts) UNION ALL
+         SELECT i + 1 FROM n WHERE i < ?)
+       INSERT INTO consultation_shifts (id, name, start_minute, end_minute, is_active, sort_order)
+       SELECT 'isi-' || i, 'Isi ' || i, 420, 540, i % 2, 100 + i FROM n`,
+      MAX_SHIFTS - 1,
+    ).run();
+    expect((await setup()).shifts).toHaveLength(MAX_SHIFTS - 1);
+    const audits = () =>
+      sql("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'shift.created'").first<number>("n");
+    const before = (await audits()) ?? 0;
+
+    const responses = await Promise.all(
+      ["Shift satu", "Shift dua"].map((name) =>
+        request(ADMIN, "POST", SHIFTS, { ...evening, name }),
+      ),
+    );
+    expect(responses.map(({ status }) => status).sort()).toEqual([201, 422]);
+    const rejected = responses.find(({ status }) => status === 422) as Response;
+    expect((await errorOf(rejected)).code).toBe("BUSINESS_RULE");
+    expect((await setup()).shifts).toHaveLength(MAX_SHIFTS);
+    // Yang ditolak juga tidak meninggalkan catatan audit.
+    expect(await audits()).toBe(before + 1);
+    await sql("DELETE FROM consultation_shifts WHERE id LIKE 'isi-%'").run();
   });
 });
 

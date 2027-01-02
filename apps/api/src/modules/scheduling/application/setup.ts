@@ -42,13 +42,21 @@ export function createUpdateSchedulingSettings({ setup, now }: Dependencies) {
 export function createCreateShift({ setup, now, newId }: Dependencies & { newId: () => string }) {
   return async (actor: Actor, input: CreateShift): Promise<ConsultationShift> => {
     assertManages(actor);
-    const { shifts } = await setup.read();
-    if (shifts.length >= MAX_SHIFTS)
-      throw new BusinessRuleError(
-        `Paling banyak ${MAX_SHIFTS} shift. Aktifkan lagi shift yang sudah ada.`,
-      );
+    const checkLimit = async () => {
+      if ((await setup.read()).shifts.length >= MAX_SHIFTS)
+        throw new BusinessRuleError(
+          `Paling banyak ${MAX_SHIFTS} shift. Aktifkan lagi shift yang sudah ada.`,
+        );
+    };
+    await checkLimit();
     const id = newId();
-    await setup.insertShift({ ...input, id, at: now() }, actor);
+    try {
+      await setup.insertShift({ ...input, id, at: now(), limit: MAX_SHIFTS }, actor);
+    } catch (error) {
+      // Tempat terakhir terisi sesudah diperiksa: pemeriksaan ulang menyebut alasan yang tepat.
+      if (error instanceof StaleVersionError) await checkLimit();
+      throw error;
+    }
     return { ...input, id, isActive: true, version: 1 };
   };
 }

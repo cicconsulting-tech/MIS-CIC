@@ -285,6 +285,7 @@ Berlaku untuk pemasangan pertama yang memuat `0011`–`0014`. Bagian ini **bukan
 
    Catat SHA-256 itu di pengelola kata sandi, dan pakai nilai yang tercatat pada pemeriksaan berikutnya.
 4. **LULUS** berarti backup bisa dimuat, skemanya sama dengan migration kita, dan tidak ada baris lama yang hilang atau berubah. **BERHENTI** atau **TIDAK COCOK** berarti rilis tidak dilanjutkan.
+   Akun Member yang dibuat alur resmi diterima dan hanya dihitung. Yang menghentikan latihan: pendaftaran masih terbuka, Member aktif tanpa persetujuan yang berlaku atau tanpa tautan Google, persetujuan dengan teks yang tidak berlaku di production, dan akun yang tidak lengkap.
 5. Kirim hanya baris terakhirnya. Jangan membuka, menyalin, atau mengunggah berkasnya.
 
 **Yang tidak dibuktikan:** pemulihan di Cloudflare, dan salinan di luar komputer ini. Berkas terenkripsi Windows hanya bisa dibuka akun Windows yang sama; bila komputernya rusak, backup ini ikut hilang.

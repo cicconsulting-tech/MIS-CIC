@@ -11,6 +11,7 @@ import {
   loadBackup,
   MIGRATIONS,
   openDatabase,
+  PRODUCTION_CONSENTS,
   rehearse,
 } from "./rehearse-backup.mjs";
 
@@ -35,6 +36,32 @@ function database(amount = 10) {
   db.exec(user("admin", "role-super-admin") + user("qa", "role-qa", "disabled"));
   return db;
 }
+/** Satu akun Member, menurut keadaan yang dihasilkan alur resmi. */
+const member = (
+  id,
+  { status = "active", sub = `g-${id}`, reason = null, consent = "pilot-1", withdrawn = null } = {},
+) => `
+  INSERT INTO users (id, realm, email, email_normalized, google_sub, full_name, status, disabled_reason, created_at, updated_at)
+    VALUES ('${id}', 'member', '${id}@contoh.test', '${id}@contoh.test', ${sub ? `'${sub}'` : "NULL"},
+      'Nama Rahasia ${id}', '${status}', ${reason ? `'${reason}'` : "NULL"}, 1, 1);
+  INSERT INTO user_roles (user_id, role_id, granted_at) VALUES ('${id}', 'role-member', 1);
+  INSERT INTO members (id, user_id, created_at, updated_at) VALUES ('profil-${id}', '${id}', 1, 1);
+  ${
+    consent
+      ? `INSERT INTO consent_records (id, user_id, purpose, policy_version, granted_at, withdrawn_at)
+    VALUES ('setuju-${id}', '${id}', 'service_processing', '${consent}', 1, ${withdrawn});`
+      : ""
+  }`;
+const PENDING = "persetujuan-member-belum-ada";
+/** Semua keadaan yang sah: mendaftar, menunggu, dinonaktifkan, ditarik, dan dihapus. */
+const LEGITIMATE = [
+  member("daftar"),
+  member("menunggu", { status: "disabled", sub: null, reason: PENDING, consent: null }),
+  member("dinonaktifkan", { status: "disabled" }),
+  member("ditarik", { status: "disabled", sub: null, reason: PENDING, withdrawn: 2 }),
+  member("dihapus", { status: "disabled", sub: null, reason: "erased", withdrawn: 2 }),
+].join("");
+
 /** Bentuknya seperti `wrangler d1 export`: tabel dan isinya, lalu index dan trigger. */
 function dump(db) {
   const objects = db
@@ -64,7 +91,7 @@ const problemsAfter = (change, amount) => {
   return rehearse(db).problems.join("\n");
 };
 
-for (const amount of [9, 10])
+for (const amount of [9, 10, 15])
   test(`backup pada migration ${amount} dimuat dan dinaikkan tanpa mengubah data lama`, () => {
     const result = rehearse(loadBackup(dump(database(amount))));
     assert.deepEqual(result.problems, []);
@@ -75,7 +102,76 @@ for (const amount of [9, 10])
     const table = (name) => result.tables.find(({ tabel }) => tabel === name);
     assert.deepEqual(table("users"), { tabel: "users", sebelum: 2, sesudah: 2, hilang: 0 });
     assert.deepEqual(table("sessions"), { tabel: "sessions", sebelum: 2, sesudah: 2, hilang: 0 });
-    assert.deepEqual([table("roles").sebelum, table("roles").sesudah], [6, 7]);
+    assert.deepEqual([table("roles").sebelum, table("roles").sesudah], [amount < 11 ? 6 : 7, 7]);
+  });
+
+test("akun Member yang sah lulus, dihitung, dan tidak berubah", () => {
+  const db = database(15);
+  db.exec(LEGITIMATE);
+  const result = rehearse(loadBackup(dump(db)));
+  assert.deepEqual(result.problems, []);
+  assert.deepEqual(result.members, { active: 1, disabled: 4 });
+  const members = result.tables.find(({ tabel }) => tabel === "members");
+  assert.deepEqual(members, { tabel: "members", sebelum: 5, sesudah: 5, hilang: 0 });
+});
+
+test("teks persetujuan production sama dengan kontrak aplikasi", () => {
+  const source = readFileSync(
+    new URL("../packages/contracts/src/members.ts", import.meta.url),
+    "utf8",
+  );
+  const list = source.slice(source.indexOf("export const memberConsentTexts"));
+  const versions = [...list.slice(0, list.indexOf("\n];")).matchAll(/^ {4}version: "([^"]+)"/gm)];
+  assert.deepEqual(
+    versions.map(([, version]) => version),
+    PRODUCTION_CONSENTS,
+  );
+});
+
+/** Masing-masing ditambahkan di samping Member yang sah, dan hanya pelanggarannya yang dilaporkan. */
+const violations = {
+  "aktif tanpa persetujuan": [
+    member("x", { consent: null }),
+    "1 Member aktif tanpa persetujuan yang berlaku",
+  ],
+  "aktif sesudah persetujuannya ditarik": [
+    member("x", { withdrawn: 2 }),
+    "1 Member aktif tanpa persetujuan yang berlaku",
+  ],
+  "aktif tanpa tautan Google": [member("x", { sub: null }), "1 Member aktif tanpa tautan Google"],
+  "persetujuan teks uji development": [
+    member("x", { consent: "uji-development-1" }),
+    "1 persetujuan dengan teks yang tidak berlaku di production",
+  ],
+  "tanpa profil": [
+    `${member("x")} DELETE FROM members WHERE user_id = 'x';`,
+    "1 akun Member tanpa profil atau tanpa peran Member",
+  ],
+  "tanpa peran": [
+    `${member("x")} DELETE FROM user_roles WHERE user_id = 'x';`,
+    "1 akun Member tanpa profil atau tanpa peran Member",
+  ],
+  "profil milik akun internal": [
+    "INSERT INTO members (id, user_id, created_at, updated_at) VALUES ('p', 'qa', 1, 1);",
+    "1 profil Member milik akun internal",
+  ],
+  "nonaktif tanpa alasan yang dikenal": [
+    member("x", { status: "disabled", sub: null, consent: null }),
+    "1 Member nonaktif tanpa tautan Google dan tanpa alasan yang dikenal",
+  ],
+  "menunggu persetujuan padahal sudah ada": [
+    member("x", { status: "disabled", sub: null, reason: PENDING }),
+    "1 Member menunggu persetujuan, padahal persetujuannya berlaku",
+  ],
+  "pendaftaran masih terbuka": [
+    "UPDATE member_registration SET is_open = 1, consent_version = 'pilot-1' WHERE id = 1;",
+    "pendaftaran Member terbuka",
+  ],
+};
+for (const [name, [change, problem]] of Object.entries(violations))
+  test(`Member tidak lulus: ${name}`, () => {
+    const problems = problemsAfter(LEGITIMATE + change, 15).split("\n");
+    assert.deepEqual(problems, [`Sebelum: ${problem}`, `Sesudah: ${problem}`]);
   });
 
 const mismatches = {
@@ -89,10 +185,10 @@ const mismatches = {
     "UPDATE users SET status = 'disabled' WHERE id = 'admin'",
     /tidak ada Super Admin aktif/,
   ],
-  "akun Member sudah ada": [
+  "akun Member sebelum fiturnya terpasang": [
     `INSERT INTO users (id, realm, email, email_normalized, full_name, status, created_at, updated_at)
      VALUES ('m', 'member', 'm@contoh.test', 'm@contoh.test', 'M', 'active', 1, 1)`,
-    /sudah ada akun Member/,
+    /sudah ada akun Member sebelum fiturnya terpasang/,
   ],
   "foreign key rusak": [
     "PRAGMA foreign_keys = OFF; DELETE FROM users WHERE id = 'qa'; PRAGMA foreign_keys = ON",

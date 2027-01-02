@@ -157,6 +157,55 @@ function lostRows(before, after) {
 const SUPER_ADMINS = `SELECT COUNT(*) FROM user_roles ur JOIN users u ON u.id = ur.user_id
   WHERE ur.role_id = 'role-super-admin' AND u.status = 'active' AND u.realm = 'internal'`;
 
+/** Teks persetujuan yang berlaku di production. Dicocokkan test dengan `memberConsentTexts`. */
+export const PRODUCTION_CONSENTS = ["pilot-1"];
+/** Migration yang membawa peran, persetujuan, dan sakelar pendaftaran Member. */
+const MEMBERS_FROM = 11;
+
+const CONSENT = `SELECT 1 FROM consent_records c WHERE c.user_id = u.id
+  AND c.purpose = 'service_processing' AND c.withdrawn_at IS NULL`;
+/**
+ * Akun Member yang tidak mungkin dihasilkan alur resmi: mendaftar sendiri, ditambah atau diimpor
+ * pengelola, dinonaktifkan, persetujuannya ditarik, atau datanya dihapus. Satu kueri menghitung satu
+ * pelanggaran. Aturannya sama dengan modul identity di apps/api.
+ */
+const MEMBER_RULES = {
+  "akun Member tanpa profil atau tanpa peran Member": `SELECT COUNT(*) FROM users u
+    WHERE u.realm = 'member' AND (NOT EXISTS (SELECT 1 FROM members m WHERE m.user_id = u.id)
+      OR NOT EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role_id = 'role-member'))`,
+  "profil Member milik akun internal": `SELECT COUNT(*) FROM members m
+    JOIN users u ON u.id = m.user_id WHERE u.realm <> 'member'`,
+  "Member aktif tanpa tautan Google": `SELECT COUNT(*) FROM users u
+    WHERE u.realm = 'member' AND u.status = 'active' AND u.google_sub IS NULL`,
+  "Member aktif tanpa persetujuan yang berlaku": `SELECT COUNT(*) FROM users u
+    WHERE u.realm = 'member' AND u.status = 'active' AND NOT EXISTS (${CONSENT})`,
+  "persetujuan dengan teks yang tidak berlaku di production": `SELECT COUNT(*) FROM consent_records
+    WHERE purpose = 'service_processing'
+      AND policy_version NOT IN (${PRODUCTION_CONSENTS.map((version) => `'${version}'`).join(", ")})`,
+  // Yang belum menyetujui dan yang sudah dihapus tidak punya tautan Google, dan alasannya tercatat.
+  "Member nonaktif tanpa tautan Google dan tanpa alasan yang dikenal": `SELECT COUNT(*) FROM users u
+    WHERE u.realm = 'member' AND u.status = 'disabled' AND u.google_sub IS NULL
+      AND COALESCE(u.disabled_reason, '') NOT IN ('persetujuan-member-belum-ada', 'erased')`,
+  "Member menunggu persetujuan, padahal persetujuannya berlaku": `SELECT COUNT(*) FROM users u
+    WHERE u.realm = 'member' AND u.status = 'disabled'
+      AND u.disabled_reason IN ('persetujuan-member-belum-ada', 'erased') AND EXISTS (${CONSENT})`,
+};
+const OPEN_REGISTRATION = "SELECT COUNT(*) FROM member_registration WHERE is_open <> 0";
+
+/** Sebelum 0011 tidak ada jalan resmi membuat Member, jadi satu pun sudah pelanggaran. */
+function memberProblems(db, applied) {
+  if (applied < MEMBERS_FROM)
+    return count(db, "SELECT COUNT(*) FROM users WHERE realm <> 'internal'") === 0
+      ? []
+      : ["sudah ada akun Member sebelum fiturnya terpasang"];
+  const found = Object.entries(MEMBER_RULES)
+    .map(([rule, sql]) => [rule, count(db, sql)])
+    .filter(([, amount]) => amount > 0)
+    .map(([rule, amount]) => `${amount} ${rule}`);
+  if (count(db, OPEN_REGISTRATION) > 0) found.push("pendaftaran Member terbuka");
+  return found;
+}
+
 /**
  * Menerapkan migration yang tersisa pada `db`, dan mengumpulkan semua ketidakcocokannya. Satu saja
  * berarti pemasangan production tidak boleh dimulai.
@@ -189,10 +238,7 @@ export function rehearse(db, migrations = MIGRATIONS) {
   }
   const superAdmins = count(db, SUPER_ADMINS);
   expect(superAdmins > 0, "Sebelum: tidak ada Super Admin aktif");
-  expect(
-    count(db, "SELECT COUNT(*) FROM users WHERE realm <> 'internal'") === 0,
-    "Sebelum: sudah ada akun Member",
-  );
+  for (const problem of memberProblems(db, applied.length)) problems.push(`Sebelum: ${problem}`);
 
   const before = snapshot(db);
   const pending = migrations.slice(applied.length);
@@ -208,10 +254,9 @@ export function rehearse(db, migrations = MIGRATIONS) {
     return { tabel: table, sebelum: old.length, sesudah: now.length, hilang: lost };
   });
   expect(count(db, SUPER_ADMINS) === superAdmins, "Sesudah: jumlah Super Admin aktif berubah");
-  expect(
-    count(db, "SELECT COUNT(*) FROM member_registration WHERE is_open <> 0") === 0,
-    "Sesudah: pendaftaran Member terbuka",
-  );
+  for (const problem of memberProblems(db, migrations.length)) problems.push(`Sesudah: ${problem}`);
+  const members = (status) =>
+    count(db, `SELECT COUNT(*) FROM users WHERE realm = 'member' AND status = '${status}'`);
   const triggers = count(db, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'");
   reference.close();
   return {
@@ -221,6 +266,7 @@ export function rehearse(db, migrations = MIGRATIONS) {
     total: migrations.length,
     superAdmins,
     triggers,
+    members: { active: members("active"), disabled: members("disabled") },
   };
 }
 
@@ -269,7 +315,7 @@ function main([file, checksum, option]) {
   if (result.problems.length > 0) throw new Stop(`${result.problems.length} ketidakcocokan`);
   console.table(result.tables);
   console.log(
-    `Migration ${result.applied} menjadi ${result.total}; trigger ${result.triggers}; Super Admin aktif ${result.superAdmins}.`,
+    `Migration ${result.applied} menjadi ${result.total}; trigger ${result.triggers}; Super Admin aktif ${result.superAdmins}; Member aktif ${result.members.active}, nonaktif ${result.members.disabled}.`,
   );
   console.log("LULUS: backup bisa dimuat, dan migration tidak mengubah data lama.");
 }

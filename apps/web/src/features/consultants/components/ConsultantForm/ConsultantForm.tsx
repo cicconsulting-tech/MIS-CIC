@@ -1,5 +1,5 @@
 import type { LinkableUser, OptionSet, PrivateConsultant } from "@cic/contracts";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/atoms/Button";
 import { LoadingSkeleton } from "@/components/atoms/Skeleton";
@@ -73,6 +73,7 @@ const withPlaceholder = (label: string, choices: Choice[]) => [{ value: "", labe
 /** Pasang dengan `key` dari `useAuthorizationKey`, supaya isiannya tidak terbawa ke akun lain. */
 export function ConsultantForm(props: Props) {
   const { onClose, editing } = props;
+  const callingCodes = useId();
   const options = useFormOptions();
   const provinces = useProvinces();
   const add = useAddConsultant();
@@ -221,7 +222,8 @@ export function ConsultantForm(props: Props) {
         </p>
       )}
       {ready && (
-        <form onSubmit={submit} noValidate className="grid gap-3">
+        <form onSubmit={submit} noValidate className="grid gap-4">
+          <p className="text-sm text-ink-soft">Tanda * menandai isian wajib.</p>
           {!editing && (
             <SelectField
               label="Akun masuk"
@@ -242,6 +244,7 @@ export function ConsultantForm(props: Props) {
           {account === "new" ? (
             <TextField
               label="Nama lengkap"
+              required
               autoComplete="off"
               error={errors.name?.message}
               {...form.register("name")}
@@ -256,12 +259,14 @@ export function ConsultantForm(props: Props) {
           <FieldRow>
             <TextField
               label="Nama panggilan"
+              required
               autoComplete="off"
               error={errors.nickname?.message}
               {...form.register("nickname")}
             />
             <SelectField
               label="Jenis kelamin"
+              required
               choices={withPlaceholder("Pilih jenis kelamin", [
                 { value: "male", label: "Laki-laki" },
                 { value: "female", label: "Perempuan" },
@@ -275,15 +280,35 @@ export function ConsultantForm(props: Props) {
               <FieldRow>
                 <TextField
                   label="Nomor WA"
+                  required
                   type="tel"
                   autoComplete="off"
                   placeholder="+62 812 3456 7890"
-                  hint="Lengkap dengan kode negara, diawali +."
+                  list={callingCodes}
+                  hint="Kode bawaan +62. Untuk negara lain, pilih atau ketik kode yang diawali +."
                   error={errors.phoneE164?.message}
-                  {...form.register("phoneE164")}
+                  {...form.register("phoneE164", {
+                    setValueAs: (value: string) => {
+                      const phone = value.trim();
+                      return /^[0-9][0-9\s().-]*$/.test(phone)
+                        ? `+62${phone.replace(/^0/, "")}`
+                        : phone;
+                    },
+                  })}
                 />
+                <datalist id={callingCodes}>
+                  <option value="+62">Indonesia</option>
+                  <option value="+60">Malaysia</option>
+                  <option value="+65">Singapura</option>
+                  <option value="+66">Thailand</option>
+                  <option value="+63">Filipina</option>
+                  <option value="+61">Australia</option>
+                  <option value="+1">Amerika Serikat dan Kanada</option>
+                  <option value="+44">Britania Raya</option>
+                </datalist>
                 <TextField
                   label="Email"
+                  required={!editing}
                   type="email"
                   autoComplete="off"
                   readOnly={editing !== undefined}
@@ -314,6 +339,7 @@ export function ConsultantForm(props: Props) {
             />
             <SelectField
               label="Domisili"
+              required
               choices={withPlaceholder(
                 !province
                   ? "Pilih provinsi lebih dulu"
@@ -330,18 +356,21 @@ export function ConsultantForm(props: Props) {
             )}
             <SelectField
               label="Asal kelas"
+              required
               choices={withPlaceholder("Pilih asal kelas", optionsOf("class_origin"))}
               error={errors.classOriginOptionId?.message}
               {...form.register("classOriginOptionId")}
             />
             <SelectField
               label="Angkatan"
+              required
               choices={withPlaceholder("Pilih angkatan", optionsOf("batch"))}
               error={errors.cohortOptionId?.message}
               {...form.register("cohortOptionId")}
             />
             <TextField
               label="Tanggal bergabung"
+              required
               type="date"
               error={errors.joinedOn?.message}
               {...form.register("joinedOn")}

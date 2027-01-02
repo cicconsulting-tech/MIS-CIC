@@ -13,6 +13,8 @@ const PUBLIC = new Set([
   "GET /api/v1/public/registration",
   // Kosong di production sampai Q-04 diputuskan. Lingkup LP-02B dari pemilik proyek, 30 Desember 2026.
   "GET /api/v1/public/landing/consultants",
+  // Teks bagian utama halaman depan, tanpa data pribadi (FR-LND-01, diminta pemilik proyek 3 Januari 2027).
+  "GET /api/v1/public/landing",
   "POST /api/v1/public/members",
   "GET /auth/options",
   "GET /auth/google/start",

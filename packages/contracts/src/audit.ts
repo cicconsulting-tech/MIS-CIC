@@ -65,6 +65,7 @@ export const auditActionSchema = z.enum([
   "scheduling-settings.updated",
   "closed-date.created",
   "closed-date.removed",
+  "landing.updated",
 ]);
 export type AuditAction = z.infer<typeof auditActionSchema>;
 

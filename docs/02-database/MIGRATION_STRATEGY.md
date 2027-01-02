@@ -30,7 +30,8 @@
 | `0015_consultation_requests.sql` (rencana) | programs, consultation_requests, `clients.member_id` | 4 |
 | `0016_consultation_request_list_access.sql` | Izin daftar pengajuan, sementara untuk Super Admin dan Operasional | 4 |
 | `0017_consultant_schedules.sql` | Shift, jadwal mingguan konsultan, pengecualian, tanggal tutup, dan setelan. Tanpa pembagian izin. Digabung sesudah `0016` | 4 |
-| Menyusul sesuai fitur | app_settings, files (beserta `consultants.photo_file_id`), import_jobs bila dibutuhkan | 3–5 |
+| `0020_app_settings.sql` | app_settings dengan baris `landing`. Tanpa izin baru dan tanpa trigger. Digabung sesudah `0018` dan `0019` | 9, sebagian |
+| Menyusul sesuai fitur | files (beserta `consultants.photo_file_id`), import_jobs bila dibutuhkan | 3–5 |
 | `documents_and_outbox` | documents, document_versions, document_downloads, integration_jobs, integration_tokens, notifications | 5 |
 | Sisa Ruang Proyek | project_tasks, task_comments, task_files, drive_permissions, personal_todos | 6 |
 | `assessments` | program_versions, workflow_stages, workflow_transitions, qa_checklist_items, assignments, assignment_members, assignment_stage_history, assessment_submissions, submission_files, qa_reviews, qa_review_items | 7 |

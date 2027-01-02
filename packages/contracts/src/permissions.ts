@@ -40,6 +40,14 @@ export const permissionSchema = z.enum([
   "projects.read",
   "projects.manage",
   "clients.delegate",
+  // Penjadwalan. Belum dimiliki peran mana pun: pembagiannya menunggu stakeholder (T11).
+  "scheduling.read",
+  "scheduling.needs.manage",
+  "scheduling.select",
+  "scheduling.offers.manage",
+  "scheduling.answers.record",
+  "scheduling.respond",
+  "portal.schedule",
 ]);
 export type Permission = z.infer<typeof permissionSchema>;
 

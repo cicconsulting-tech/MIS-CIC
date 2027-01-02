@@ -90,7 +90,7 @@ it("0011 sampai 0015 mempertahankan semua baris, sesi, tautan Google, dan Super 
   expect(roles).toHaveLength((oldRoles ?? []).length + 1);
   expect(grants).toEqual(expect.arrayContaining(oldGrants ?? []));
   expect(await rowsOf("PRAGMA foreign_key_check")).toEqual([]);
-  expect(await numberOf("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'")).toBe(54);
+  expect(await numberOf("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'")).toBe(55);
   expect(await numberOf("SELECT is_open FROM member_registration WHERE id = 1")).toBe(0);
   expect(await numberOf("SELECT COUNT(*) FROM roles WHERE realm <> 'internal'")).toBe(1);
 });

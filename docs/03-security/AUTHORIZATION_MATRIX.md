@@ -33,7 +33,7 @@
 
 **Profil sendiri (T5):** pemilik ditentukan dari sesi, tidak pernah dari input. Konsultan mengubah panggilan, domisili, aktivitas, WA, link rapat, dan ketersediaannya; tidak pernah menerima catatan internal. Cakupan `all` tidak membuka profil orang lain lewat alamat ini.
 
-`is_hidden_on_landing = false` bukan persetujuan publikasi. Publikasi profil konsultan tetap nonaktif sampai Q-04 diputuskan.
+**Publikasi di landing page (Q-04, diputuskan 31 Desember 2026):** semua konsultan yang tidak diarsipkan tampil otomatis, hanya nama, keahlian, kota/kabupaten, dan provinsi. Aturan dan gerbang daruratnya di [CONSULTANT_MODULE_DESIGN bagian 10A](../01-architecture/CONSULTANT_MODULE_DESIGN.md#10a-publikasi-di-landing-page). Sebelum tanggal itu publikasinya nonaktif dan mensyaratkan persetujuan.
 
 **Route yang cukup login (tanpa izin khusus).** Daftarnya dijaga `ANY_SIGNED_IN` di `apps/api/test/access.integration.test.ts`; setiap tambahan butuh persetujuan pemilik proyek.
 

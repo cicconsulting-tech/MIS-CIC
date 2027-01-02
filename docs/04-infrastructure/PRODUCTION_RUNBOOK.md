@@ -91,8 +91,8 @@ Sumber lain: [daftar izin token](https://developers.cloudflare.com/fundamentals/
 Worker **tidak dibuat di dashboard**; langkah pemasangan membuatnya. Database tidak dibuat otomatis dan harus sudah ada.
 
 1. 🟨 Sebutkan commit lengkap (40 karakter) di `main` yang memenuhi syarat 10 dan 11.
-2. 🟦 Ubah `DEPLOY_PRODUCTION` di tingkat repository menjadi `true`.
-3. 🟩 **Actions → Rilis production → Run workflow**, dari branch `main`. Isi commit itu dan ketik `coreisecconsulting.my.id`. **Tidak ada jeda persetujuan sesudah ini.** Untuk membatalkan, segera batalkan run-nya.
+2. 🟦 `pnpm release check production <SHA lengkap>` sampai tidak ada baris `KURANG`. Sakelar **tidak** diubah menjadi `true`.
+3. 🟩 `pnpm release run production <SHA lengkap> coreisecconsulting.my.id`. **Tidak ada jeda persetujuan sesudah ini.** Untuk membatalkan, segera batalkan run-nya. Bila perintah ini tidak bisa dipakai, ikuti [rilis darurat dengan tangan](DEPLOYMENT_STRATEGY.md#rilis-darurat-dengan-tangan).
 4. 🟨 Ikuti run itu. Urutannya:
 
    | Langkah | Yang berubah |
@@ -105,7 +105,7 @@ Worker **tidak dibuat di dashboard**; langkah pemasangan membuatnya. Database ti
    | Smoke test | Tidak ada |
 
 5. 🟨 Salin *bookmark* dari langkah **Catat titik pemulihan D1** ke catatan rilis, beserta commit, waktu (WIB), dan nomor run.
-6. 🟦 Kembalikan `DEPLOY_PRODUCTION` menjadi `false` sesudah pemeriksaan syarat di job **Rilis ke production** lulus, atau paling lambat saat run selesai, berhasil ataupun gagal.
+6. 🟦 Pastikan `DEPLOY_PRODUCTION` sudah kembali `false`. Bila perintahnya menyebut klaim masih dipegang, ikuti [Klaim yang tertinggal](DEPLOYMENT_STRATEGY.md#klaim-yang-tertinggal).
 7. 🟨 Lanjutkan ke bagian 5. Hasil smoke test yang merah pada rilis pertama **belum** berarti pemasangan gagal.
 
 **Sesudah langkah 4, halaman depan bisa dibuka siapa pun yang tahu alamatnya.** Selama rilis terbatas, production memakai `noindex` seperti development, jadi mesin pencari diminta tidak menampilkannya. Itu bukan pembatas akses. Membukanya lagi: ubah `indexed` production di `scripts/deploy-config.mjs`, hapus aturannya di `apps/web/public/_headers`, dan sesuaikan kedua test-nya, lewat Pull Request yang disetujui pemilik proyek. Semua subdomain juga diminta selalu memakai HTTPS selama setahun oleh browser yang pernah berkunjung (HSTS `includeSubDomains`).
@@ -163,7 +163,8 @@ Sumber: [secret Workers](https://developers.cloudflare.com/workers/configuration
 | # | Langkah | Lulus bila | Siapa |
 |---|---|---|---|
 | 8.1 | Untuk produksi dengan akses penuh yang sudah disetujui, `pnpm smoke https://coreisecconsulting.my.id production`, lalu sekali lagi 10 menit kemudian | 8 lulus; smoke test juga memastikan semua alamat bertanda `noindex` | 🟨 |
-| 8.1b | Limited deployment memakai `pnpm smoke:web https://coreisecconsulting.my.id --contained-production <full-sha>` di workflow | Landing tampil dengan noindex dan cache yang benar, health berasal dari SHA production yang disetujui, jalur auth dan data yang diperiksa menjawab 403. Containment tetap aktif. Jalankan pemeriksaan login dari jalur owner yang sudah diotorisasi | 🟨 |
+| 8.1b | Workflow menjalankan `pnpm smoke:web https://coreisecconsulting.my.id --operational-production <full-sha>` dari jaringan yang tidak dikecualikan | Semua butir di [kebijakan operasional](#81b-kebijakan-operasional) terpenuhi | 🟨 |
+| 8.1c | Hanya saat penahanan penuh dipasang lagi: `--contained-production <full-sha>`, dijalankan manual dari luar daftar IP | Landing tampil dengan noindex dan cache yang benar, health berasal dari SHA production yang disetujui, jalur auth dan data yang diperiksa menjawab 403. Containment tetap aktif. Jalankan pemeriksaan login dari jalur owner yang sudah diotorisasi | 🟨 |
 | 8.2 | `/api/v1/health` | `production`, versi sama dengan 7 karakter pertama commit, database `ok` | 🟨 |
 | 8.3 | Console: `SELECT (SELECT COUNT(*) FROM provinces) AS provinsi, (SELECT COUNT(*) FROM cities) AS kota` | 38 dan 514 | 🟦 |
 | 8.4 | Console: `SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'` | 51 sejak migration `0014`; 23 di `0010`; 19 di `7d0b29c` | 🟦 |
@@ -175,6 +176,27 @@ Sumber: [secret Workers](https://developers.cloudflare.com/workers/configuration
 | 8.10 | Kedua sakelar | `false` | 🟨 |
 | 8.11 | **Observability** dan **D1 → Metrics** pada hari pertama | Tidak ada *Exceeded CPU Time Limits*; kuota jauh dari batas | 🟦 |
 
+### 8.1b Kebijakan operasional
+
+Berlaku sejak WAF dipersempit ([keputusan 31 Desember 2026](../06-planning/EARLY_OPERATIONAL_RELEASE.md#keputusan-peluncuran-operasional-31-desember-2026)). Aturannya satu tempat: `scripts/production-policy.mjs`.
+
+| Yang diperiksa | Lulus bila |
+|---|---|
+| Rilisnya | Health berasal dari SHA yang dirilis, database `ok`, semua halaman bertanda `noindex` |
+| Login | Halaman masuk Tim Pusat dan Member tergambar dengan tombol Google, tanpa akun contoh; tujuannya Google dengan alamat kembali production |
+| Data privat | Satu alamat dari setiap modul menjawab 401 tanpa login, dan jawabannya tidak boleh tersimpan |
+| Impor dan ekspor | Setiap alamatnya menjawab 401 tanpa login. Buka atau tutupnya bagi yang berhak **tidak terlihat dari luar**; itu dijaga test di commit yang sama (`bulk-gates`, `consultant-bulk-data`) |
+| Pendaftaran | **Tertutup selama rilis**, dan pengirimannya dihentikan WAF (tindakan **Block**, bukan Challenge) sebelum sampai ke aplikasi |
+| Direktori konsultan | Kosong. Gerbangnya sendiri dijaga `scripts/deploy-config.mjs`, karena direktori terbuka tanpa isi terlihat sama dari luar |
+| Pengajuan konsultasi | Menjawab 401 tanpa login. Tertutupnya bagi Member dijaga `portal-requests.integration.test.ts` |
+
+**Sebelum menjalankan rilis:**
+
+- 🟦 Aturan WAF sudah dipersempit. Bila masih menutup login, langkah ini gagal walau pemasangannya berhasil, dan pesannya menyebut "403 dari Cloudflare".
+- 🟩 Pendaftaran ditutup dari **Member → Pengaturan pendaftaran**.
+
+Pemeriksaannya tidak masuk, tidak memakai token, dan tidak menulis data. Isi jawaban tidak pernah ditulis ke log.
+
 Uji hak akses lengkap dilakukan di development, bukan dengan membuat data uji di production.
 
 **Selama rilis terbatas, dashboard dibiarkan kosong:** tanpa konsultan, klien, impor, atau data contoh. [Pengaturan awal data acuan](MASTER_DATA_SETUP.md) baru dikerjakan saat data nyata sudah diizinkan.
@@ -183,31 +205,33 @@ Uji hak akses lengkap dilakukan di development, bukan dengan membuat data uji di
 
 **Tiga aturan:**
 
-1. Matikan `DEPLOY_PRODUCTION`, lalu baca langkah mana yang gagal. **Jangan mengulang sebelum penyebabnya diketahui.**
+1. Pastikan `DEPLOY_PRODUCTION` bernilai `false`, lalu baca langkah mana yang gagal. Klaimnya sengaja tetap dipegang; lepaskan sesuai [Klaim yang tertinggal](DEPLOYMENT_STRATEGY.md#klaim-yang-tertinggal) sebelum run baru. **Jangan mengulang sebelum penyebabnya diketahui.**
 2. **Jangan memakai Re-run** pada run rilis. GitHub memakai commit dan konfirmasi lama tanpa bertanya. Sesudah penyebabnya diperbaiki, mulai run baru lewat bagian 4.
 3. Jangan mengubah tabel di Console, menghapus database, atau menghapus Worker.
 
 | Langkah yang gagal | Keadaan | Tindakan |
 |---|---|---|
 | Periksa syarat rilis | Belum ada yang berubah | Pesannya menyebut semua syarat yang kurang. Lengkapi, lalu run baru |
-| Kedua job *Skipped* | Belum ada yang berubah | Sakelar belum `true`, atau bukan dari `main` |
+| Kedua job *Skipped* | Belum ada yang berubah | Sakelar tidak berisi izin sekali pakai untuk commit itu, atau bukan dari `main` |
 | Install atau build | Belum ada yang berubah | 🟨 Perbaiki lewat Pull Request; commit rilisnya ikut berganti |
 | Catat titik pemulihan | Belum ada yang berubah. Langkah ini **belum pernah dijalankan** di Cloudflare | 🟦 Periksa izin D1 dan ID akun di token. Jangan melewati langkah ini |
 | Migration, karena izin | Belum ada yang berubah | 🟦 Lengkapi izin D1, lalu run baru |
 | Migration, karena isi SQL | File yang gagal dibatalkan; file sebelumnya terpasang; aplikasi tidak dipasang *(terbukti di lokal saja)* | 🟨 Perbaiki dengan migration **baru**. Jangan mengubah file lama atau memulihkan database |
 | Pasang Worker, karena izin | Database lengkap; belum ada aplikasi | 🟦 Ikuti "Bila langkah pemasangan ditolak" di bagian 3, lalu run baru. Migration yang sudah berhasil dilewati |
 | Pasang alamat | Database dan Worker mungkin sudah ada tanpa alamat | 🟦 Periksa syarat 4, 5, dan izin zona, lalu run baru |
-| Wrangler melaporkan pemasangan berhasil, readiness gagal | Kandidat terpasang menurut Wrangler dan **belum tervalidasi**. Workflow gagal tanpa rollback otomatis. Migration yang sudah berhasil tetap berlaku | 🟨 Cocokkan SHA dan versi Worker di **Deployments**, cek log migration, lalu periksa ulang health, HTML, serta status dan MIME aset pada URL publik. Jika stabil, jalankan smoke containment secara terpisah dan catat hasilnya. Jika gagal terus, ikuti bagian 10 setelah memeriksa kompatibilitas schema. Pertahankan containment |
+| Wrangler melaporkan pemasangan berhasil, readiness gagal | Kandidat terpasang menurut Wrangler dan **belum tervalidasi**. Workflow gagal tanpa rollback otomatis. Migration yang sudah berhasil tetap berlaku | 🟨 Cocokkan SHA dan versi Worker di **Deployments**, cek log migration, lalu periksa ulang health, HTML, serta status dan MIME aset pada URL publik. Jika stabil, jalankan smoke 8.1b secara terpisah dari jaringan yang tidak dikecualikan dan catat hasilnya. Jika gagal terus, ikuti bagian 10 setelah memeriksa kompatibilitas schema. Jangan mengubah WAF supaya langkahnya lulus |
 | Smoke test: `fetch failed` di semua | Aplikasi terpasang; alamat belum siap | Bagian 5. **Tidak perlu run baru** |
 | Smoke test: sebagian gagal, atau lingkungannya salah | Aplikasi terpasang dan **tetap tampil ke publik** | 🟨 Cari penyebabnya. Bila berbahaya, tutup aplikasinya (bagian 10) |
-| `smoke:web` gagal | Render, cache, atau pemeriksaan containment tidak memenuhi syarat | 🟨 Baca pemeriksaan yang gagal, lalu ulangi mode smoke yang sama sesudah satu menit. Pertahankan containment. Bila tetap gagal, ikuti bagian 10 |
+| `smoke:web`: "403 dari Cloudflare" di login atau API | Aplikasi terpasang; WAF atau Bot Fight Mode menghentikan pengunjung | 🟦 Lihat **Security → Events** untuk mengetahui aturannya. Jangan membuat aturan Skip atau Allow |
+| `smoke:web`: data privat menjawab selain 401, direktori terbuka, atau pendaftaran tidak dihentikan WAF | **Aplikasi terbuka lebih dari yang disetujui** | 🟦 Pasang lagi aturan WAF penahanan penuh dari cadangan, lalu 🟨 jalankan 8.1c dan ikuti bagian 10 |
+| `smoke:web` gagal karena sebab lain | Render, cache, atau kebijakan tidak memenuhi syarat | 🟨 Baca pemeriksaan yang gagal, lalu ulangi mode yang sama sesudah satu menit. Bila tetap gagal, ikuti bagian 10 |
 | API 500 sesudah secret diisi | Hanya satu secret yang terbaca | 🟦 Ulangi bagian 6 langkah 4 dengan keduanya |
 | `redirect_uri_mismatch` | Aplikasi jalan, login belum | 🟦 Samakan alamat di Google, huruf demi huruf |
 | Run terputus atau hasilnya tidak jelas | Belum diketahui | 🟦 Console, hanya membaca: `SELECT name FROM d1_migrations ORDER BY id`, lalu lihat **Deployments** di Worker. Putuskan sesudah keadaannya jelas |
 
 ## 10. Titik pemulihan dan rollback
 
-- **Menutup aplikasi:** 🟦 **core-isec-dashboard-prod → Settings → Domains & Routes**, hapus `coreisecconsulting.my.id`. Database dan secret tetap ada. Alamatnya terpasang lagi pada rilis berikutnya.
+- **Menutup aplikasi:** 🟦 **core-isec-dashboard-prod → Settings → Domains & Routes**, hapus `coreisecconsulting.my.id`. Database dan secret tetap ada. Pasang lagi alamatnya di tempat yang sama sebelum rilis berikutnya: workflow menolak bila versi terpasang tidak terbaca.
 - **Rollback Worker** (rilis kedua dan seterusnya): 🟦 **Deployments**, pilih versi sebelumnya, **Rollback**. Isi database tidak ikut kembali. **Pada rilis pertama tidak ada versi sebelumnya**, jadi satu-satunya cara cepat adalah menutup aplikasi.
 - **Sesudah migration `0011`–`0014`, rollback ke `8b4188e` tidak otomatis aman.** Ikuti bagian 13.
 - **Pemulihan D1:** butuh **persetujuan tertulis pemilik proyek setiap kali**, dijalankan pemilik akun, dan **menimpa seluruh database**. Paket Free menyimpan 7 hari. Langkahnya di [Memulihkan D1](DEPLOYMENT_STRATEGY.md#memulihkan-d1), dengan `core-isec-prod` **dan** `--env production` di setiap perintah.
@@ -220,9 +244,9 @@ Diisi setiap rilis.
 
 | Waktu (WIB) | Commit | Run | Bookmark D1 sebelum rilis | Pemeriksaan bagian 8 | Izin tertulis |
 |---|---|---|---|---|---|
-| 26 Desember 2026, 12.11–12.12 | `7d0b29c` | [51901224220](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/51901224220), percobaan 1. **Tercatat gagal** karena smoke test berjalan sebelum alamatnya siap; pemasangannya berhasil. Jangan dijalankan ulang | `00000002-00000000-0000514d-d2ca5196bd90273fd1731460863b2f35` | Lulus: smoke test ulang 8 dari 8, dan semua langkah bagian 8. Migration `0001`–`0009`; Worker `746a90c6-f8c7-45c6-9e29-87c7660239ac` | Pengecualian rilis terbatas, sampai 25 Januari 2027 |
-| 26 Desember 2026, 22.45 | `f9967f4` | [51970101603](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/51970101603) | `0000002e-00000000-0000514d-83fa85cae3ed3bed994d433bcb3eaccc` | **Tidak lengkap.** Smoke test 8 dari 8. Migration `0010`; Worker `59ea07ed-a4e4-4c16-bbda-fcdc071e1f42` | **Belum ada** |
-| 27 Desember 2026, 10.38 | `8b4188e` | [52051707873](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/52051707873) | `00000049-00000000-0000514e-c5d3aeb38bb2a007e291ea057b597481` | **Tidak lengkap**; [keadaannya](../06-planning/SPRINT_DASHBOARD_01.md#verifikasi-production-8b4188e). Smoke test 8 dari 8. Tanpa migration; Worker `a9d0df38-a2b6-478c-9f87-be6f19f05cf7` | **Belum ada** |
+| 26 Desember 2026, 12.11–12.12 | `7d0b29c` | [51901224220](https://github.com/cicconsulting-tech/MIS-CIC/actions/runs/51901224220), percobaan 1. **Tercatat gagal** karena smoke test berjalan sebelum alamatnya siap; pemasangannya berhasil. Jangan dijalankan ulang | `00000002-00000000-0000514d-d2ca5196bd90273fd1731460863b2f35` | Lulus: smoke test ulang 8 dari 8, dan semua langkah bagian 8. Migration `0001`–`0009`; Worker `746a90c6-f8c7-45c6-9e29-87c7660239ac` | Pengecualian rilis terbatas, sampai 25 Januari 2027 |
+| 26 Desember 2026, 22.45 | `f9967f4` | [51970101603](https://github.com/cicconsulting-tech/MIS-CIC/actions/runs/51970101603) | `0000002e-00000000-0000514d-83fa85cae3ed3bed994d433bcb3eaccc` | **Tidak lengkap.** Smoke test 8 dari 8. Migration `0010`; Worker `59ea07ed-a4e4-4c16-bbda-fcdc071e1f42` | **Belum ada** |
+| 27 Desember 2026, 10.38 | `8b4188e` | [52051707873](https://github.com/cicconsulting-tech/MIS-CIC/actions/runs/52051707873) | `00000049-00000000-0000514e-c5d3aeb38bb2a007e291ea057b597481` | **Tidak lengkap**; [keadaannya](../06-planning/SPRINT_DASHBOARD_01.md#verifikasi-production-8b4188e). Smoke test 8 dari 8. Tanpa migration; Worker `a9d0df38-a2b6-478c-9f87-be6f19f05cf7` | **Belum ada** |
 
 ## 12. Perbaikan darurat yang menyentuh peran
 

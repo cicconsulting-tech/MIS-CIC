@@ -30,13 +30,12 @@ Semua harus terpenuhi pada hari itu. Bila satu saja belum, berhenti.
 
 ## 2. Memasang
 
-1. 🟨 Siapkan satu Pull Request kecil ke `development` sebagai pemicu, dengan CI hijau. **Jangan digabung dulu.**
-2. 🟦 Ubah `DEPLOY_STAGING` di tingkat repository menjadi `true`. **Sejak saat ini setiap penggabungan ke `development` memasang aplikasi.**
-3. 🟩 Gabungkan Pull Request itu saja. Commit penggabungannya adalah yang dipasang.
-4. 🟨 Pastikan run **CI** yang benar: kejadian *push*, branch `development`, dan commit yang sama dengan langkah 3.
-5. 🟨 Tunggu dua job pemeriksaan selesai, sekitar 2 menit, sampai **Deploy ke development** berstatus **In progress**. Bila berstatus *Skipped*, sakelarnya belum terbaca `true` dan belum ada yang berubah.
-6. 🟦 **Baru sesudah job itu berjalan**, kembalikan `DEPLOY_STAGING` menjadi `false`. Job yang sudah berjalan tidak membacanya lagi. Bila dikembalikan lebih awal, job bisa terlewat.
-7. 🟨 Ikuti job sampai selesai: periksa tujuan, build, migration, pasang aplikasi dan alamatnya, lalu 8 uji otomatis.
+1. 🟩 Gabungkan Pull Request terakhir yang ikut dipasang. Penggabungan **tidak** memasang apa pun.
+2. 🟨 Tunggu run **CI** untuk *push* itu lulus. Job **Deploy ke development** berstatus *Skipped*; itu memang seharusnya.
+3. 🟨 `pnpm release check development <SHA lengkap>` sampai tidak ada baris `KURANG`.
+4. 🟦 `pnpm release run development <SHA lengkap> dev.coreisecconsulting.my.id`. Sakelar **tidak** diubah menjadi `true`.
+5. 🟨 Ikuti percobaan run yang disebut perintah itu: periksa izin, klaim, dan tujuan, build, periksa izin sekali lagi, migration, pasang aplikasi dan alamatnya, lalu uji otomatis.
+6. 🟦 Pastikan `DEPLOY_STAGING` kembali `false`. Bila klaim masih dipegang, ikuti [Klaim yang tertinggal](DEPLOYMENT_STRATEGY.md#klaim-yang-tertinggal).
 
 **Yang diterapkan ke database**, berurutan dan masing-masing utuh atau batal:
 
@@ -67,7 +66,7 @@ Semuanya hanya menambah: 19 tabel dan 19 trigger (ditambah tabel catatan migrati
 
 Pastikan `DEPLOY_STAGING` sudah `false` dulu, lalu cari penyebabnya. Jangan menghapus database atau mengubah tabel.
 
-**"Jalankan ulang job"** di bawah berarti: 🟦 ubah `DEPLOY_STAGING` menjadi `true`, buka run dari hari pemasangan, pilih **Re-run failed jobs**, tunggu sampai job berstatus *In progress*, lalu kembalikan ke `false`. Tanpa langkah pertama job bisa terlewat. GitHub memakai commit yang sama dengan semula, jadi perbaikan kode atau migration butuh Pull Request baru, bukan pengulangan.
+**"Jalankan ulang job"** di bawah berarti: lepas dulu [klaim yang tertinggal](DEPLOYMENT_STRATEGY.md#klaim-yang-tertinggal), lalu pakai jalur development di [rilis darurat dengan tangan](DEPLOYMENT_STRATEGY.md#rilis-darurat-dengan-tangan) dengan nomor percobaan berikutnya. *Re-run* tanpa izin dan klaim baru akan terlewat atau ditolak. GitHub memakai commit yang sama dengan semula, jadi perbaikan kode atau migration butuh Pull Request baru, bukan pengulangan.
 
 **Jangan pernah mengulang run CI yang lebih lama**: isinya memasang kode lama, dan sebagian konfigurasinya menunjuk database aplikasi lama.
 
@@ -93,7 +92,7 @@ CPU di bawah 10 ms per permintaan, trigger klien di D1 Cloudflare, login Google 
 
 Memasang P4-11 sampai P4-13, P6-01 sampai P6-03, dan perbaikan TD-28. Database development sudah berisi data fiktif, jadi syarat 6 di bagian 1 tidak berlaku.
 
-**Kesiapan, 28 Desember 2026: siap.** Codex memberi GO independen untuk [#168](https://github.com/coreisecconsulting/MIS-CIC/pull/168#issuecomment-8146358665) dan [#169](https://github.com/coreisecconsulting/MIS-CIC/pull/169#issuecomment-8146346963) pada `df9f3df`, dan pemilik proyek menyetujui pemasangan **development saja**. PR #170 tergabung saat sakelar masih `false`, jadi tidak memasang apa pun; pemicunya PR dokumen berikutnya. Kode aplikasinya tetap `df9f3df`.
+**Kesiapan, 28 Desember 2026: siap.** Codex memberi GO independen untuk [#168](https://github.com/cicconsulting-tech/MIS-CIC/pull/168#issuecomment-8146358665) dan [#169](https://github.com/cicconsulting-tech/MIS-CIC/pull/169#issuecomment-8146346963) pada `df9f3df`, dan pemilik proyek menyetujui pemasangan **development saja**. PR #170 tergabung saat sakelar masih `false`, jadi tidak memasang apa pun; pemicunya PR dokumen berikutnya. Kode aplikasinya tetap `df9f3df`.
 
 | Pemeriksaan pada `df9f3df` | Hasil |
 |---|---|
@@ -110,7 +109,7 @@ Memasang P4-11 sampai P4-13, P6-01 sampai P6-03, dan perbaikan TD-28. Database d
 
 1. 🟨 Syarat 5, 7, 8, dan 10 di bagian 1 diperiksa ulang; tidak ada Pull Request lain yang menunggu digabung.
 2. 🟦 **D1 → core-isec-dev → Time Travel**: catat titik waktunya. Workflow development tidak mencatatnya sendiri.
-3. Ikuti bagian 2, langkah 1 sampai 7. `DEPLOY_PRODUCTION` tetap `false`.
+3. Ikuti bagian 2, langkah 1 sampai 6. `DEPLOY_PRODUCTION` tetap `false`.
 4. 🟨 `/api/v1/health` menyebut commit baru, lalu smoke test sekarang dan 10 menit kemudian.
 5. 🟦 Console, hanya membaca: jumlah trigger 51, dan `SELECT is_open FROM member_registration` menjawab 0.
 6. 🟩 Jalankan [Batch UAT](../06-planning/BATCH_UAT_MEMBER_PROJECT.md) dan pemantauannya.

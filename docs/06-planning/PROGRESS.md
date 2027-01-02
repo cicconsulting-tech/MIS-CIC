@@ -2,11 +2,13 @@
 
 Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui saat milestone ditutup. Histori, keputusan lama, dan buktinya ada di [PROGRESS_ARCHIVE](PROGRESS_ARCHIVE.md); dibaca hanya bila dibutuhkan. Arti status ada di [GIT_WORKFLOW bagian 8](../05-development/GIT_WORKFLOW.md#8-status-pekerjaan).
 
-**Diperbarui:** 31 Desember 2026
+**Diperbarui:** 1 Januari 2027
 
 ## Fokus
 
-**Peluncuran operasional production.** Isinya di [keputusan 31 Desember 2026](EARLY_OPERATIONAL_RELEASE.md#keputusan-peluncuran-operasional-31-desember-2026). Production sekarang `3a86c14`, development `ceadc00`; rilisnya menunggu izin tertulis. TD-35 dikerjakan sebelum rilis berikutnya.
+**Peluncuran operasional production.** Isinya di [keputusan 31 Desember 2026](EARLY_OPERATIONAL_RELEASE.md#keputusan-peluncuran-operasional-31-desember-2026). Production sekarang `654e1e2`, development `9826e9b`; rilis berikutnya menunggu izin tertulis. TD-35 sudah di `development` (#244) dan terbukti pada rilis production berikutnya.
+
+**Migrasi akun.** Repository pindah ke `cicconsulting-tech/MIS-CIC` dan pemasangan development sesudahnya lulus. Menurut pemilik proyek, akun baru sudah memegang akses tertinggi di Cloudflare dan di kedua project Google Cloud; resource, domain, dan kredensial login tidak berubah, dan akses lama masih ada. **Sisanya:** token pemasangan tingkat akun lewat [#209](https://github.com/cicconsulting-tech/MIS-CIC/pull/209) dan [peralihan secret](../04-infrastructure/DEPLOYMENT_STRATEGY.md#peralihan-ke-secret-baru), uji login Google di kedua lingkungan, lalu pencabutan akses lama atas izin tertulis.
 
 **[Rencana pengembangan cepat](FAST_DEVELOPMENT_PLAN.md):** batch pertama dan perbaikan portalnya **Deployed** di development `9e88d5e`, **belum Verified**. Skenarionya di [UAT Portal Member](BATCH_UAT_PORTAL_MEMBER.md).
 
@@ -18,6 +20,8 @@ Keadaan sekarang saja, paling banyak sekitar 5 KB. Diperbarui saat milestone dit
 | 2C Formulir dan status di portal, lima langkah | #190, #196, #197 | Deployed, tinjauan #197 GO |
 | 3B Saringan expertise dan wilayah tugas | #193 | Deployed |
 | LP-02A Direktori konsultan di landing, **data demo** | #195, #198 | Deployed hanya di development, tinjauan #198 GO |
+| LP-05 Direktori konsultan terbit otomatis dari database (Q-04) | #240 | Deployed di development, tinjauan independen GO. Gerbang tertutup di development dan production |
+| LP-06 Spesialisasi, Bidang Industri, pembatas laju, dan simpanan direktori | #241 | **Selesai, Integrated** di `af16554`, tinjauan keamanan independen GO. Deployed di development; TD-36 **ditutup** 1 Januari 2027, semua ujinya PASS di Cloudflare. Pembukaan production menunggu [syaratnya](../01-architecture/CONSULTANT_MODULE_DESIGN.md#syarat-membuka-direktori-di-production) |
 | 2D Daftar pengajuan Tim Pusat | – | Menunggu Q-63 |
 | 3A Peran Lead Consultant | – | Menunggu Q-60 |
 | 1B Sakelar pendaftaran | – | Belum dimulai; pembukaannya menunggu Q-36 |
@@ -47,8 +51,8 @@ Empat temuan portal dari uji 29 Desember sudah diperbaiki di #196. Temuan dari t
 
 | Lingkungan | Commit | Keadaan |
 |---|---|---|
-| Development | `9e88d5e` | Data fiktif. Migration sampai `0015`. Dipasang 30 Desember 2026, [run 52635019711](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/52635019711) percobaan 2. **Tercatat gagal** di pemeriksaan tampilan karena jeda penyebaran aset (TD-19); diulang dari luar beberapa menit kemudian dan lulus. Jangan dijalankan ulang |
-| Production | `00db7b0` | **Deployed, belum Verified, belum Released, dan bukan EOR.** Dipasang pemilik proyek dari `main` 29 Desember 2026 pukul 21.45 WIB, [run 52544540820](https://github.com/coreisecconsulting/MIS-CIC/actions/runs/52544540820); isinya sama dengan `b8c1737`, tanpa migration baru. Batas rilis terbatas tetap berlaku sampai 25 Januari 2027 |
+| Development | `9826e9b` | Data uji. Migration sampai `0015`. Dipasang 1 Januari 2027 pukul 18.55 WIB, [run 53134461852](https://github.com/cicconsulting-tech/MIS-CIC/actions/runs/53134461852) percobaan 2, lulus. Jangan dijalankan ulang |
+| Production | `654e1e2` | **Deployed, belum Verified, belum Released, dan bukan EOR.** Dipasang dari `main` 31 Desember 2026 pukul 10.44 WIB, [run 52895904446](https://github.com/cicconsulting-tech/MIS-CIC/actions/runs/52895904446), tanpa migration baru. Batas rilis terbatas tetap berlaku sampai 25 Januari 2027 |
 
 `DEPLOY_STAGING` dan `DEPLOY_PRODUCTION` bernilai `false`. **Pemasangan production berikutnya: NO-GO** sampai [blocker rilis](SPRINT_DASHBOARD_01.md#blocker-rilis) terpenuhi dan ada izin tertulis baru.
 

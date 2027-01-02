@@ -1,15 +1,28 @@
 // Menolak rilis production yang tidak memenuhi syarat, sebelum kredensial apa pun dibuka.
 // Dipanggil .github/workflows/deploy-production.yml. Hanya membaca Git dan GitHub.
-import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { parseConfig, targetProblems } from "./deploy-config.mjs";
+import { claimProblem, permitProblem, readClaim, runCommand } from "./deploy-permit.mjs";
 
 export const CONFIRMATION = "coreisecconsulting.my.id";
 
+/** Berlaku sama untuk rilis lewat perintah dan rilis darurat dengan tangan. Tidak ada jalur lain. */
+function authorizationProblems({ gate, sha, request, attempt, isFirstRun, claim }) {
+  const problems = [permitProblem(gate, sha, request), claimProblem(claim, sha, request)];
+  if (attempt !== "1" || !isFirstRun)
+    problems.push("Izin sekali pakai itu sudah dipakai run lain.");
+  return problems.filter(Boolean);
+}
+
 /** Semua syarat dikumpulkan, supaya pemilik proyek melihat seluruh kekurangannya sekaligus. */
-export function releaseProblems(release) {
+export const releaseProblems = (release) => [
+  ...authorizationProblems(release),
+  ...conditionProblems(release),
+];
+
+/** Syarat selain izin dan klaim, supaya bisa diperiksa sebelum keduanya dibuat. */
+export function conditionProblems(release) {
   const problems = [];
-  if (release.gate !== "true") problems.push("DEPLOY_PRODUCTION tidak bernilai true.");
   if (release.ref !== "refs/heads/main") problems.push("Rilis hanya dijalankan dari branch main.");
   if (release.confirmation !== CONFIRMATION)
     problems.push(`Konfirmasi harus persis ${CONFIRMATION}.`);
@@ -29,21 +42,40 @@ export function releaseProblems(release) {
   return problems;
 }
 
-export const runCommand = (command, args) => {
-  try {
-    return execFileSync(command, args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-  } catch {
-    // Yang tidak bisa dibaca dianggap belum terpenuhi.
-    return null;
-  }
-};
+/**
+ * ID semua run production yang judulnya memuat nomor permintaan itu, atau null bila daftarnya tidak
+ * terbukti lengkap. Tanpa saringan `event`, karena GitHub memotong hasil yang disaring di 1.000 run.
+ */
+export function requestRuns(run, repository, request) {
+  const path = `repos/${repository}/actions/workflows/deploy-production.yml/runs?per_page=100`;
+  const filter = ".total_count, (.workflow_runs[] | [.id, .display_title] | @json)";
+  const text = run("gh", ["api", path, "--jq", filter, "--paginate"]);
+  const rows = (text ?? "")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+  const totals = rows.filter(Number.isInteger);
+  const titles = new Map(rows.filter(Array.isArray));
+  if (totals.length === 0 || titles.size < Math.max(...totals)) return null;
+  return [...titles].filter(([, title]) => title.endsWith(`[${request}]`)).map(([id]) => id);
+}
 
 /** `run` menjalankan perintah dan mengembalikan keluarannya, atau null bila gagal. */
 export function readRelease(
-  { COMMIT = "", CONFIRMATION: typed = "", GITHUB_REF, GITHUB_REPOSITORY, GATE },
+  {
+    COMMIT = "",
+    CONFIRMATION: typed = "",
+    REQUEST = "",
+    GITHUB_REF,
+    GITHUB_REPOSITORY,
+    GITHUB_RUN_ID,
+    GITHUB_RUN_ATTEMPT,
+    GATE,
+  },
   run = runCommand,
 ) {
   const sha = COMMIT.trim();
+  const request = REQUEST.trim();
   const known = /^[0-9a-f]{40}$/.test(sha);
   const api = (path, filter) =>
     run("gh", ["api", `repos/${GITHUB_REPOSITORY}/${path}`, "--jq", filter])?.trim();
@@ -52,6 +84,13 @@ export function readRelease(
     sha,
     ref: GITHUB_REF,
     gate: GATE,
+    request,
+    attempt: GITHUB_RUN_ATTEMPT,
+    // Permintaan yang sama terkirim dua kali: hanya run pertama yang boleh memasang.
+    isFirstRun:
+      /^[0-9a-f]{32}$/.test(request) &&
+      String(Math.min(...(requestRuns(run, GITHUB_REPOSITORY, request) ?? []))) === GITHUB_RUN_ID,
+    claim: readClaim(api, "production"),
     confirmation: typed.trim(),
     isOnMain: known && run("git", ["merge-base", "--is-ancestor", sha, "origin/main"]) !== null,
     hasPassedCi:

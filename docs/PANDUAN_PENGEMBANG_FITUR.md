@@ -15,7 +15,7 @@ Panduan ini untuk Anda yang membuat fitur bersama Claude, tanpa perlu bisa mempr
 4. **Ambil proyeknya:**
 
    ```sh
-   git clone https://github.com/coreisecconsulting/MIS-CIC.git
+   git clone https://github.com/cicconsulting-tech/MIS-CIC.git
    cd MIS-CIC
    git switch development
    pnpm install

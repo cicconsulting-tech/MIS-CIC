@@ -28,3 +28,24 @@ export function auditLog(db: D1Database, entry: AuditEntry): D1PreparedStatement
       entry.metadata ? JSON.stringify(entry.metadata) : null,
     );
 }
+
+/**
+ * Penanda yang berganti setiap kali salah satu `actions` tercatat. Karena audit ditulis di batch yang
+ * sama dengan perubahannya, penanda ini bisa menjadi versi data. Perubahan SQL langsung tidak
+ * terlihat. Dua catatan terakhir per kejadian, untuk dua perubahan yang tersimpan tidak urut waktu.
+ *
+ * Index: ix_audit_action.
+ */
+export async function auditMarker(db: D1Database, actions: readonly string[]): Promise<string> {
+  const marker = await db
+    .prepare(
+      `SELECT group_concat(latest, '.') AS marker FROM (
+         SELECT (SELECT group_concat(id, '-') FROM (
+           SELECT id FROM audit_logs WHERE action = wanted.value
+           ORDER BY occurred_at DESC, id DESC LIMIT 2)) AS latest
+         FROM json_each(?) wanted)`,
+    )
+    .bind(JSON.stringify(actions))
+    .first<string>("marker");
+  return marker ?? "kosong";
+}

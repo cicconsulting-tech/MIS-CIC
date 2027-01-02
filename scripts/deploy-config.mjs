@@ -38,6 +38,20 @@ export const parseConfig = (text) =>
       .join("\n"),
   );
 
+/** Nomornya berlaku untuk seluruh akun: angka yang sama berarti hitungannya tercampur. */
+const directoryLimiter = (requestsId, listId) => [
+  {
+    name: "PUBLIC_DIRECTORY_LIMITER",
+    namespace_id: requestsId,
+    simple: { limit: 60, period: 60 },
+  },
+  {
+    name: "PUBLIC_DIRECTORY_LIST_LIMITER",
+    namespace_id: listId,
+    simple: { limit: 10, period: 60 },
+  },
+];
+
 /**
  * Seluruh isi yang diizinkan, bukan daftar larangan: penyimpanan bersama, jadwal, atau sambungan ke
  * Worker lain yang ditambahkan nanti ditolak sampai sengaja dimasukkan ke sini.
@@ -48,7 +62,14 @@ const expectedEnv = (name, { name: worker, domain, database, databaseId }) => ({
   workers_dev: false,
   preview_urls: false,
   // Secret diisi di Cloudflare dan tidak pernah ditulis di berkas ini.
-  vars: { APP_ENV: name, APP_VERSION: "dev" },
+  vars: {
+    APP_ENV: name,
+    APP_VERSION: "dev",
+    // Direktori konsultan publik tertutup di kedua lingkungan sampai ada izin tertulis.
+    PUBLIC_DIRECTORY: "closed",
+  },
+  ratelimits:
+    name === "production" ? directoryLimiter("1002", "1012") : directoryLimiter("1001", "1011"),
   observability: { enabled: true, redact_query_string: true },
   d1_databases: [
     {
@@ -68,6 +89,7 @@ const TOP_LEVEL = [
   "env",
   "main",
   "name",
+  "ratelimits",
   "vars",
 ];
 
@@ -80,7 +102,12 @@ export function isolationProblems(config) {
   };
   expect("Isian bersama", Object.keys(config).sort(), TOP_LEVEL);
   expect("Daftar lingkungan", Object.keys(config.env ?? {}).sort(), Object.keys(TARGETS).sort());
-  expect("Variabel bawaan", config.vars, { APP_ENV: "local", APP_VERSION: "dev" });
+  expect("Variabel bawaan", config.vars, {
+    APP_ENV: "local",
+    APP_VERSION: "dev",
+    PUBLIC_DIRECTORY: "open",
+  });
+  expect("Pembatas bawaan", config.ratelimits, directoryLimiter("1000", "1010"));
   expect("Database bawaan", config.d1_databases, [
     {
       binding: "DB",

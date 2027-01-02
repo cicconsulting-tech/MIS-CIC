@@ -34,8 +34,8 @@ Langkah 3 sampai 7 tidak saling menunggu. Akun GitHub yang dipakai Claude bukan 
 
 ## A. Syarat sebelum mulai
 
-- [x] 🟩 **Tinjauan ulang keamanan independen menjawab GO**, dan hasilnya dicatat di GitHub. *Rangkaian temuan dari PR #34, #38, dan #40 ditutup PR #43 dengan [GO](https://github.com/coreisecconsulting/MIS-CIC/pull/43#issuecomment-7996778822) pada 23 Desember 2026.*
-- [x] 🟩 **Ekspor (T6) dan impor (T7) dijawab GO** dan diterima pemilik proyek 24 Desember 2026, untuk rilis development saja: [PR #53](https://github.com/coreisecconsulting/MIS-CIC/pull/53#issuecomment-8006654848), [PR #54](https://github.com/coreisecconsulting/MIS-CIC/pull/54#issuecomment-8006655849). *Selesai sesudah kodenya digabung. Bukan tinjauan eksternal dan bukan persetujuan production.*
+- [x] 🟩 **Tinjauan ulang keamanan independen menjawab GO**, dan hasilnya dicatat di GitHub. *Rangkaian temuan dari PR #34, #38, dan #40 ditutup PR #43 dengan [GO](https://github.com/cicconsulting-tech/MIS-CIC/pull/43#issuecomment-7996778822) pada 23 Desember 2026.*
+- [x] 🟩 **Ekspor (T6) dan impor (T7) dijawab GO** dan diterima pemilik proyek 24 Desember 2026, untuk rilis development saja: [PR #53](https://github.com/cicconsulting-tech/MIS-CIC/pull/53#issuecomment-8006654848), [PR #54](https://github.com/cicconsulting-tech/MIS-CIC/pull/54#issuecomment-8006655849). *Selesai sesudah kodenya digabung. Bukan tinjauan eksternal dan bukan persetujuan production.*
 - [x] 🟦 **Integrasi Cloudflare Workers Builds dimatikan** untuk Worker `mis-cic`, supaya GitHub Actions menjadi satu-satunya jalan deploy. *Diputus menurut pemilik akun, 25 Desember 2026.*
 - [x] 🟩 Pemilik proyek menyetujui deploy development secara tertulis. *24 Desember 2026, untuk uji internal dengan data fiktif. `DEPLOY_STAGING` tetap `false` sampai ada aba-aba terpisah.*
 - [x] 🟩 Repository memang sengaja **publik**, disetujui pemilik proyek 24 Desember 2026. Siapa pun bisa membaca kode, dokumen, dan catatan celah keamanan yang sudah diperbaiki.
@@ -67,8 +67,10 @@ Belum ada yang tampil ke publik di bagian ini.
 Token adalah kunci yang dipakai GitHub untuk memasang aplikasi ke Cloudflare.
 
 1. Buka **Manage Account → Account API Tokens → Create Token**.
-2. Pilih templat **Edit Cloudflare Workers**, lalu tambahkan izin **D1: Edit**. Batasi hanya untuk akun ini. Beri masa berlaku bila tersedia, dan catat tanggalnya.
+2. Pilih **Create Custom Token**, bukan templat, lalu isi tepat tiga izin di [PRODUCTION_RUNBOOK bagian 3](PRODUCTION_RUNBOOK.md#3-token-cloudflare-dengan-izin-sesedikit-mungkin). Batasi hanya untuk akun ini dan zona `coreisecconsulting.my.id`. Beri masa berlaku, dan catat tanggalnya. Development dan production memakai token yang berbeda.
 3. Token hanya tampil sekali. Biarkan halamannya terbuka, lalu langsung kerjakan B4.
+
+**Jenis token bisa diketahui tanpa membuka isinya.** Token di **Manage Account → Account API Tokens** milik akun dan tidak bergantung pada satu orang; yang di **My Profile → API Tokens** bertindak atas nama pembuatnya. Pemasangan GitHub memakai [token tingkat akun](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/), yang hanya bisa dibuat *Super Administrator* atau anggota dengan izin membuat token. Pemilik token pribadi jangan dilepas dari akun sebelum penggantinya terbukti.
 
 **Tokennya sudah ada di GitHub (23 Desember 2026), jadi cukup diperiksa:** di **Manage Account → Account API Tokens** (atau **My Profile → API Tokens** bila dibuat di sana), buka token itu dan lihat ringkasannya. Yang harus ada: **Account · Workers Scripts · Edit**, **Account · D1 · Edit**, dan **Zone · Workers Routes · Edit** khusus zona `coreisecconsulting.my.id` (untuk memasang domain). Hanya untuk akun ini dan belum kedaluwarsa. Isi tokennya tidak ditampilkan lagi dan tidak perlu dibuka. Bila izinnya kurang, ubah izinnya di sana; nilai tokennya tetap sama. Bila ragu token yang mana, buat baru dan ganti secret di GitHub.
 
@@ -82,7 +84,7 @@ Butuh peran **admin** di repository. Akun yang dipakai pengembangan sehari-hari 
 2. Di **Deployment branches and tags**, pilih **Selected branches and tags → Add deployment branch or tag rule**, ketik `development`, lalu simpan.
 3. Di **Environment variables**, ubah `DEVELOPMENT_URL` menjadi persis `https://dev.coreisecconsulting.my.id`, tanpa garis miring di akhir. Tanpa `https://` uji otomatis selalu gagal.
 4. Masih di Environment itu, hapus variable `DEPLOY_DEVELOPMENT`. Di sana ia tidak berpengaruh dan bisa menyesatkan.
-5. Buka **Settings → Secrets and variables → Actions → tab Variables → New repository variable**. Nama `DEPLOY_STAGING`, isi `false`. Ini sakelar deploy yang sebenarnya; biarkan `false` sampai hari pemasangan. Buat juga `DEPLOY_PRODUCTION`, isi `false`. Kedua sakelar hanya di tingkat ini, **jangan** disalin ke dalam Environment `production` atau `development`. **Jangan** membuat `DEPLOY_DEVELOPMENT` di tingkat ini: run CI lama yang diulang masih membacanya dan bisa menyentuh database aplikasi lama.
+5. Buka **Settings → Secrets and variables → Actions → tab Variables → New repository variable**. Nama `DEPLOY_STAGING`, isi `false`. Ini sakelar deploy yang sebenarnya; biarkan `false`. Isinya hanya diganti sementara oleh `pnpm release run`, dan **tidak pernah** `true`. Buat juga `DEPLOY_PRODUCTION`, isi `false`. Kedua sakelar hanya di tingkat ini, **jangan** disalin ke dalam Environment `production` atau `development`. **Jangan** membuat `DEPLOY_DEVELOPMENT` di tingkat ini: run CI lama yang diulang masih membacanya dan bisa menyentuh database aplikasi lama.
 6. Di **Settings → Environments**, hanya boleh ada `development` dan `production`. Environment `CLOUDFLARE_ACCOUNT_ID` yang tidak terpakai sudah dihapus.
    - [x] Selesai. Claude bisa memeriksa langkah 2 sampai 6 dari GitHub tanpa melihat isi secret.
 
@@ -105,7 +107,7 @@ Domain development `dev.coreisecconsulting.my.id` diatur lewat `wrangler.jsonc` 
 3. Di **SSL/TLS → Edge Certificates**, nyalakan **Always Use HTTPS**. Tanpa ini, orang yang membuka alamat `http://` tidak akan bisa masuk.
    - [ ] Zona aktif, nama `dev` kosong, dan Always Use HTTPS menyala.
 
-Menutup aplikasi dari publik: **Workers & Pages → core-isec-dashboard-dev → Settings → Domains & Routes**, hapus `dev.coreisecconsulting.my.id`. Alamat itu terpasang lagi pada deploy berikutnya, jadi matikan juga `DEPLOY_STAGING`.
+Menutup aplikasi dari publik: **Workers & Pages → core-isec-dashboard-dev → Settings → Domains & Routes**, hapus `dev.coreisecconsulting.my.id`. Pasang lagi alamatnya di tempat yang sama sebelum deploy berikutnya: workflow menolak bila versi terpasang tidak terbaca.
 
 ## C dan D. Memasang
 

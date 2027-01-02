@@ -9,6 +9,20 @@ const member = meData("m1", "Member Contoh", ["portal.profile:own"], ["Member"],
 const internal = meData("i1", "Alya", []);
 
 describe("portal Member", () => {
+  it("menunjukkan Profil sebagai halaman aktif dan menampilkan dampak penarikan persetujuan", async () => {
+    openApp("/portal/profil", {
+      "GET /api/v1/me": () => Response.json({ data: member }),
+      "GET /api/v1/portal/profile": () => denied(503, "INTERNAL_ERROR", "Profil belum tersedia"),
+    });
+    const profile = await screen.findByRole("link", { name: "Profil" });
+    expect(profile.getAttribute("aria-current")).toBe("page");
+    await userEvent.click(await screen.findByText("Persetujuan dan data pribadi"));
+    expect(screen.getByText(/akun dinonaktifkan dan Anda keluar/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Kelola perangkat masuk" }).getAttribute("href")).toBe(
+      "/portal/perangkat",
+    );
+  });
+
   it("pintu Member mengarah ke OAuth Member", async () => {
     openApp("/portal/masuk", {
       "GET /auth/options": () => Response.json({ data: { google: true, localUsers: [] } }),

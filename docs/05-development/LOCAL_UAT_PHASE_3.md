@@ -189,7 +189,7 @@ Di Chrome tekan `F12`, lalu `Ctrl+Shift+M`, dan pilih lebar 375.
 
 ## 5. Melaporkan masalah
 
-Buat **Issue** di [GitHub](https://github.com/coreisecconsulting/MIS-CIC/issues/new), satu masalah per Issue. Issue bisa dibaca publik, jadi hanya data fiktif.
+Buat **Issue** di [GitHub](https://github.com/cicconsulting-tech/MIS-CIC/issues/new), satu masalah per Issue. Issue bisa dibaca publik, jadi hanya data fiktif.
 
 ```text
 Judul: [UAT] C4 - ringkasan masalah

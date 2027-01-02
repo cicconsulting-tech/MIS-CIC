@@ -1,5 +1,7 @@
 import { type MemberProfileData, updateMemberProfileSchema } from "@cic/contracts";
+import { ChevronRight, Laptop, ShieldCheck } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { Link } from "react-router";
 import { StatusBadge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
 import { ErrorNotice } from "@/components/molecules/ErrorNotice";
@@ -17,21 +19,63 @@ export default function MemberProfilePage() {
         title="Profil Member"
         description="Lengkapi profil dasar untuk mengajukan konsultasi atau Pra-Assessment."
       />
-      {profile.isPending && <p role="status">Memuat profil…</p>}
-      {profile.isError && <ErrorNotice error={profile.error} onRetry={() => profile.refetch()} />}
-      {profile.isSuccess && (
-        <ProfileForm key={`${authorization}:${profile.data.version}`} profile={profile.data} />
-      )}
-      <details className="mt-4 max-w-lg rounded-panel border border-line bg-surface px-4">
-        <summary className="min-h-11 cursor-pointer py-3 font-medium text-brand-strong">
-          Persetujuan dan data pribadi
-        </summary>
-        <p className="pb-4 text-sm leading-relaxed text-ink-soft">
-          Untuk meminta penarikan persetujuan, hubungi pihak CORe ISEC Consulting yang mengundang
-          Anda. Setelah diproses, akun dinonaktifkan dan Anda keluar dari semua perangkat.
-          Permintaan penghapusan data disampaikan secara terpisah.
-        </p>
-      </details>
+      <div className="mt-4 grid min-w-0 gap-4 desktop:grid-cols-[minmax(0,1fr)_minmax(15rem,20rem)] desktop:items-start">
+        <section aria-label="Data profil" className="min-w-0">
+          {profile.isPending && (
+            <p
+              role="status"
+              className="rounded-panel border border-line bg-surface p-4 text-ink-soft"
+            >
+              Memuat profil…
+            </p>
+          )}
+          {profile.isError && (
+            <ErrorNotice error={profile.error} onRetry={() => profile.refetch()} />
+          )}
+          {profile.isSuccess && (
+            <ProfileForm key={`${authorization}:${profile.data.version}`} profile={profile.data} />
+          )}
+        </section>
+        <section
+          aria-labelledby="member-account-settings"
+          className="order-first min-w-0 rounded-panel border border-line bg-surface p-4 desktop:order-none"
+        >
+          <h2
+            id="member-account-settings"
+            className="font-display text-lg font-semibold text-brand-strong"
+          >
+            Pengaturan akun
+          </h2>
+          <Link
+            to="/portal/perangkat"
+            className="mt-2 flex min-h-11 items-center gap-2 rounded-control text-sm font-semibold text-brand-strong hover:underline"
+          >
+            <Laptop aria-hidden="true" className="size-4 shrink-0" /> Kelola perangkat masuk{" "}
+            <ChevronRight aria-hidden="true" className="ml-auto size-4 shrink-0" />
+          </Link>
+          <details className="group border-t border-line">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 text-sm font-semibold text-brand-strong">
+              <ShieldCheck aria-hidden="true" className="size-4 shrink-0" /> Persetujuan dan data
+              pribadi{" "}
+              <ChevronRight
+                aria-hidden="true"
+                className="ml-auto size-4 shrink-0 group-open:rotate-90"
+              />
+            </summary>
+            <div className="grid gap-2 rounded-control bg-canvas p-3 text-sm leading-relaxed text-ink-soft">
+              <p>
+                Untuk meminta penarikan persetujuan, hubungi pihak CORe ISEC Consulting yang
+                mengundang Anda.
+              </p>
+              <p>
+                Setelah diproses, akun dinonaktifkan dan Anda keluar dari semua perangkat. Akun
+                hanya dapat diaktifkan kembali dengan persetujuan baru. Permintaan penghapusan data
+                disampaikan secara terpisah.
+              </p>
+            </div>
+          </details>
+        </section>
+      </div>
     </>
   );
 }
@@ -72,7 +116,7 @@ function ProfileForm({ profile }: { profile: MemberProfileData }) {
   return (
     <form
       onSubmit={submit}
-      className="mt-4 grid min-w-0 max-w-lg gap-5 rounded-panel border border-line bg-surface p-4 sm:p-6"
+      className="grid min-w-0 gap-5 rounded-panel border border-line bg-surface p-4 sm:p-6"
     >
       <p role="status">
         <StatusBadge tone={profile.complete ? "success" : "attention"}>
@@ -97,7 +141,7 @@ function ProfileForm({ profile }: { profile: MemberProfileData }) {
           name="phoneE164"
           type="tel"
           autoComplete="tel"
-          placeholder="+62812?"
+          placeholder="+62812…"
           required
           defaultValue={profile.phoneE164 ?? ""}
         />

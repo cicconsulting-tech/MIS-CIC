@@ -12,7 +12,8 @@
 | Cron Triggers | Dipakai, satu pemicu per lingkungan | Free Plan memberi 5 per akun, dibagi dev dan produksi |
 | Turnstile | Dipakai | Formulir publik |
 | Cache API | Dipakai | Data landing page |
-| Rate Limiting binding | Dipakai bila tersedia di Free | Ketersediaan plan unverified |
+| Rate Limiting binding | Dipakai untuk direktori konsultan publik (LP-06) | Berstatus GA sejak 19 September 2025, tetapi halaman resminya tidak menyebut plan. Pemasangan development yang pertama membuktikannya; bila ditolak, seluruh pemasangan gagal dan bindingnya harus dilepas |
+| Cache API | Dipakai untuk direktori konsultan publik (LP-06) | Per lokasi, tanpa penghapusan serentak, dan dipakai bersama satu domain; kuncinya memuat lingkungan dan versi data |
 | Workers Logs | Dipakai | 500 MB log per hari di Free, retensi maksimum 7 hari |
 | KV | **Tidak dipakai pada MVP** | Lihat bagian 2 |
 | Queues | Ditunda | Tersedia di Free (10.000 operasi per hari, sekitar 3.333 pesan), tetapi pesan hilang setelah 24 jam. Outbox D1 lebih awet dan sudah cukup |
@@ -85,4 +86,4 @@ Saat database dibuat, pilih location hint Asia Pasifik. Hint tidak menjamin loka
 | Impor | Dibaca di browser, dikirim 50 baris per request, tiap potongan satu batch |
 | Ekspor | Server mengirim data per halaman; browser menyusun file; maksimum 10.000 baris |
 | Cron | Paling banyak 5 job integrasi per eksekusi; sisanya dilanjutkan 10 menit kemudian |
-| Rate limiting | Login 10 per menit, form publik 5 per menit, API 120 per menit per pengguna |
+| Rate limiting | Login 10 per menit, form publik 5 per menit, API 120 per menit per pengguna (rencana); direktori konsultan publik 60 per menit per jaringan (terpasang di kode) |

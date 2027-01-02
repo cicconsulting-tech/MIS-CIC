@@ -21,7 +21,11 @@ export default function PortalLayout() {
   const navigation = (
     <nav
       aria-label="Menu Member"
-      className="flex min-w-0 gap-1 border-t border-line pt-1 sm:gap-3 desktop:border-t-0 desktop:pt-0"
+      className={
+        formHeader
+          ? "grid gap-1"
+          : "fixed inset-x-0 bottom-0 z-20 flex min-w-0 gap-1 border-t border-line bg-surface px-2 pt-1 pb-[env(safe-area-inset-bottom)] desktop:static desktop:gap-3 desktop:border-0 desktop:p-0"
+      }
     >
       {links.map(({ to, label, icon: Icon }) => (
         <NavLink
@@ -29,13 +33,13 @@ export default function PortalLayout() {
           to={to}
           end
           className={({ isActive }) =>
-            "flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-t-control border-b-2 px-1 py-2 text-center text-xs font-semibold leading-tight sm:flex-none sm:flex-row sm:gap-2 sm:px-4 sm:text-sm " +
+            "flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-control border-2 px-1 py-2 text-center text-xs font-semibold leading-tight desktop:flex-none desktop:flex-row desktop:gap-2 desktop:px-4 desktop:text-sm " +
             (isActive
               ? "border-accent bg-brand-soft text-brand-strong"
               : "border-transparent text-ink-soft hover:bg-canvas hover:text-brand")
           }
         >
-          <Icon aria-hidden="true" className="size-4 shrink-0" />
+          <Icon aria-hidden="true" className="size-5 shrink-0 desktop:size-4" />
           <span className="min-w-0 wrap-break-word">{label}</span>
         </NavLink>
       ))}
@@ -55,7 +59,7 @@ export default function PortalLayout() {
                   <summary className="flex min-h-11 cursor-pointer items-center rounded-control border border-line px-3 text-sm font-medium">
                     Menu
                   </summary>
-                  <div className="absolute right-0 z-20 mt-2 w-44 rounded-panel border border-line bg-surface p-2 shadow-float [&_nav]:grid [&_nav_a]:flex-row [&_nav_a]:justify-start [&_nav_a]:px-3 [&_nav_a]:text-sm">
+                  <div className="absolute right-0 z-20 mt-2 w-44 rounded-panel border border-line bg-surface p-2 shadow-float [&_nav_a]:flex-row [&_nav_a]:justify-start [&_nav_a]:px-3 [&_nav_a]:text-sm">
                     {navigation}
                   </div>
                 </details>
@@ -70,7 +74,7 @@ export default function PortalLayout() {
         </div>
       </header>
       <main
-        className={`mx-auto min-w-0 px-4 py-5 sm:px-6 sm:py-8 ${formHeader ? "max-w-5xl" : "max-w-page"}`}
+        className={`mx-auto min-w-0 px-4 py-5 sm:px-6 sm:py-8 ${formHeader ? "max-w-5xl" : "max-w-page max-desktop:pb-[calc(5.5rem+env(safe-area-inset-bottom))]"}`}
       >
         <Suspense
           fallback={

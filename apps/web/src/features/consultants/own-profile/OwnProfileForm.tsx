@@ -7,7 +7,7 @@ import { useState } from "react";
 import { type FieldErrors, type Resolver, useForm } from "react-hook-form";
 import { Button } from "@/components/atoms/Button";
 import { ErrorNotice } from "@/components/molecules/ErrorNotice";
-import { SelectField, TextField } from "@/components/molecules/FormField";
+import { FieldRow, SelectField, TextField } from "@/components/molecules/FormField";
 import { Dialog, DialogActions } from "@/components/organisms/Dialog";
 import { ApiError } from "@/lib/api-client";
 import { applyServerErrors } from "@/lib/form-errors";
@@ -118,59 +118,63 @@ export function OwnProfileForm({ profile, saving, onSave, onReload, onClose }: P
   });
 
   return (
-    <Dialog title="Ubah profil saya" onClose={onClose}>
+    <Dialog title="Ubah profil saya" size="wide" onClose={onClose}>
       <form onSubmit={submit} noValidate className="grid gap-3">
-        <TextField
-          label="Nama panggilan"
-          autoComplete="off"
-          error={errors.nickname?.message}
-          {...form.register("nickname")}
-        />
-        <TextField
-          label="Nomor WA"
-          type="tel"
-          autoComplete="off"
-          placeholder="+62 812 3456 7890"
-          hint="Lengkap dengan kode negara, diawali +."
-          error={errors.phoneE164?.message}
-          {...form.register("phoneE164")}
-        />
-        <SelectField
-          label="Provinsi"
-          choices={provinceChoices}
-          {...form.register("province", { onChange: () => form.setValue("cityCode", "") })}
-        />
-        {provinces.isError && (
-          <ErrorNotice error={provinces.error} onRetry={() => provinces.refetch()} />
-        )}
-        <SelectField
-          label="Domisili"
-          choices={[
-            {
-              value: "",
-              label: cities.isLoading ? "Memuat kota dan kabupaten…" : "Pilih kota atau kabupaten",
-            },
-            ...cityChoices,
-          ]}
-          error={errors.cityCode?.message}
-          {...form.register("cityCode")}
-        />
-        {cities.isError && <ErrorNotice error={cities.error} onRetry={() => cities.refetch()} />}
-        <TextField
-          label="Aktivitas saat ini"
-          autoComplete="off"
-          hint="Boleh dikosongkan."
-          error={errors.currentActivity?.message}
-          {...form.register("currentActivity")}
-        />
-        <TextField
-          label="Link rapat pribadi"
-          type="url"
-          autoComplete="off"
-          hint="Boleh dikosongkan. Diawali https://."
-          error={errors.personalMeetingUrl?.message}
-          {...form.register("personalMeetingUrl")}
-        />
+        <FieldRow>
+          <TextField
+            label="Nama panggilan"
+            autoComplete="off"
+            error={errors.nickname?.message}
+            {...form.register("nickname")}
+          />
+          <TextField
+            label="Nomor WA"
+            type="tel"
+            autoComplete="off"
+            placeholder="+62 812 3456 7890"
+            hint="Lengkap dengan kode negara, diawali +."
+            error={errors.phoneE164?.message}
+            {...form.register("phoneE164")}
+          />
+          <SelectField
+            label="Provinsi"
+            choices={provinceChoices}
+            {...form.register("province", { onChange: () => form.setValue("cityCode", "") })}
+          />
+          {provinces.isError && (
+            <ErrorNotice error={provinces.error} onRetry={() => provinces.refetch()} />
+          )}
+          <SelectField
+            label="Domisili"
+            choices={[
+              {
+                value: "",
+                label: cities.isLoading
+                  ? "Memuat kota dan kabupaten…"
+                  : "Pilih kota atau kabupaten",
+              },
+              ...cityChoices,
+            ]}
+            error={errors.cityCode?.message}
+            {...form.register("cityCode")}
+          />
+          {cities.isError && <ErrorNotice error={cities.error} onRetry={() => cities.refetch()} />}
+          <TextField
+            label="Aktivitas saat ini"
+            autoComplete="off"
+            hint="Boleh dikosongkan."
+            error={errors.currentActivity?.message}
+            {...form.register("currentActivity")}
+          />
+          <TextField
+            label="Link rapat pribadi"
+            type="url"
+            autoComplete="off"
+            hint="Boleh dikosongkan. Diawali https://."
+            error={errors.personalMeetingUrl?.message}
+            {...form.register("personalMeetingUrl")}
+          />
+        </FieldRow>
         {stale && (
           <div role="alert" className="rounded-control bg-accent-soft px-3 py-2 text-accent-ink">
             <p>

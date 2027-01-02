@@ -42,7 +42,10 @@ export function ProjectTable({ detailOf, onOpen, ...table }: Props) {
         </>
       ),
     },
-    { header: "Jenis", cell: (row) => typeLabels[row.type] },
+    {
+      header: "Jenis",
+      cell: (row) => <span className="whitespace-nowrap">{typeLabels[row.type]}</span>,
+    },
     { header: "Ketua", cell: (row) => row.leadName },
     {
       header: "Status",
@@ -54,7 +57,11 @@ export function ProjectTable({ detailOf, onOpen, ...table }: Props) {
     },
     {
       header: "Target selesai",
-      cell: (row) => (row.targetEndsOn ? formatDay(row.targetEndsOn) : "–"),
+      cell: (row) => (
+        <span className="whitespace-nowrap">
+          {row.targetEndsOn ? formatDay(row.targetEndsOn) : "–"}
+        </span>
+      ),
     },
   ];
   return (

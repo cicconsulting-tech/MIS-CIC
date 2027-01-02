@@ -9,6 +9,8 @@ type Props = {
   navigation: ReactNode;
   /** Bagian bawah menu samping desktop, selalu terlihat. Tidak tampil di HP. */
   sidebarFooter: ReactNode;
+  /** Keterangan letak halaman di kiri header desktop. */
+  location?: ReactNode;
   /** Menu akun di kanan header. */
   account: ReactNode;
   children: ReactNode;
@@ -23,6 +25,7 @@ export function DashboardLayout({
   compactBrand,
   navigation,
   sidebarFooter,
+  location,
   account,
   children,
 }: Props) {
@@ -48,20 +51,23 @@ export function DashboardLayout({
         Langsung ke isi
       </a>
 
-      <div className="z-20 border-line bg-surface max-desktop:fixed max-desktop:inset-x-0 max-desktop:bottom-0 max-desktop:border-t max-desktop:bg-surface/95 max-desktop:px-1.5 max-desktop:pt-1.5 max-desktop:pb-safe max-desktop:backdrop-blur-md desktop:sticky desktop:top-0 desktop:flex desktop:h-dvh desktop:flex-col desktop:border-r desktop:py-5">
-        <div className="shrink-0 px-5.5 pb-3.5 max-desktop:hidden">{brand}</div>
+      <div className="z-20 border-line bg-surface max-desktop:fixed max-desktop:inset-x-0 max-desktop:bottom-0 max-desktop:border-t max-desktop:bg-surface/95 max-desktop:px-1.5 max-desktop:pt-1.5 max-desktop:pb-safe max-desktop:backdrop-blur-md desktop:sticky desktop:top-0 desktop:flex desktop:h-dvh desktop:flex-col desktop:border-r desktop:pb-3">
+        <div className="flex h-17 shrink-0 items-center border-b border-line px-5.5 max-desktop:hidden">
+          {brand}
+        </div>
         {/* Hanya menunya yang bergulir. Jarak atas dan bawah memberi tempat bagi cincin fokus. */}
-        <div className="desktop:min-h-0 desktop:flex-1 desktop:overflow-y-auto desktop:overscroll-contain desktop:px-3.5 desktop:py-1">
+        <div className="desktop:min-h-0 desktop:flex-1 desktop:overflow-y-auto desktop:overscroll-contain desktop:px-3 desktop:py-3">
           {navigation}
         </div>
-        <div className="mx-3.5 shrink-0 border-t border-line pt-3 max-desktop:hidden">
+        <div className="mx-3 shrink-0 border-t border-line pt-3 max-desktop:hidden">
           {sidebarFooter}
         </div>
       </div>
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-surface px-3.5 py-2.5 desktop:justify-end desktop:px-8 desktop:py-3.5">
+        <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-surface px-3.5 py-2.5 desktop:h-17 desktop:px-8 desktop:py-0">
           <div className="desktop:hidden">{compactBrand}</div>
+          <div className="min-w-0 max-desktop:hidden">{location}</div>
           {account}
         </header>
 
@@ -69,7 +75,7 @@ export function DashboardLayout({
           ref={main}
           id="konten"
           tabIndex={-1}
-          className="w-full max-w-page px-3.5 pt-4.5 pb-nav focus-visible:outline-none desktop:px-8 desktop:pt-7 desktop:pb-15"
+          className="mx-auto w-full max-w-page px-3.5 pt-4.5 pb-nav focus-visible:outline-none desktop:px-8 desktop:pt-7 desktop:pb-15"
         >
           {children}
         </main>

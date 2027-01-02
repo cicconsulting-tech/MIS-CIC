@@ -16,7 +16,9 @@ export function DescriptionItem({ label, children }: { label: string; children: 
   return (
     <>
       <dt className="text-small text-ink-soft">{label}</dt>
-      <dd className="min-w-0 break-words">{isEmpty ? "–" : children}</dd>
+      <dd className="min-w-0 break-words">
+        {isEmpty ? <span className="text-ink-soft">–</span> : children}
+      </dd>
     </>
   );
 }

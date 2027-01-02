@@ -34,8 +34,8 @@ export default function DynamicConsultantSection({ source }: { source: LandingDi
       {state.status === "loading" && <p role="status">Memuat direktori konsultan…</p>}
       {state.status === "success" && (
         <p role="status">
-          Belum ada profil konsultan yang tersedia. Daerah dan keahliannya tampil di sini setelah
-          profilnya dipublikasikan.
+          Belum ada profil konsultan yang tersedia. Daerah dan spesialisasinya tampil di sini
+          setelah profilnya dipublikasikan.
         </p>
       )}
       {state.status === "error" && (

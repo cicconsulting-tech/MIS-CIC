@@ -83,7 +83,7 @@ export function ConsultantCard({ consultant, tone = "brand", children }: Props) 
         )}
       </DescriptionList>
       {internal && (
-        <section aria-label="Data internal" className="mt-5">
+        <section aria-label="Data internal" className="mt-5 border-t border-line pt-4">
           <h4 className="mb-2.5 font-display font-bold text-brand">Data internal</h4>
           <DescriptionList>
             <DescriptionItem label="Link rapat pribadi">

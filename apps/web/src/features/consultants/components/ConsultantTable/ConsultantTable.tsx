@@ -20,7 +20,7 @@ export function ConsultantTable({ query, detailOf, onOpen, ...paging }: Props) {
       header: "Nama",
       cell: (row) => (
         <span className="inline-flex items-center gap-2.5 text-left">
-          <Avatar name={row.name} size="sm" decorative />
+          <Avatar name={row.name} src={row.photoUrl} size="sm" decorative />
           <span className="min-w-0">
             <Link to={detailOf(row.id)} className="block font-semibold hover:text-brand-strong">
               {row.name}

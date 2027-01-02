@@ -160,6 +160,7 @@ Pengendalinya adalah prosedur, bukan database: izin tulis D1 hanya boleh dipegan
 | Tahap | Kontrol |
 |---|---|
 | Sebelum unggah | Izin diperiksa; ukuran dan tipe dibatasi per tujuan: foto profil 2 MB (usulan), logo 2 MB, foto notulensi 5 MB, hasil kerja 25 MB (usulan) |
+| Foto profil konsultan | Berkasnya di Cloudinary, bertipe `authenticated`. Hanya pemiliknya yang bisa mengganti atau menghapus; yang melihat mengikuti `consultants.read`. Halaman depan tidak memuatnya. Batas dan risikonya di [ADR-0014](../01-architecture/adr/ADR-0014-cloudinary-consultant-photos.md) |
 | Saat unggah | Gambar kecil lewat Worker dan diperiksa magic bytes-nya; file besar langsung ke sesi unggah Drive |
 | Setelah unggah | Server membaca ulang metadata dari Drive sebelum status menjadi `ready` |
 | Unduh | Lewat endpoint yang memeriksa izin; `Content-Disposition: attachment` dan `nosniff` |

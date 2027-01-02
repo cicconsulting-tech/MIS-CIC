@@ -16,7 +16,7 @@ const tones = {
 
 type Props = {
   name: string;
-  /** Hanya alamat milik aplikasi sendiri; CSP menolak gambar dari domain lain. */
+  /** Alamat dari server. CSP hanya mengizinkan aplikasi sendiri dan, di /app, Cloudinary. */
   src?: string | undefined;
   size?: keyof typeof sizes;
   tone?: keyof typeof tones;
@@ -46,6 +46,8 @@ export function Avatar({ name, src, size = "md", tone = "brand", decorative = fa
         <img
           src={src}
           alt={decorative ? "" : name}
+          referrerPolicy="no-referrer"
+          decoding="async"
           className="size-full object-cover"
           onError={() => setFailedSrc(src)}
         />

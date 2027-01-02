@@ -9,6 +9,7 @@ export * from "./client-import";
 export * from "./client-stages";
 export * from "./clients";
 export * from "./consultant-import";
+export * from "./consultant-photo";
 export * from "./consultants";
 export * from "./consultation-form";
 export * from "./consultation-requests";

@@ -6,7 +6,9 @@ import {
   type Page,
   phoneSearchDigits,
 } from "@cic/contracts";
+import type { MediaStorage } from "../../../kernel/media-storage";
 import type { ConsultantListReader } from "../application/ports";
+import { PHOTO_COLUMNS, PHOTO_JOIN, type PhotoColumns, photoOf } from "./d1-consultant-photos";
 
 type Sort = ConsultantListQuery["sort"];
 export type Joined = "users" | "cities" | "provinces" | "cohort";
@@ -98,7 +100,7 @@ export function listStatements(
        )
        SELECT c.id, c.code, u.full_name, c.nickname, c.city_code, ci.name AS city_name,
          ci.province_code, p.name AS province_name, cohort.label AS cohort_label,
-         c.is_available, c.archived_at, c.version,
+         c.is_available, c.archived_at, c.version, ${PHOTO_COLUMNS},
          (SELECT json_group_array(label) FROM (
            SELECT o.label FROM consultant_options co
            JOIN master_options o ON o.id = co.option_id
@@ -106,6 +108,7 @@ export function listStatements(
            ORDER BY o.sort_order, o.id
          )) AS expertise
        FROM picked JOIN consultants c ON c.id = picked.id ${joinSql(new Set(JOIN_ORDER))}
+         ${PHOTO_JOIN}
        ORDER BY ${sort.order}`,
       args: [...args, query.pageSize, (query.page - 1) * query.pageSize],
     },
@@ -123,7 +126,10 @@ export function listStatements(
  * angkatan, dan expertise dibaca sesudahnya untuk paling banyak 50 baris.
  */
 export class D1ConsultantListReader implements ConsultantListReader {
-  constructor(private readonly db: D1Database) {}
+  constructor(
+    private readonly db: D1Database,
+    private readonly media: MediaStorage | null,
+  ) {}
 
   async list(
     query: ConsultantListQuery,
@@ -136,7 +142,12 @@ export class D1ConsultantListReader implements ConsultantListReader {
     );
     const total = (totals?.results[0] as { total: number } | undefined)?.total ?? 0;
     return {
-      data: ((rows?.results ?? []) as Row[]).map(toSummary),
+      data: await Promise.all(
+        ((rows?.results ?? []) as Row[]).map(async (row) => ({
+          ...toSummary(row),
+          ...(await photoOf(this.media, row)),
+        })),
+      ),
       meta: { page, pageSize, total },
     };
   }
@@ -153,7 +164,7 @@ export class D1ConsultantListReader implements ConsultantListReader {
   }
 }
 
-type Row = {
+type Row = PhotoColumns & {
   id: string;
   code: string;
   full_name: string;

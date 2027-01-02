@@ -28,7 +28,7 @@ File spesifikasi asli tidak ada di repository. Kebutuhan di bawah berasal dari R
 
 ## 2. Migration `0006_consultants.sql` (nomor `0005` dipakai Riwayat Aktivitas)
 
-- `consultants`: kolom ERD **kecuali** `photo_file_id` (Phase 5) dan `custom_fields_json` (Post). Keduanya bisa ditambah nanti dengan `ALTER TABLE ADD COLUMN` (nullable dengan FK, atau NOT NULL dengan default), tanpa membangun ulang tabel.
+- `consultants`: kolom ERD **kecuali** `custom_fields_json` (Post), yang bisa ditambah nanti dengan `ALTER TABLE ADD COLUMN` (nullable dengan FK, atau NOT NULL dengan default), tanpa membangun ulang tabel.
   - `code` UNIQUE, `user_id` NOT NULL UNIQUE (FK users), `gender` CHECK (`male`, `female`), `city_code` FK cities, `class_origin_option_id` dan `cohort_option_id` FK master_options, `joined_on` TEXT `YYYY-MM-DD` dengan CHECK panjang, `is_available` dan `is_hidden_on_landing` CHECK (0, 1), `version`.
   - Index sebagian sesuai DATA_DICTIONARY (`archived_at IS NULL`): tersedia, angkatan, kota.
 - `consultant_options` dan `consultant_service_areas` sesuai ERD, dengan `ix_consultant_options_option` dan `ix_service_areas_province`.
@@ -309,4 +309,4 @@ Codex memegang `modules/consultants` dan `features/consultants`. Berkas bersama 
 
 ## 15. Ditunda
 
-Foto dan penyimpanan file (Phase 5), Excel, kolom tambahan, konfirmasi ulang 3 bulan, profil di landing page (Q-04, Phase 9), integrasi luar, deploy.
+Penyimpanan file selain foto profil (Phase 5), Excel, kolom tambahan, konfirmasi ulang 3 bulan, profil di landing page (Q-04, Phase 9), integrasi luar, deploy.

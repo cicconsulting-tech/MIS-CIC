@@ -5,13 +5,18 @@ import type {
   OptionSet,
   OwnConsultant,
 } from "@cic/contracts";
+import type { MediaStorage } from "../../../kernel/media-storage";
 import type { ConsultantScreenReader } from "../application/ports";
+import { PHOTO_COLUMNS, PHOTO_JOIN, type PhotoColumns, photoOf } from "./d1-consultant-photos";
 
 const LINKABLE_LIMIT = 20;
 
 /** Baca untuk layar: label dan nama ikut dibaca, dan kolom pribadi hanya bila diminta. */
 export class D1ConsultantScreenReader implements ConsultantScreenReader {
-  constructor(private readonly db: D1Database) {}
+  constructor(
+    private readonly db: D1Database,
+    private readonly media: MediaStorage | null,
+  ) {}
 
   async findDetail(
     id: string,
@@ -27,7 +32,7 @@ export class D1ConsultantScreenReader implements ConsultantScreenReader {
     };
   }
 
-  async findOwn(userId: string): Promise<OwnConsultant | null> {
+  async findOwn(userId: string): Promise<Omit<OwnConsultant, "canChangePhoto"> | null> {
     const found = await this.#find("user_id", userId, CONTACT);
     return found && { ...found.detail, ...contactOf(found.row) };
   }
@@ -43,13 +48,14 @@ export class D1ConsultantScreenReader implements ConsultantScreenReader {
              c.class_origin_option_id, origin.label AS class_origin_label,
              c.cohort_option_id, cohort.label AS cohort_label,
              c.current_activity, c.joined_on, c.is_available, c.archived_at,
-             c.version${columns}
+             c.version, ${PHOTO_COLUMNS}${columns}
            FROM consultants c
            JOIN users u ON u.id = c.user_id
            JOIN cities ci ON ci.code = c.city_code
            JOIN provinces p ON p.code = ci.province_code
            JOIN master_options origin ON origin.id = c.class_origin_option_id
            JOIN master_options cohort ON cohort.id = c.cohort_option_id
+           ${PHOTO_JOIN}
            WHERE c.${key} = ? LIMIT 1`,
         )
         .bind(value),
@@ -99,6 +105,7 @@ export class D1ConsultantScreenReader implements ConsultantScreenReader {
       isAvailable: row.is_available === 1,
       archivedAt: row.archived_at === null ? null : new Date(row.archived_at).toISOString(),
       version: row.version,
+      ...(await photoOf(this.media, row)),
     };
     return { row, detail };
   }
@@ -149,7 +156,7 @@ const contactOf = (row: DetailRow) => ({
 type OptionRow = { id: string; set_key: string; label: string };
 
 /** Kolom kontak dan pengelola hanya ada bila diminta lewat `columns`. */
-type DetailRow = {
+type DetailRow = PhotoColumns & {
   id: string;
   code: string;
   full_name: string;

@@ -26,8 +26,17 @@ async function loadOwn({ consultants }: Dependencies, actor: Actor, version: num
 }
 
 /** Null bila akun ini belum punya profil; itu keadaan biasa, bukan kesalahan. */
-export function createGetOwnConsultant({ reader }: { reader: ConsultantScreenReader }) {
-  return (actor: Actor): Promise<OwnConsultant | null> => reader.findOwn(actor.userId);
+export function createGetOwnConsultant({
+  reader,
+  hasPhotoStorage,
+}: {
+  reader: ConsultantScreenReader;
+  hasPhotoStorage: boolean;
+}) {
+  return async (actor: Actor): Promise<OwnConsultant | null> => {
+    const own = await reader.findOwn(actor.userId);
+    return own && { ...own, canChangePhoto: hasPhotoStorage && own.archivedAt === null };
+  };
 }
 
 /** Kolomnya dibatasi `updateOwnConsultantSchema`; catatan internal dan data pengelola tidak ada. */

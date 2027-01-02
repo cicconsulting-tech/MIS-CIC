@@ -145,6 +145,7 @@ sesi peminta. Respons memakai `Cache-Control: no-store`.
   - `GET /api/v1/me/consultant-profile` (`consultants.read`): profil dengan kontak sendiri, atau `data: null` bila belum ada. Tidak pernah memuat catatan internal atau pilihan landing.
   - `PATCH /api/v1/me/consultant-profile` (`consultants.manage`): hanya `nickname`, `cityCode`, `currentActivity`, `phoneE164`, dan `personalMeetingUrl`, dengan `version`. Kolom lain 400.
   - `PUT /api/v1/me/consultant-profile/availability` (`consultants.manage`): `{ version, isAvailable }`.
+  - `POST /api/v1/me/consultant-profile/photo/uploads`, `PUT` dan `DELETE /api/v1/me/consultant-profile/photo` (`consultants.manage`): izin unggah, konfirmasi `{ uploadId }`, dan penghapusan foto sendiri. Alurnya di [ADR-0014](../01-architecture/adr/ADR-0014-cloudinary-consultant-photos.md).
   - Keduanya wajib membawa `X-Expected-Actor`. Tanpa profil 404, versi usang 409, profil terarsip 422.
 - `GET /api/v1/me` mengirim `scopes`, cakupan terluas setiap izin pengguna itu sendiri, dan `ownPermissions`, izin yang juga diberikan dengan cakupan `own`. `roles` berisi nama peran menurut abjad. Ketiganya hanya untuk tampilan.
 - Scope `own` (Konsultan): rincian dijawab 404; membuat, menautkan, dan daftar akun dijawab 403. Profil sendiri lewat alamat di atas.

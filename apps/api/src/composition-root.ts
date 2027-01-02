@@ -91,6 +91,11 @@ import {
   createUpdateOwnConsultant,
 } from "./modules/consultants/application/own-consultant";
 import {
+  createConfirmPhoto,
+  createRemovePhoto,
+  createStartPhotoUpload,
+} from "./modules/consultants/application/photo";
+import {
   createGetConsultant,
   createListFormOptions,
   createListLinkableUsers,
@@ -103,6 +108,7 @@ import { D1ConsultantEditor } from "./modules/consultants/infrastructure/d1-cons
 import { D1ConsultantExportReader } from "./modules/consultants/infrastructure/d1-consultant-export-reader";
 import { D1ConsultantImportStore } from "./modules/consultants/infrastructure/d1-consultant-import-store";
 import { D1ConsultantListReader } from "./modules/consultants/infrastructure/d1-consultant-list-reader";
+import { D1ConsultantPhotos } from "./modules/consultants/infrastructure/d1-consultant-photos";
 import { D1ConsultantRepository } from "./modules/consultants/infrastructure/d1-consultant-repository";
 import { D1ConsultantScreenReader } from "./modules/consultants/infrastructure/d1-consultant-screen-reader";
 import { D1ConsultantSummary } from "./modules/consultants/infrastructure/d1-consultant-summary";
@@ -227,6 +233,7 @@ import type { SystemServices } from "./modules/system/presentation/system.routes
 import { createEdgeTextCache } from "./platform/cache/edge-text-cache";
 import { auditMarker } from "./platform/database/audit-log";
 import type { ActorResolver } from "./platform/http/authenticate";
+import { type CloudinarySettings, createCloudinary } from "./platform/media/cloudinary";
 
 // Merakit use case dengan implementasinya. Dipanggil per request karena `env` datang per request.
 
@@ -551,20 +558,33 @@ export function schedulingSetupServices(env: Env): SchedulingSetupServices {
   };
 }
 
+/** Ketiga isiannya secret Worker. Tanpa itu, foto tertutup dan inisial yang tampil. */
+const mediaOf = (env: Env) =>
+  createCloudinary(env as Env & CloudinarySettings, loadConfig(env).environment);
+
 export function ownProfileServices(env: Env): OwnProfileServices {
+  const media = mediaOf(env);
   const consultants = new D1ConsultantRepository(env.DB);
   const editing = { consultants, editor: new D1ConsultantEditor(env.DB), now };
+  const photo = { consultants, photos: new D1ConsultantPhotos(env.DB), media, now };
   return {
-    getOwnConsultant: createGetOwnConsultant({ reader: new D1ConsultantScreenReader(env.DB) }),
+    getOwnConsultant: createGetOwnConsultant({
+      reader: new D1ConsultantScreenReader(env.DB, media),
+      hasPhotoStorage: media !== null,
+    }),
     updateOwnConsultant: createUpdateOwnConsultant(editing),
     setOwnAvailability: createSetOwnAvailability(editing),
+    startPhotoUpload: createStartPhotoUpload({ ...photo, newId: () => crypto.randomUUID() }),
+    confirmPhoto: createConfirmPhoto(photo),
+    removePhoto: createRemovePhoto(photo),
   };
 }
 
 export function consultantServices(env: Env): ConsultantServices {
   const consultants = new D1ConsultantRepository(env.DB);
-  const reader = new D1ConsultantScreenReader(env.DB);
-  const list = { reader: new D1ConsultantListReader(env.DB) };
+  const media = mediaOf(env);
+  const reader = new D1ConsultantScreenReader(env.DB, media);
+  const list = { reader: new D1ConsultantListReader(env.DB, media) };
   const editing = { consultants, editor: new D1ConsultantEditor(env.DB), now };
   const writing = { consultants, writer: consultants, newId: uuidV7, now };
   return {

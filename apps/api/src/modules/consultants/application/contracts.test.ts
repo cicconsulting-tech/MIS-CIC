@@ -130,7 +130,7 @@ describe("kontrak profil konsultan", () => {
     expect(consultantDetailSchema.safeParse({ ...detail, email: contact.email }).success).toBe(
       false,
     );
-    expect(ownConsultantSchema.parse(own)).toEqual(own);
+    expect(ownConsultantSchema.parse(own)).toEqual({ ...own, canChangePhoto: false });
     expect(ownConsultantSchema.safeParse({ ...own, internalNotes: "Catatan" }).success).toBe(false);
     expect(privateConsultantSchema.parse(privateData)).toEqual(privateData);
   });

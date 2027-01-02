@@ -10,6 +10,7 @@ import type {
   Page,
 } from "@cic/contracts";
 import type { Actor } from "../../../kernel/actor";
+import type { MediaAsset } from "../../../kernel/media-storage";
 import type { EditableField } from "../domain/changes";
 import type { AccountCandidate, Consultant } from "../domain/consultant";
 import type { ConsultantReferences, ConsultantSelection } from "../domain/selection";
@@ -40,7 +41,7 @@ export interface ConsultantListReader {
 export interface ConsultantScreenReader {
   findDetail(id: string, access: { includePrivate: boolean }): Promise<ConsultantDetail | null>;
   /** Profil milik akun ini, dengan kontaknya tetapi tanpa kolom khusus pengelola. */
-  findOwn(userId: string): Promise<OwnConsultant | null>;
+  findOwn(userId: string): Promise<Omit<OwnConsultant, "canChangePhoto"> | null>;
   /** Akun internal tanpa profil, paling banyak 20 baris. */
   listLinkableUsers(q: string, access: { includeEmail: boolean }): Promise<LinkableUser[]>;
   listFormOptions(): Promise<ConsultantFormOption[]>;
@@ -84,6 +85,40 @@ export interface ConsultantEditor {
     actor: Actor,
     at: number,
   ): Promise<void>;
+}
+
+/** Penunjuk foto profil. Setiap foto memakai nama berkas baru; yang lama ditandai untuk dihapus. */
+export interface ConsultantPhotos {
+  /** False bila konsultan ini sudah meminta `max` izin sejak `since`. */
+  reserve(
+    upload: { id: string; consultantId: string; publicId: string; baseUrl: string; at: number },
+    limit: { max: number; since: number },
+  ): Promise<boolean>;
+  find(
+    id: string,
+    consultantId: string,
+  ): Promise<{
+    status: "pending" | "active" | "retired";
+    publicId: string;
+    baseUrl: string;
+  } | null>;
+  /** Mengganti foto yang berlaku. Gagal dengan StaleVersionError bila unggahannya sudah diputuskan. */
+  activate(
+    upload: { id: string; consultantId: string; asset: MediaAsset },
+    actor: Actor,
+    at: number,
+  ): Promise<void>;
+  /** False bila tidak ada foto yang berlaku. */
+  removeActive(consultantId: string, actor: Actor, at: number): Promise<boolean>;
+  retire(id: string, at: number): Promise<void>;
+  /** Foto yang diganti, dan unggahan yang tidak selesai sampai `pendingBefore`. */
+  listUnused(
+    scope: { baseUrl: string; pendingBefore: number; first: string },
+    limit: number,
+  ): Promise<{ id: string; publicId: string }[]>;
+  /** Ditandai akan dihapus. False bila ternyata sudah dipakai. */
+  claim(id: string, at: number): Promise<boolean>;
+  forget(id: string, createdBefore: number): Promise<void>;
 }
 
 export interface ConsultantWriter {

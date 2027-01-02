@@ -16,6 +16,8 @@ export const actionLabels: Record<AuditAction, string> = {
   "consultant.created": "Profil konsultan dibuat",
   "consultant.linked": "Profil konsultan ditautkan ke akun",
   "consultant.updated": "Profil konsultan diubah",
+  "consultant.photo-updated": "Foto profil konsultan diganti",
+  "consultant.photo-removed": "Foto profil konsultan dihapus",
   "consultant.archived": "Profil konsultan diarsipkan",
   "consultant.import-checked": "Berkas impor konsultan diperiksa",
   "consultant.imported": "Konsultan diimpor",

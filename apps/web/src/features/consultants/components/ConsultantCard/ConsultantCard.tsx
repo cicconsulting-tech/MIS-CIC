@@ -19,18 +19,20 @@ type Props = {
   consultant: AnyConsultant;
   /** Oranye menandai profil sendiri, seperti prototipe. */
   tone?: "brand" | "accent";
+  /** Tindakan foto, tepat di bawah nama. */
+  photoActions?: ReactNode;
   /** Tindakan di bawah kartu. */
   children?: ReactNode;
 };
 
 /** Kartu profil (prototipe `kCard`), dipakai panel rincian dan halaman Profil Saya. */
-export function ConsultantCard({ consultant, tone = "brand", children }: Props) {
+export function ConsultantCard({ consultant, tone = "brand", photoActions, children }: Props) {
   const contact = hasContact(consultant) ? consultant : null;
   const internal = hasInternal(consultant) ? consultant : null;
   return (
     <>
       <div className="mb-4.5 flex items-center gap-3 pr-12">
-        <Avatar name={consultant.name} size="xl" tone={tone} decorative />
+        <Avatar name={consultant.name} src={consultant.photoUrl} size="xl" tone={tone} decorative />
         <div className="min-w-0">
           <h3 className="text-lg font-bold break-words">{consultant.name}</h3>
           <p className="text-small text-ink-soft">
@@ -38,6 +40,7 @@ export function ConsultantCard({ consultant, tone = "brand", children }: Props) 
           </p>
         </div>
       </div>
+      {photoActions}
       {contact && <ContactActions contact={contact} />}
       <DescriptionList>
         <DescriptionItem label="Panggilan">{consultant.nickname}</DescriptionItem>
@@ -114,7 +117,7 @@ function MeetingLink({ url }: { url: string | null }) {
   );
 }
 
-function ContactActions({ contact }: { contact: OwnConsultant }) {
+function ContactActions({ contact }: { contact: Pick<OwnConsultant, "email" | "phoneE164"> }) {
   const [copy, setCopy] = useState<"idle" | "done" | "failed">("idle");
   // Toast berada di belakang panel, jadi hasilnya ditampilkan di sebelah tombolnya.
   const copyEmail = () =>

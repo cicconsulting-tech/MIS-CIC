@@ -1,4 +1,6 @@
 name: Rilis production
+# Nomor permintaan di judul membuat `pnpm release run` mengenali run miliknya sendiri.
+run-name: Rilis production ${{ inputs.commit }} [${{ inputs.request }}]
 
 # Tidak pernah berjalan sendiri: hanya dijalankan pemilik proyek dari tab Actions, untuk satu commit di
 # main yang CI-nya sudah lulus. Syaratnya di scripts/check-release.mjs, langkahnya di
@@ -14,6 +16,10 @@ on:
         description: Ketik alamat production untuk memastikan
         required: true
         type: string
+      request:
+        description: Nomor permintaan di izin dan klaim. Diisi otomatis oleh pnpm release run
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -25,8 +31,9 @@ concurrency:
 jobs:
   verify:
     name: Periksa syarat rilis
-    # Sakelar dibaca dari variable tingkat repository, sebelum job dimulai.
-    if: vars.DEPLOY_PRODUCTION == 'true' && github.ref == 'refs/heads/main'
+    # Sakelar dibaca dari variable tingkat repository, sebelum job dimulai. Isinya izin sekali pakai;
+    # nilai "true" tidak berlaku. Klaimnya diperiksa di dalam job.
+    if: startsWith(vars.DEPLOY_PRODUCTION, format('permit:{0}:', inputs.commit)) && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -40,13 +47,14 @@ jobs:
         env:
           COMMIT: ${{ inputs.commit }}
           CONFIRMATION: ${{ inputs.confirmation }}
+          REQUEST: ${{ inputs.request }}
           GATE: ${{ vars.DEPLOY_PRODUCTION }}
           GH_TOKEN: ${{ github.token }}
 
   deploy:
     name: Rilis ke production
     needs: verify
-    if: vars.DEPLOY_PRODUCTION == 'true' && github.ref == 'refs/heads/main'
+    if: startsWith(vars.DEPLOY_PRODUCTION, format('permit:{0}:', inputs.commit)) && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Tanpa Required reviewers, job ini langsung berjalan sesudah `verify`: menjalankan workflow dan
@@ -66,6 +74,7 @@ jobs:
         env:
           COMMIT: ${{ inputs.commit }}
           CONFIRMATION: ${{ inputs.confirmation }}
+          REQUEST: ${{ inputs.request }}
           GATE: ${{ vars.DEPLOY_PRODUCTION }}
           GH_TOKEN: ${{ github.token }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,23 +86,37 @@ jobs:
           node-version-file: .node-version
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      # Pemeriksa terakhir selalu dari revisi workflow ini, bukan dari commit yang dirilis: commit lama
+      # membawa pemeriksa lama. Diambil sesudah build, supaya build itu tidak bisa mengubahnya.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .release-check
+      # Klaim bisa dilepas selama build. Sesudah langkah ini database disentuh.
+      - name: Pastikan izin dan klaim masih aktif
+        run: node .release-check/scripts/deploy-permit.mjs production
+        env:
+          COMMIT: ${{ inputs.commit }}
+          REQUEST: ${{ inputs.request }}
+          GATE: ${{ vars.DEPLOY_PRODUCTION }}
+          GH_TOKEN: ${{ github.token }}
       # Titik pemulihan sebelum migration. Rilis berhenti bila titiknya tidak bisa dicatat.
       # --config: tanpa ini Wrangler mendahulukan wrangler.json di folder mana pun di atasnya.
       - name: Catat titik pemulihan D1
         run: pnpm --filter @cic/api exec wrangler --config wrangler.jsonc d1 time-travel info DB --env production
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - run: pnpm --filter @cic/api exec wrangler --config wrangler.jsonc d1 migrations apply DB --env production --remote
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       # Site key Turnstile bersifat publik. Bila kosong, Worker menutup pendaftaran.
       - run: pnpm --filter @cic/api exec wrangler --config wrangler.jsonc deploy --env production --var "APP_VERSION:${COMMIT::7}" --var "MEMBER_TURNSTILE_SITE_KEY:$SITE_KEY"
         env:
           SITE_KEY: ${{ vars.MEMBER_TURNSTILE_SITE_KEY }}
           COMMIT: ${{ inputs.commit }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - run: node scripts/deployment-readiness.mjs "$APP_URL" production "$COMMIT"
         env:

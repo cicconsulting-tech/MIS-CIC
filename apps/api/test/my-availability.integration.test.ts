@@ -237,7 +237,8 @@ describe("cuti dan buka khusus", () => {
 
   it.each([
     ["mulai kemarin", { startsOn: day(-1) }, "startsOn"],
-    ["selesai sebelum mulai", { startsOn: day(4) }, "endsOn"],
+    // Keduanya dihitung bersamaan, supaya pergantian hari di tengah test tidak menggeser salah satunya.
+    ["selesai sebelum mulai", { startsOn: day(4), endsOn: day(3) }, "endsOn"],
     ["lebih dari setahun", { endsOn: day(400) }, "endsOn"],
     ["tanggal yang tidak ada", { startsOn: "2027-02-30", endsOn: "2027-03-02" }, "startsOn"],
     ["shift asing", { shiftId: "asing" }, "shiftId"],

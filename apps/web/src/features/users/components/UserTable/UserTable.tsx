@@ -1,5 +1,6 @@
 import type { Page, User } from "@cic/contracts";
 import type { UseQueryResult } from "@tanstack/react-query";
+import { Pencil } from "lucide-react";
 import { Avatar } from "@/components/atoms/Avatar";
 import { StatusBadge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
@@ -63,6 +64,7 @@ export function UserTable({ query, onEdit, onPageChange, onPageSizeChange }: Pro
           aria-label={`Ubah ${user.name}`}
           onClick={() => onEdit(user)}
         >
+          <Pencil aria-hidden="true" className="size-4" />
           Ubah
         </Button>
       ),

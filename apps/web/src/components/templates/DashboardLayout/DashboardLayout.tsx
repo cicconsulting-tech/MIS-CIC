@@ -3,7 +3,7 @@ import { type MouseEvent, type ReactNode, useRef } from "react";
 type Props = {
   /** Merek lengkap di menu samping desktop. */
   brand: ReactNode;
-  /** Merek singkat di header HP (logo saja). */
+  /** Merek singkat di header (logo saja). */
   compactBrand: ReactNode;
   /** Menu utama: menu samping di desktop, bilah bawah di HP. */
   navigation: ReactNode;
@@ -66,8 +66,10 @@ export function DashboardLayout({
 
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-surface px-3.5 py-2.5 desktop:h-17 desktop:px-8 desktop:py-0">
-          <div className="desktop:hidden">{compactBrand}</div>
-          <div className="min-w-0 max-desktop:hidden">{location}</div>
+          <div className="flex min-w-0 items-center gap-3">
+            {compactBrand}
+            <div className="min-w-0 max-desktop:hidden">{location}</div>
+          </div>
           {account}
         </header>
 

@@ -99,9 +99,9 @@ async function fillProfile() {
   await userEvent.selectOptions(screen.getByLabelText("Angkatan"), "b1");
   await userEvent.click(screen.getByLabelText("Pemasaran"));
 }
-async function fillAccount() {
+async function fillAccount(phone = "+62 812-0000-0001") {
   await enter("Nama lengkap", "Rahma Contoh");
-  await enter("Nomor WA", "+62 812-0000-0001");
+  await enter("Nomor WA", phone);
   await enter("Email", "rahma@contoh.test");
 }
 const save = () => userEvent.click(screen.getByRole("button", { name: "Simpan" }));
@@ -110,7 +110,7 @@ const box = (name: string) => screen.getByRole("checkbox", { name }) as HTMLInpu
 describe("menambah konsultan", () => {
   it("membuat akun baru, lalu membuka rinciannya dengan keterangan akun nonaktif", async () => {
     const router = await openForm({ "POST /api/v1/consultants": created });
-    await fillAccount();
+    await fillAccount("0812-0000-0001");
     await fillProfile();
     await save();
 
@@ -139,7 +139,7 @@ describe("menambah konsultan", () => {
 
   it("menandai isian yang kosong atau salah tanpa memanggil server", async () => {
     await openForm();
-    await enter("Nomor WA", "0812345678");
+    await enter("Nomor WA", "08abc");
     await enter("Link rapat pribadi", "http://contoh.test");
     await save();
     for (const message of [

@@ -1,6 +1,6 @@
 # Sprint A — Business Foundation
 
-**Status:** arah disetujui pemilik proyek pada 2 Januari 2027. Kode dimulai sesudah PR #254 (T1) digabung. Analisis asalnya ada di PR #258 (`FEEDBACK_IMPACT_2027_01_02.md`).
+**Status:** arah disetujui pemilik proyek pada 2 Januari 2027. PR #254 (T1) sudah digabung. A1a dan A1b dikerjakan bersama di PR #264. Analisis asalnya ada di PR #258 (`FEEDBACK_IMPACT_2027_01_02.md`).
 
 **Keputusan yang dipegang:** Member menjadi satu-satunya daftar di layar. Tabel `clients`, data, dan relasinya tetap. Satu Member boleh mengikuti beberapa layanan, masing-masing dengan pipeline sendiri. T3 dan turunannya menunggu sprint ini. Tidak ada izin baru.
 
@@ -16,8 +16,8 @@
 | **A5** Papan per layanan | CRM memilih pipeline; Super Admin mengatur tahapnya | – | M | 3 | A2; isi tahap menunggu Q-81 |
 
 - S, M, dan L memakai ukuran di analisis PR #258, di luar CI dan tinjauan.
-- A1b menggantikan A6 di analisis itu. Pemilik proyek meminta landing konsisten sejak Master layanan.
-- A1b dan A2 bisa paralel. Begitu juga A3 dan A4, selama tugas yang kedua menyesuaikan navigasi.
+- A1b menggantikan A6 di analisis itu dan digabung ke PR yang sama dengan A1a, supaya sumbernya tidak sempat ganda.
+- A3 dan A4 bisa paralel, selama tugas yang kedua menyesuaikan navigasi.
 - Di `development` dan semua branch, migration terakhir adalah `0017`. T3 mengambil nomor sesudah `0019`.
 
 ## 2. A1 — Master layanan
@@ -43,13 +43,14 @@ Hasilnya: **yang tampil hari ini tidak berubah**. Landing tetap 8 dan formulir t
 |---|---|---|
 | `GET /api/v1/programs` | `master-data.manage` | Semua layanan, termasuk yang nonaktif |
 | `POST /api/v1/programs` | `master-data.manage` | Kunci dibuat server dari nama |
-| `PATCH /api/v1/programs/:id` | `master-data.manage` | Nama, keterangan, ikon, urutan, dan tiga sakelar. Memakai `version`; basi dijawab 409 `STALE_VERSION` |
+| `POST /api/v1/programs/:id/move` | `master-data.manage` | Menukar urutan dengan tetangganya |
+| `PATCH /api/v1/programs/:id` | `master-data.manage` | Nama, keterangan, ikon, dan tiga sakelar. Memakai `version`; basi dijawab 409 `STALE_VERSION` |
 | `GET /api/v1/consultation-requests/programs` | `consultation-requests.read` | Kunci dan nama untuk saringan, termasuk yang nonaktif supaya pengajuan lama tetap bisa dicari |
 | `GET /api/v1/public/landing/services` | Tanpa login | Hanya kunci, nama, keterangan, dan ikon dari layanan aktif yang `is_public` |
 
 - `requestProgramKeySchema` berubah dari tiga pilihan tetap menjadi pola teks. Server tetap memeriksa layanannya ada, aktif, dan bisa diajukan.
-- Setiap perubahan dicatat di audit: `program.created` dan `program.updated`.
-- Endpoint publik meniru direktori konsultan: pembatas laju yang sudah ada dengan kunci terpisah, dan simpanan server yang ikut versi data. Tidak ada binding baru.
+- Setiap perubahan dicatat di audit: `program.created`, `program.updated`, dan `program.reordered`.
+- Endpoint publik memakai pembatas laju direktori konsultan dengan kunci terpisah. Tanpa simpanan: isinya belasan baris, sama murahnya dengan memeriksa versi simpanan. Tidak ada binding baru.
 - Bila endpoint publik gagal, bagian Layanan menampilkan "Daftar layanan belum bisa dimuat", **bukan daftar bawaan**. Daftar bawaan akan menjadi sumber kedua dan bisa memunculkan layanan yang sudah dimatikan. Ini mengubah usulan di analisis.
 
 ### Selesai bila

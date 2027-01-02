@@ -82,11 +82,11 @@ Dua tabel berdiri sendiri: `scheduling_closed_dates` (tanggal tutup lembaga) dan
 
 ## 4. Rancangan migration
 
-Dua berkas, hanya menambah. Diperiksa 2 Januari 2027: migration terakhir di `development` adalah `0015`, dan tidak ada branch terbuka yang membawa migration. `0016` dan `0017` semula dicadangkan untuk 3A dan 3D; alokasi barunya dicatat di [rencana cepat](FAST_DEVELOPMENT_PLAN.md). Nomornya diperiksa ulang saat T1 dan T3 dimulai.
+Dua berkas, hanya menambah. Diperiksa 2 Januari 2027: migration terakhir di `development` adalah `0015`, dan tidak ada branch terbuka yang membawa migration. `0016` dipakai PR #250 (daftar pengajuan), jadi sprint ini memakai `0017` dan `0018`; alokasinya dicatat di [rencana cepat](FAST_DEVELOPMENT_PLAN.md). Nomor harus digabung berurutan, karena latihan backup production menolak urutan lain. Nomornya diperiksa ulang saat T1 dan T3 dimulai.
 
 SQL di bawah dipasang lewat Wrangler ke **D1 lokal** di atas `0001`–`0015`, lalu diuji: 20 tawaran bersamaan, bentrok konsultan dan klien, pemulihan slot kedaluwarsa, pembatasan pilihan, dua jenis jawaban, foreign key, dan index. Yang belum: D1 Cloudflare, dibuktikan di pemasangan development (T10).
 
-### `0016_consultant_schedules.sql`
+### `0017_consultant_schedules.sql`
 
 ```sql
 -- Menit dihitung dari 00.00 WIB. Jam shift tidak diubah: nonaktifkan, lalu buat yang baru.
@@ -165,7 +165,7 @@ INSERT INTO scheduling_settings (id) VALUES (1);
 -- Sengaja tanpa role_permissions: izinnya menunggu stakeholder (T11).
 ```
 
-### `0017_consultation_meetings.sql`
+### `0018_consultation_meetings.sql`
 
 ```sql
 -- Kebutuhan satu sesi, dalam bentuk yang bisa dihitung.
@@ -608,10 +608,10 @@ Level menurut [GIT_WORKFLOW bagian 7](../05-development/GIT_WORKFLOW.md#7-pemeri
 
 | Tugas | Isi | Level | Bergantung pada | Pelaksana |
 |---|---|---|---|---|
-| **T1** Fondasi jadwal | `0016`, kunci izin tanpa pembagian, kontrak ketersediaan, domain ketersediaan dan zona waktu | 3 | Instruksi mulai | Claude 2 |
+| **T1** Fondasi jadwal | `0017`, kunci izin tanpa pembagian, kontrak ketersediaan, domain ketersediaan dan zona waktu | 3 | Instruksi mulai | Claude 2 |
 | **T5a** Skor | Fungsi murni: skor, normalisasi, seri, tiga teratas | 2 | Instruksi mulai | Claude 1 |
 | **T2** Jadwal Saya | API dan layar konsultan, `ShiftGrid`, tanggal tutup, setelan | 2 | T1 | Claude 1 |
-| **T3** Mesin pemesanan | `0017`, tawaran, pelepasan dan pemulihan slot | 3 | T1 | Claude 2 |
+| **T3** Mesin pemesanan | `0018`, tawaran, pelepasan dan pemulihan slot | 3 | T1 | Claude 2 |
 | **T4** Kebutuhan dan preferensi | API kebutuhan; layar portal oleh Codex | 3 | T3 | Claude 1 |
 | **T5b** Rekomendasi dan pemilihan | Pembacaan calon, ukuran CPU, menyimpan pilihan | 3 | T4, T5a | Claude 1 |
 | **T7** Konfirmasi | Jawaban langsung dan catatan petugas, status pengajuan; layar portal oleh Codex | 3 | T3 | Claude 2 |
@@ -636,7 +636,7 @@ flowchart LR
 | | T1, Claude 2 | T5a, Claude 1 |
 |---|---|---|
 | Branch | `feature/m4-fondasi-jadwal` | `feature/m4-skor-konsultan` |
-| File | `database/migrations/0016_*`, `packages/contracts/src/permissions.ts`, `scheduling-availability.ts`, ekspor kontraknya, `modules/scheduling/public.ts`, `domain/availability*`, `domain/time-zone*`, `infrastructure/*.schema.ts`, ERD | Hanya `modules/scheduling/domain/matching/**` |
+| File | `database/migrations/0017_*`, `packages/contracts/src/permissions.ts`, `scheduling-availability.ts`, ekspor kontraknya, `modules/scheduling/public.ts`, `domain/availability*`, `domain/time-zone*`, `infrastructure/*.schema.ts`, ERD | Hanya `modules/scheduling/domain/matching/**` |
 | Masukan | Jadwal, pengecualian, tanggal tutup, slot terpakai | Fakta yang sudah jadi: jumlah expertise cocok, `preferred`/`other`, bidang, wilayah, jumlah sesi. **Tidak mengimpor apa pun dari T1** |
 | Selesai bila | Test migration di D1 lokal, aturan bagian 5 di semua cabang, tiga zona waktu, dan bukti tidak ada peran yang mendapat izin baru | Semua contoh bagian 6, normalisasi, seri, dan urutan masukan yang diacak memberi hasil sama |
 

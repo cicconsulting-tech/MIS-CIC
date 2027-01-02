@@ -18,6 +18,7 @@ await Promise.all([
   import("@/features/consultants/own-profile/OwnProfilePage"),
   import("@/features/devices/DevicesPage"),
   import("@/features/master-data/OptionsPage"),
+  import("@/features/programs/ProgramsPage"),
   import("@/features/projects/MyProjectsPage"),
   import("@/features/projects/ProjectsPage"),
   import("@/features/scheduling-setup/ClosedDatesPage"),

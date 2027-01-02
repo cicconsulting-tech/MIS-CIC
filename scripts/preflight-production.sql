@@ -46,7 +46,7 @@ SELECT (SELECT COUNT(*) FROM users) AS pengguna,
   (SELECT COUNT(*) FROM sessions) AS sesi,
   (SELECT COUNT(*) FROM audit_logs) AS audit;
 
--- T1 sesudah | harus: 16 | 0017_consultant_schedules.sql | 55 | 0 | 0 | 0 | 0
+-- T1 sesudah | harus: 17 | 0017_consultant_schedules.sql | 55 | 0 | 0 | 0 | 0
 -- Urutannya: migration, yang terakhir, trigger, pendaftaran terbuka, member, proyek, delegasi.
 SELECT (SELECT COUNT(*) FROM d1_migrations) AS migrasi,
   (SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1) AS terakhir,
@@ -56,7 +56,7 @@ SELECT (SELECT COUNT(*) FROM d1_migrations) AS migrasi,
   (SELECT COUNT(*) FROM projects) AS proyek,
   (SELECT COUNT(*) FROM client_delegations) AS delegasi;
 
--- T2 sesudah | harus: 7 | 95
+-- T2 sesudah | harus: 7 | 97
 SELECT (SELECT COUNT(*) FROM roles) AS peran, (SELECT COUNT(*) FROM role_permissions) AS izin;
 
 -- R1 hanya sesudah Worker pernah dikembalikan ke 8b4188e | harus: 0

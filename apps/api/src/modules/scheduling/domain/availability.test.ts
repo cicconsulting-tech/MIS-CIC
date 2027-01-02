@@ -171,6 +171,11 @@ describe("waktu kosong", () => {
     expect(minutes(found)).toEqual([540, 570, 600, 780, 810, 840]);
   });
 
+  it("rentang paling lama 14 hari, kedua ujungnya termasuk", () => {
+    expect(minutes(find({ endsOn: "2027-01-25" }))).toHaveLength(6);
+    expect(() => find({ endsOn: "2027-01-26" })).toThrow(RangeError);
+  });
+
   it("menolak lama sesi yang bukan kelipatan 30 menit", () => {
     expect(() => find({ durationMinutes: 45 })).toThrow(RangeError);
     expect(() => find({ durationMinutes: 0 })).toThrow(RangeError);

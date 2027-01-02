@@ -30,6 +30,7 @@ export const permissionSchema = z.enum([
   "clients.reopen",
   "clients.archive",
   "clients.export",
+  "consultation-requests.read",
   "crm-stages.manage",
   "members.read",
   "members.contact.read",

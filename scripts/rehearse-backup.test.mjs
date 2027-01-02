@@ -8,6 +8,8 @@ import path from "node:path";
 import { after, test } from "node:test";
 import {
   applyMigrations,
+  CANDIDATES,
+  candidateMigrations,
   loadBackup,
   MIGRATIONS,
   openDatabase,
@@ -97,13 +99,53 @@ for (const amount of [9, 10, 15])
     assert.deepEqual(result.problems, []);
     assert.deepEqual(
       [result.applied, result.total, result.triggers, result.superAdmins],
-      [amount, 16, 54, 1],
+      [amount, MIGRATIONS.length, 54, 1],
     );
     const table = (name) => result.tables.find(({ tabel }) => tabel === name);
     assert.deepEqual(table("users"), { tabel: "users", sebelum: 2, sesudah: 2, hilang: 0 });
     assert.deepEqual(table("sessions"), { tabel: "sessions", sebelum: 2, sesudah: 2, hilang: 0 });
     assert.deepEqual([table("roles").sebelum, table("roles").sesudah], [amount < 11 ? 6 : 7, 7]);
   });
+
+const cutover = (db) => rehearse(db, candidateMigrations("baf49f9"), { isCutover: true });
+const CONSULTATION_ACCESS =
+  "SELECT COUNT(*) AS n FROM role_permissions WHERE permission_key LIKE 'consultation_requests.%'";
+
+test("kandidat baf49f9: 15 menjadi 15, walau folder ini memuat migration yang lebih baru", () => {
+  assert.ok(MIGRATIONS.length > 15);
+  const pinned = candidateMigrations("baf49f9");
+  assert.deepEqual([pinned.length, pinned.at(-1).name], [15, "0015_consultation_requests.sql"]);
+  assert.equal(CANDIDATES.baf49f9.commit, "baf49f90c7e8aab67facc3d36b4f6aa4889d8abc");
+
+  const db = database(15);
+  db.exec(LEGITIMATE);
+  const loaded = loadBackup(dump(db));
+  const result = cutover(loaded);
+  assert.deepEqual(result.problems, []);
+  assert.deepEqual([result.applied, result.total], [15, 15]);
+  for (const { sebelum, sesudah, hilang } of result.tables)
+    assert.deepEqual([sesudah, hilang], [sebelum, 0]);
+  // Izin bawaan 0016 ada pada latihan upgrade, dan tidak pernah ada pada latihan kandidat.
+  assert.equal(loaded.prepare(CONSULTATION_ACCESS).get().n, 0);
+  const upgraded = loadBackup(dump(db));
+  assert.equal(rehearse(upgraded).applied, 15);
+  assert.ok(upgraded.prepare(CONSULTATION_ACCESS).get().n > 0);
+});
+
+test("kandidat baf49f9 menolak backup yang migration-nya kurang atau lebih", () => {
+  assert.throws(() => cutover(database(14)), /tepat 15 migration .*: 14 tercatat/);
+  assert.throws(() => cutover(database(16)), /Daftar migration tidak dikenal: 16 tercatat/);
+});
+
+test("kandidat baf49f9 menolak berkas migration yang berubah atau hilang", () => {
+  const changed = MIGRATIONS.map((item, index) =>
+    index === 14 ? { ...item, sql: `${item.sql}\n-- diubah` } : item,
+  );
+  assert.throws(() => candidateMigrations("baf49f9", changed), /0015_.* tidak sama dengan isi/);
+  const missing = MIGRATIONS.filter((_, index) => index !== 2);
+  assert.throws(() => candidateMigrations("baf49f9", missing), /0003_.* tidak sama dengan isi/);
+  assert.throws(() => candidateMigrations("toString"), /Kandidat tidak dikenal/);
+});
 
 test("akun Member yang sah lulus, dihitung, dan tidak berubah", () => {
   const db = database(15);
@@ -174,6 +216,45 @@ for (const [name, [change, problem]] of Object.entries(violations))
     assert.deepEqual(problems, [`Sebelum: ${problem}`, `Sesudah: ${problem}`]);
   });
 
+/** Batas CHECK dimatikan untuk menirukan isi yang seharusnya tidak mungkin tersimpan. */
+const unchecked = (sql) => `PRAGMA ignore_check_constraints = ON; ${sql};
+  PRAGMA ignore_check_constraints = OFF;`;
+const registrations = {
+  "barisnya hilang": ["DELETE FROM member_registration;", /bukan tepat satu baris dengan id 1/],
+  "ada baris kedua": [
+    unchecked("INSERT INTO member_registration (id, updated_at) VALUES (2, 0)"),
+    /pemeriksaan keutuhan gagal/,
+  ],
+  "id bukan 1": [unchecked("UPDATE member_registration SET id = 2"), /pemeriksaan keutuhan gagal/],
+  "is_open bukan 0 atau 1": [
+    unchecked("UPDATE member_registration SET is_open = 2"),
+    /pemeriksaan keutuhan gagal/,
+  ],
+  "versinya tidak valid": ["UPDATE member_registration SET version = 0;", /tidak valid/],
+  "teks persetujuannya tidak dikenal": [
+    "UPDATE member_registration SET consent_version = 'uji-development-1';",
+    /tidak valid/,
+  ],
+  terbuka: [
+    "UPDATE member_registration SET is_open = 1, consent_version = 'pilot-1';",
+    /pendaftaran Member terbuka/,
+  ],
+};
+for (const [name, [change, problem]] of Object.entries(registrations))
+  test(`pendaftaran Member tidak lulus: ${name}`, () => {
+    for (const run of [cutover, rehearse]) {
+      const db = database(15);
+      db.exec(LEGITIMATE + change);
+      assert.match(run(db).problems.join("\n"), problem);
+    }
+  });
+
+test("pendaftaran yang pernah dibuka lalu ditutup tetap lulus", () => {
+  const db = database(15);
+  db.exec("UPDATE member_registration SET consent_version = 'pilot-1', version = 3;");
+  assert.deepEqual(cutover(db).problems, []);
+});
+
 const mismatches = {
   "trigger hilang": ["DROP TRIGGER client_followups_kept", /definisi skema berbeda/],
   "tabel yang tidak dikenal": ["CREATE TABLE lain (id TEXT)", /definisi skema berbeda/],
@@ -242,7 +323,7 @@ test("berhenti: daftar migration tidak dikenal, atau migration gagal", () => {
 
 test("perintahnya: memeriksa SHA-256 dan enkripsi, dan tidak pernah menampilkan isi data", () => {
   const file = path.join(temporary, "backup.sql");
-  const run = (content, ...options) => {
+  const run = (content, { checksum, mode = ["--upgrade"] } = {}) => {
     writeFileSync(file, content);
     const hash = createHash("sha256").update(content).digest("hex");
     const { status, stdout, stderr } = spawnSync(
@@ -251,7 +332,8 @@ test("perintahnya: memeriksa SHA-256 dan enkripsi, dan tidak pernah menampilkan 
         "--no-warnings",
         "scripts/rehearse-backup.mjs",
         file,
-        ...(options.length ? options : [hash]),
+        checksum ?? hash,
+        ...mode,
         "--data-sintetis",
       ],
       { cwd: new URL("..", import.meta.url), encoding: "utf8" },
@@ -262,7 +344,19 @@ test("perintahnya: memeriksa SHA-256 dan enkripsi, dan tidak pernah menampilkan 
   const good = dump(database());
   assert.match(run(good).output, /LULUS/);
   assert.equal(run(good).status, 0);
-  assert.match(run(good, "0".repeat(64)).output, /BERHENTI: SHA-256/);
+  assert.match(run(good, { checksum: "0".repeat(64) }).output, /BERHENTI: SHA-256/);
+  // Jenis latihan wajib disebut tepat satu, dan kandidat menuntut 15 migration.
+  for (const mode of [[], ["--upgrade", "--kandidat", "baf49f9"], ["--kandidat"], ["--lain"]]) {
+    const { status, output } = run(good, { mode });
+    assert.match(output, /BERHENTI: Sebutkan tepat satu/);
+    assert.equal(status, 1);
+  }
+  const candidate = { mode: ["--kandidat", "baf49f9"] };
+  assert.match(run(good, candidate).output, /BERHENTI: Kandidat menuntut tepat 15 migration/);
+  const current = run(dump(database(15)), candidate);
+  assert.match(current.output, /Migration 15 menjadi 15;/);
+  assert.match(current.output, /LULUS: .* tepat 15 migration kandidat baf49f9 terpasang/);
+  assert.equal(current.status, 0);
   const broken = run(`${good}\nINSERT INTO users VALUES ('Nama Rahasia');`);
   assert.match(broken.output, /BERHENTI: Backup tidak bisa dimuat/);
   assert.equal(broken.status, 1);
@@ -271,7 +365,7 @@ test("perintahnya: memeriksa SHA-256 dan enkripsi, dan tidak pernah menampilkan 
   const hash = createHash("sha256").update(good).digest("hex");
   const plain = spawnSync(
     process.execPath,
-    ["--no-warnings", "scripts/rehearse-backup.mjs", file, hash],
+    ["--no-warnings", "scripts/rehearse-backup.mjs", file, hash, "--kandidat", "baf49f9"],
     {
       cwd: new URL("..", import.meta.url),
       encoding: "utf8",

@@ -2,9 +2,8 @@ import { useId } from "react";
 import { LoadingSkeleton } from "@/components/atoms/Skeleton";
 import { ErrorNotice } from "@/components/molecules/ErrorNotice";
 import { useClientStages } from "../../api";
-import { StageHistory } from "./StageHistory";
+import { type StageDraft, StageHistory } from "../StageMove";
 import { StageMover } from "./StageMover";
-import type { StageDraft } from "./stage-draft";
 
 type Props = {
   clientId: string;
@@ -37,7 +36,13 @@ export function ClientStagesSection({ clientId, draft, onDraft }: Props) {
       {stages.isSuccess && (
         <>
           <StageMover clientId={clientId} stages={stages.data} draft={draft} onDraft={onDraft} />
-          <StageHistory history={stages.data.history} />
+          <StageHistory
+            history={stages.data.history.map(({ from, to, ...entry }) => ({
+              ...entry,
+              from: from?.label ?? null,
+              to: to.label,
+            }))}
+          />
         </>
       )}
     </section>

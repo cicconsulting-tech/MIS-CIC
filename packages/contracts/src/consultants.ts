@@ -182,6 +182,8 @@ export const consultantSummarySchema = z.strictObject({
   isAvailable: z.boolean(),
   archivedAt: z.iso.datetime().nullable(),
   version,
+  /** Tidak ada bila belum punya foto. Alamatnya dibuat untuk jawaban ini saja; jangan disimpan. */
+  photoUrl: z.url({ protocol: /^https$/ }).optional(),
 });
 export type ConsultantSummary = z.infer<typeof consultantSummarySchema>;
 export const consultantPageSchema = pageSchema(consultantSummarySchema);
@@ -197,8 +199,13 @@ const detail = consultantSummarySchema.extend({
   currentActivity: activity,
 });
 const contact = { email: z.email(), phoneE164: phone.nullable(), personalMeetingUrl: meeting };
-export const ownConsultantSchema = detail.extend(contact);
-export const privateConsultantSchema = ownConsultantSchema.extend({
+export const ownConsultantSchema = detail.extend({
+  ...contact,
+  /** False bila profilnya diarsipkan, atau penyimpanan foto belum diatur di lingkungan ini. */
+  canChangePhoto: z.boolean().default(false),
+});
+export const privateConsultantSchema = detail.extend({
+  ...contact,
   internalNotes: notes,
   isHiddenOnLanding: z.boolean(),
 });

@@ -280,7 +280,7 @@ describe("pencarian dan hak akses", () => {
 });
 
 describe("biaya query", () => {
-  const reader = new D1ConsultantListReader(env.DB);
+  const reader = new D1ConsultantListReader(env.DB, null);
   const parse = (query: object) => consultantListQuerySchema.parse(query) as ConsultantListQuery;
 
   it("satu batch berisi dua pernyataan, berapa pun barisnya", async () => {

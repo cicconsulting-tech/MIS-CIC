@@ -51,6 +51,8 @@ const WITHOUT_BODY = [
   "DELETE /api/v1/me/sessions",
   "DELETE /api/v1/me/sessions/:id",
   "DELETE /api/v1/me/availability/exceptions/:id",
+  "DELETE /api/v1/me/consultant-profile/photo",
+  "POST /api/v1/me/consultant-profile/photo/uploads",
   "DELETE /api/v1/scheduling/closed-dates/:date",
   "POST /auth/logout",
 ];

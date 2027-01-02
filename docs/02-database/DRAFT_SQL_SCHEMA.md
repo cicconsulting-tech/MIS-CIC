@@ -184,7 +184,6 @@ CREATE TABLE consultants (
   is_available INTEGER NOT NULL DEFAULT 1 CHECK (is_available IN (0,1)), -- Bersedia menerima pekerjaan baru
   availability_confirmed_at INTEGER NOT NULL, -- Konfirmasi ketersediaan terakhir
   availability_prompted_at INTEGER, -- Waktu diminta konfirmasi ulang
-  photo_file_id TEXT REFERENCES files(id), -- Foto profil aktif
   is_hidden_on_landing INTEGER NOT NULL DEFAULT 0 CHECK (is_hidden_on_landing IN (0,1)), -- Disembunyikan Tim Pusat
   personal_meeting_url TEXT, -- Link Zoom milik konsultan (cadangan)
   internal_notes TEXT, -- Catatan internal; hanya Tim Pusat

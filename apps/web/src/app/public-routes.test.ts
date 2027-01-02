@@ -26,3 +26,19 @@ it("tautan pendaftaran lama dipindah server ke halaman yang mengizinkan Turnstil
   );
   expect(withTurnstile).toEqual(["/portal/masuk", "/app/member/pendaftaran"]);
 });
+
+// Alamat foto hanya boleh dimuat di dashboard. Halaman depan dan portal Member tetap tertutup.
+it("Cloudinary hanya diizinkan di /app, selain di pengaturan pendaftaran", () => {
+  const headers = linesOf("_headers");
+  const withCloudinary = headers.flatMap((line, index) =>
+    line.includes("cloudinary.com") && line.includes("Content-Security-Policy")
+      ? [[headers.slice(0, index).findLast((earlier) => earlier.startsWith("/")), line.trim()]]
+      : [],
+  );
+  expect(withCloudinary.map(([path]) => path)).toEqual(["/app", "/app/*"]);
+  for (const [, policy] of withCloudinary) {
+    expect(policy).toContain("img-src 'self' data: https://res.cloudinary.com;");
+    expect(policy).toContain("connect-src 'self' https://api.cloudinary.com;");
+    expect(policy).not.toContain("script-src");
+  }
+});

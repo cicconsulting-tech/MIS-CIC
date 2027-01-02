@@ -17,5 +17,6 @@ Status `accepted` hanya untuk keputusan yang sudah ditetapkan pemilik proyek. St
 | [ADR-0011](ADR-0011-booking-slots-unique-key.md) | Mencegah double booking dengan kunci slot | accepted |
 | [ADR-0012](ADR-0012-money-integer-versioned-plans.md) | Uang sebagai integer rupiah dan pembagian berversi | accepted |
 | [ADR-0013](ADR-0013-frontend-atomic-design-families.md) | Komponen frontend bersama disusun dengan Atomic Design per family | accepted |
+| [ADR-0014](ADR-0014-cloudinary-consultant-photos.md) | Foto profil konsultan disimpan di Cloudinary; D1 hanya menyimpan penunjuknya | accepted |
 
 ADR-0008 tetap proposed, karena pemetaan tahapnya menunggu jawaban Q-05.

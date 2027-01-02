@@ -12,8 +12,9 @@ import { isActorMismatch, useAuthorizationKey } from "@/session/private-data";
 import { ConsultantCard } from "../components/ConsultantCard";
 import { ownProblem, useOwnProfile, useOwnProfileWrite } from "./api";
 import { OwnProfileForm } from "./OwnProfileForm";
+import { PhotoActions } from "./photo/PhotoActions";
 
-/** Profil Saya (K-07). Foto (Phase 5) dan rekap imbalan (Phase 10) menyusul bersama fiturnya. */
+/** Profil Saya (K-07). Rekap imbalan (Phase 10) menyusul bersama fiturnya. */
 export default function OwnProfilePage() {
   const authorization = useAuthorizationKey();
   return (
@@ -83,7 +84,15 @@ function OwnProfile() {
         )
       )}
       <Panel>
-        <ConsultantCard consultant={profile.data} tone="accent">
+        <ConsultantCard
+          consultant={profile.data}
+          tone="accent"
+          photoActions={
+            profile.data.canChangePhoto && (
+              <PhotoActions hasPhoto={profile.data.photoUrl !== undefined} />
+            )
+          }
+        >
           {!archivedAt && (
             <Button
               className="mt-5"

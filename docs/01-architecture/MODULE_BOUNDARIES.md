@@ -11,7 +11,7 @@
 | master-data | Wilayah, pilihan, setelan, kolom tambahan, filter tersimpan, nomor urut | provinces, cities, master_options, app_settings, custom_field_definitions, saved_filters, number_sequences | Ringan |
 | notifications | Lonceng, pengumuman, to-do | notifications, announcements, announcement_provinces, personal_todos | Ringan |
 | documents | File, dokumen, template, formulir, izin Drive | files, documents, document_versions, document_downloads, drive_permissions, forms, form_versions, form_responses | Penuh |
-| consultants | Profil dan ketersediaan umum konsultan | consultants, consultant_options, consultant_service_areas | Penuh |
+| consultants | Profil dan ketersediaan umum konsultan | consultants, consultant_options, consultant_service_areas, consultant_photos | Penuh |
 | programs | Program, versi alur, checklist | programs, program_versions, workflow_stages, workflow_transitions, qa_checklist_items | Penuh |
 | client-access | Delegasi klien | client_delegations, client_delegation_groups | Penuh |
 | clients | Klien, CRM, follow up, pengajuan | clients, crm_stages, client_stage_history, client_followups, intake_sources, consultation_requests | Penuh |

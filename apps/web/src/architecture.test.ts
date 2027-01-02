@@ -167,14 +167,18 @@ describe("fitur memakai pintu yang mengenal akun", () => {
     );
     expect(mentions).toHaveLength(paths.length);
     // Tidak ada yang memanggil API di luar klien bersama. Peta landing membaca berkas statis, dan
-    // layanan landing membaca endpoint publik tanpa mengirim sesi.
+    // layanan landing membaca endpoint publik tanpa mengirim sesi. Foto dikirim ke penyimpanannya.
     expect(using(/\bfetch\(/)).toEqual([
+      "./features/consultants/own-profile/photo/api.ts",
       "./features/landing/components/ConsultantSection/ConsultantMap.tsx",
       "./features/landing/services-api.ts",
       "./lib/api-client.ts",
     ]);
     expect(sources["./features/landing/services-api.ts"]).toMatch(
       /fetch\("\/api\/v1\/public\/landing\/services", \{\s*method: "GET",\s*credentials: "omit"/,
+    );
+    expect(sources["./features/consultants/own-profile/photo/api.ts"]).toMatch(
+      /fetch\(url, \{\s*method: "POST",\s*credentials: "omit"/,
     );
   });
 

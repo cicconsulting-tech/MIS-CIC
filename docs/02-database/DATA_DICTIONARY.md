@@ -12,7 +12,7 @@ Dokumen ini dibuat dari [DRAFT_SQL_SCHEMA](DRAFT_SQL_SCHEMA.md), jadi keduanya s
 |---|---|
 | Identity & Access | [users](#users), [roles](#roles), [role_permissions](#role_permissions), [user_roles](#user_roles), [sessions](#sessions), [consent_records](#consent_records) |
 | Master Data & Configuration | [provinces](#provinces), [cities](#cities), [master_options](#master_options), [app_settings](#app_settings), [custom_field_definitions](#custom_field_definitions), [saved_filters](#saved_filters), [number_sequences](#number_sequences) |
-| Consultants | [consultants](#consultants), [consultant_options](#consultant_options), [consultant_service_areas](#consultant_service_areas) |
+| Consultants | [consultants](#consultants), [consultant_photos](#consultant_photos), [consultant_options](#consultant_options), [consultant_service_areas](#consultant_service_areas) |
 | Members, Clients & CRM | [members](#members), [crm_stages](#crm_stages), [intake_sources](#intake_sources), [clients](#clients), [client_stage_history](#client_stage_history), [client_followups](#client_followups), [client_delegations](#client_delegations), [client_delegation_groups](#client_delegation_groups), [consultation_requests](#consultation_requests), [client_results](#client_results) |
 | Programs & Workflow Configuration | [programs](#programs), [program_versions](#program_versions), [workflow_stages](#workflow_stages), [workflow_transitions](#workflow_transitions), [qa_checklist_items](#qa_checklist_items) |
 | Assignments, Assessments & QA | [assignments](#assignments), [assignment_members](#assignment_members), [assignment_stage_history](#assignment_stage_history), [assessment_submissions](#assessment_submissions), [submission_files](#submission_files), [qa_reviews](#qa_reviews), [qa_review_items](#qa_review_items) |
@@ -238,7 +238,6 @@ Profil konsultan. Nama, email, dan WA ada di users.
 | is_available | INTEGER | tidak | `1` | - | Bersedia menerima pekerjaan baru |
 | availability_confirmed_at | INTEGER | tidak | - | - | Konfirmasi ketersediaan terakhir |
 | availability_prompted_at | INTEGER | ya | - | - | Waktu diminta konfirmasi ulang |
-| photo_file_id | TEXT | ya | - | FK files | Foto profil aktif. Belum ada di migration 0006; ditambahkan di Phase 5 |
 | is_hidden_on_landing | INTEGER | tidak | `0` | - | Disembunyikan Tim Pusat. `0` berarti tampil otomatis selama tidak diarsipkan (Q-04, 31 Desember 2026) |
 | personal_meeting_url | TEXT | ya | - | - | Link Zoom milik konsultan (cadangan) |
 | internal_notes | TEXT | ya | - | - | Catatan internal; hanya Tim Pusat |
@@ -249,6 +248,24 @@ Profil konsultan. Nama, email, dan WA ada di users.
 | version | INTEGER | tidak | `1` | - | Optimistic locking |
 
 index ix_consultants_available (is_available, joined_on) bila `archived_at IS NULL`; index ix_consultants_cohort (cohort_option_id) bila `archived_at IS NULL`; index ix_consultants_city (city_code) bila `archived_at IS NULL`.
+
+### consultant_photos
+
+Penunjuk foto profil di Cloudinary. Isi gambar dan alamat bertanda tangan tidak pernah disimpan.
+
+| Kolom | Tipe | Null | Default | Kunci | Keterangan |
+|---|---|---|---|---|---|
+| id | TEXT | tidak | - | PK | UUID acak, bagian dari nama berkasnya |
+| consultant_id | TEXT | tidak | - | FK consultants | Pemilik |
+| status | TEXT | tidak | `'pending'` | - | Nilai: `pending` (izin unggah diberikan), `active`, `retired` (menunggu dihapus) |
+| public_id | TEXT | tidak | - | U | Nama berkas, memuat lingkungannya |
+| base_url | TEXT | tidak | - | - | Alamat dasar penyimpanannya |
+| asset_id | TEXT | ya | - | U | ID dari Cloudinary; terisi sesudah diperiksa |
+| format, width, height, bytes | TEXT, INTEGER | ya | - | - | Keadaan berkas menurut Cloudinary |
+| created_at | INTEGER | tidak | - | - | Waktu izin diberikan |
+| updated_at | INTEGER | tidak | - | - | Waktu diubah atau dicoba dihapus |
+
+unique index ux_consultant_photos_active (consultant_id) bila `status = 'active'`; index ix_consultant_photos_recent (consultant_id, created_at); index ix_consultant_photos_cleanup (updated_at) bila `status <> 'active'`.
 
 ### consultant_options
 

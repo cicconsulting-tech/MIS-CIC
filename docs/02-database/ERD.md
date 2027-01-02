@@ -253,7 +253,7 @@ erDiagram
 
 ```mermaid
 erDiagram
-  files |o--o{ consultants : photo_file_id
+  consultants ||--o{ consultant_photos : foto
   master_options ||--o{ consultants : cohort_option_id
   master_options ||--o{ consultants : class_origin_option_id
   cities ||--o{ consultants : city_code
@@ -276,7 +276,6 @@ erDiagram
     INTEGER is_available
     INTEGER availability_confirmed_at
     INTEGER availability_prompted_at
-    TEXT photo_file_id FK
     INTEGER is_hidden_on_landing
     TEXT personal_meeting_url
     TEXT internal_notes
@@ -285,6 +284,14 @@ erDiagram
     INTEGER created_at
     INTEGER updated_at
     INTEGER version
+  }
+  consultant_photos {
+    TEXT id PK
+    TEXT consultant_id FK
+    TEXT status
+    TEXT public_id
+    TEXT base_url
+    TEXT asset_id
   }
   consultant_options {
     TEXT consultant_id PK, FK

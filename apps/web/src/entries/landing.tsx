@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { consultantMap } from "@/features/landing/consultant-map";
 import { loadPublicDirectory } from "@/features/landing/directory-api";
+import { loadHeroText } from "@/features/landing/hero";
 import { LandingPage } from "@/features/landing/LandingPage";
 import type { LandingDirectorySource, LandingPreview } from "@/features/landing/landing.types";
 
@@ -34,7 +35,11 @@ const directory: Promise<LandingDirectorySource | undefined> =
 void Promise.all([preview, directory]).then(([data, directorySource]) => {
   createRoot(root).render(
     <StrictMode>
-      <LandingPage preview={data} directorySource={directorySource} />
+      <LandingPage
+        preview={data}
+        directorySource={directorySource}
+        loadHero={data ? undefined : loadHeroText}
+      />
     </StrictMode>,
   );
 });

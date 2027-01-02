@@ -26,6 +26,7 @@ const CrmSettingsPage = lazy(() => import("../features/crm-settings/CrmSettingsP
 const OptionsPage = lazy(() => import("../features/master-data/OptionsPage"));
 const OwnProfilePage = lazy(() => import("../features/consultants/own-profile/OwnProfilePage"));
 const MyAvailabilityPage = lazy(() => import("../features/availability/MyAvailabilityPage"));
+const LandingSettingsPage = lazy(() => import("../features/landing-settings/LandingSettingsPage"));
 const SchedulingSetupPage = lazy(() => import("../features/scheduling-setup/SchedulingSetupPage"));
 const ClosedDatesPage = lazy(() => import("../features/scheduling-setup/ClosedDatesPage"));
 const MyProjectsPage = lazy(() => import("../features/projects/MyProjectsPage"));
@@ -117,7 +118,10 @@ export const routes: RouteObject[] = [
       },
       {
         element: <RequirePermission permission="master-data.manage" scope="all" />,
-        children: [{ path: "setelan-penjadwalan", element: <SchedulingSetupPage /> }],
+        children: [
+          { path: "setelan-penjadwalan", element: <SchedulingSetupPage /> },
+          { path: "halaman-depan", element: <LandingSettingsPage /> },
+        ],
       },
       {
         element: <RequirePermission permission="consultants.read" scope="all" />,

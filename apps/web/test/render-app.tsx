@@ -17,6 +17,7 @@ await Promise.all([
   import("@/features/consultants/ConsultantsPage"),
   import("@/features/consultants/own-profile/OwnProfilePage"),
   import("@/features/devices/DevicesPage"),
+  import("@/features/landing-settings/LandingSettingsPage"),
   import("@/features/master-data/OptionsPage"),
   import("@/features/projects/MyProjectsPage"),
   import("@/features/projects/ProjectsPage"),

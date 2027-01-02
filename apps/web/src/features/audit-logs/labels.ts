@@ -61,6 +61,7 @@ export const actionLabels: Record<AuditAction, string> = {
   "scheduling-settings.updated": "Setelan penjadwalan diubah",
   "closed-date.created": "Tanggal tutup ditambahkan",
   "closed-date.removed": "Tanggal tutup dihapus",
+  "landing.updated": "Teks halaman depan diubah",
 };
 
 const targetLabels: Record<string, string> = {
@@ -85,6 +86,7 @@ const targetLabels: Record<string, string> = {
   shift: "Shift",
   "scheduling-settings": "Setelan penjadwalan",
   "closed-date": "Tanggal tutup",
+  landing: "Halaman depan",
 };
 
 export const actionLabel = (action: string) =>

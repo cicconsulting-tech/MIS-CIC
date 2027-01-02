@@ -117,6 +117,14 @@ const DELEGATED_GROUPS: Record<string, string> = {
   operations: "Operasional",
   performance: "Kinerja",
 };
+const LANDING_FIELDS: Record<string, string> = {
+  label: "Label kecil",
+  title: "Judul",
+  highlight: "Penutup judul",
+  lead: "Kalimat pembuka",
+  primaryLabel: "Teks tombol",
+};
+
 const PROJECT_FIELDS: Record<string, string> = {
   name: "Nama proyek",
   startsOn: "Tanggal mulai",
@@ -245,6 +253,9 @@ export function auditDetails(
     case "crm-stage.updated":
       add("Nama", shortText(metadata.label));
       add("Diubah", fieldNames({ label: "Nama", columnKey: "Kolom papan" }, metadata.fields));
+      break;
+    case "landing.updated":
+      add("Diubah", fieldNames(LANDING_FIELDS, metadata.fields));
       break;
     case "crm-column.updated":
       add("Nama", shortText(metadata.label));

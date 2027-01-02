@@ -58,6 +58,8 @@ Syarat persetujuan data wilayah: tanpa login tetap ditolak (401); kedua endpoint
 | Manajemen, Lead Consultant | – | Menunggu konfirmasi kewenangan (Lead Consultant juga Q-60) |
 | Marketing, QA, Konsultan, Member | – | Tidak diberi. Untuk Marketing ini lebih ketat daripada baris "Pengajuan konsultasi" di bawah dan usulan Q-63 |
 
+**Halaman depan (3 Januari 2027):** `GET` dan `PUT /admin/landing` memakai `master-data.manage` cakupan `all`, jadi hanya Super Admin. Usulan untuk Manajemen, Operasional, dan Marketing (bertanda * di bawah) belum disetujui dan tidak diberikan.
+
 **Lead Consultant (29 Desember 2026):** disetujui sebagai peran baru, tanpa menggantikan peran mana pun. Izinnya **belum disepakati** (Q-60), jadi belum ada di tabel di bawah dan tidak boleh diberi akses data.
 
 ## 1. System-level permissions

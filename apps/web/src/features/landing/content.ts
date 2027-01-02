@@ -8,12 +8,15 @@ import {
   Store,
   Workflow,
 } from "lucide-react";
+import { defaultHeroText } from "@/lib/landing-hero";
 import { publicContact } from "./contact";
 import type { LandingContent } from "./landing.types";
 import { publicStatistics } from "./statistics";
 
 /** Pengunjung halaman depan terutama calon klien. Tim dan konsultan pindah lewat tab di sana. */
 export const loginHref = "/portal/masuk";
+
+const { primaryLabel, ...heroText } = defaultHeroText;
 
 /**
  * Isi halaman biasa. Diambil dari isi bawaan prototipe dan **belum disetujui** sebagai teks resmi:
@@ -30,13 +33,8 @@ export const landingContent: LandingContent = {
     { id: "layanan", label: "Layanan" },
     { id: "kontak", label: "Kontak" },
   ],
-  hero: {
-    label: "Konsultan bisnis syariah",
-    title: "Tata bisnis Anda bersama",
-    highlight: "konsultan syariah",
-    lead: "Layanan konsultasi, assessment kesyar'ian, penataan sistem bisnis, dan pendampingan untuk membantu mewujudkan bisnis yang sesuai dengan prinsip syariah.",
-    primary: { label: "Kenali layanan kami", href: "#layanan" },
-  },
+  // Bisa diganti Super Admin di menu Halaman Depan.
+  hero: { ...heroText, primary: { label: primaryLabel, href: "#layanan" } },
   about: {
     eyebrow: "PROFIL",
     title: "Tentang CORe ISEC",

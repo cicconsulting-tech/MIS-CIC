@@ -166,11 +166,16 @@ describe("fitur memakai pintu yang mengenal akun", () => {
       (text) => text.match(/\bapiGetUnbound\(/g) ?? [],
     );
     expect(mentions).toHaveLength(paths.length);
-    // Tidak ada yang memanggil API di luar klien bersama; peta landing membaca berkas statis.
+    // Tidak ada yang memanggil API di luar klien bersama. Peta landing membaca berkas statis, dan
+    // teks landing membaca endpoint publik tanpa mengirim sesi.
     expect(using(/\bfetch\(/)).toEqual([
       "./features/landing/components/ConsultantSection/ConsultantMap.tsx",
+      "./features/landing/hero.ts",
       "./lib/api-client.ts",
     ]);
+    expect(sources["./features/landing/hero.ts"]).toMatch(
+      /fetch\("\/api\/v1\/public\/landing", \{\s*method: "GET",\s*credentials: "omit"/,
+    );
   });
 
   it("useNavigate langsung hanya di batas akun dan useAccountNavigate", () => {

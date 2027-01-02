@@ -31,7 +31,12 @@ export function HeroSection({
   primary,
   secondary,
   figures,
-}: LandingHero & { figures: readonly LandingFigure[] }) {
+  isWaiting = false,
+}: LandingHero & {
+  figures: readonly LandingFigure[];
+  /** Teksnya masih ditunggu: tempatnya tetap ada supaya susunannya tidak melompat. */
+  isWaiting?: boolean;
+}) {
   return (
     <section
       aria-labelledby="hero-title"
@@ -39,7 +44,7 @@ export function HeroSection({
     >
       <Backdrop />
       <div className="container-landing relative grid items-center gap-12 min-[821px]:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-        <div>
+        <div className={isWaiting ? "invisible" : undefined}>
           <p className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-medium text-ink shadow-hover">
             <Sparkle aria-hidden="true" className="size-4 fill-brand text-brand" />
             {label}

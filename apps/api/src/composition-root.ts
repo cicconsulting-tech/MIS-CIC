@@ -152,12 +152,22 @@ import type { AuthServices } from "./modules/identity/presentation/auth.routes";
 import type { IdentityServices } from "./modules/identity/presentation/identity.routes";
 import type { MemberServices } from "./modules/identity/presentation/members.routes";
 import { readSessionToken } from "./modules/identity/presentation/session-cookie";
+import {
+  createGetLandingSettings,
+  createReadPublicLanding,
+  createUpdateLanding,
+} from "./modules/landing/application/landing-settings";
+import type {
+  LandingSettingsServices,
+  PublicLandingServices,
+} from "./modules/landing/presentation/landing.routes";
 import { createCreateOption } from "./modules/master-data/application/create-option";
 import { createImportOptions } from "./modules/master-data/application/import-options";
 import { createListOptions } from "./modules/master-data/application/list-options";
 import { createMoveOption } from "./modules/master-data/application/move-option";
 import { createListCities, createListProvinces } from "./modules/master-data/application/regions";
 import { createUpdateOption } from "./modules/master-data/application/update-option";
+import { D1AppSettings } from "./modules/master-data/infrastructure/d1-app-settings";
 import { D1OptionImportStore } from "./modules/master-data/infrastructure/d1-option-import-store";
 import { D1OptionRepository } from "./modules/master-data/infrastructure/d1-option-repository";
 import { D1RegionRepository } from "./modules/master-data/infrastructure/d1-region-repository";
@@ -515,6 +525,21 @@ export function schedulingSetupServices(env: Env): SchedulingSetupServices {
     removeClosedDate: createRemoveClosedDate(closing),
   };
 }
+
+export function landingSettingsServices(env: Env): LandingSettingsServices {
+  const store = new D1AppSettings(env.DB, "landing");
+  return {
+    get: createGetLandingSettings({ store }),
+    update: createUpdateLanding({ store, now }),
+  };
+}
+
+/** Pembatasnya sama dengan direktori konsultan, tetapi dihitung terpisah. */
+export const publicLandingServices = (env: Env): PublicLandingServices => ({
+  allowsRequest: async (network) =>
+    (await env.PUBLIC_DIRECTORY_LIMITER.limit({ key: `teks-${network}` })).success,
+  read: createReadPublicLanding({ store: new D1AppSettings(env.DB, "landing") }),
+});
 
 export function ownProfileServices(env: Env): OwnProfileServices {
   const consultants = new D1ConsultantRepository(env.DB);

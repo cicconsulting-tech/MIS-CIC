@@ -8,6 +8,7 @@ import { PreviewNotice } from "./components/PreviewNotice";
 import { ServicesSection } from "./components/ServicesSection";
 import { TrustedPartners } from "./components/TrustedPartners";
 import { landingContent } from "./content";
+import { type loadHeroText, useHero } from "./hero";
 import type { LandingDirectorySource, LandingPreview } from "./landing.types";
 import { heroFigures, impactFigures, landingFigures } from "./statistics";
 
@@ -35,11 +36,15 @@ const DynamicConsultantSection = lazy(
 export function LandingPage({
   preview,
   directorySource,
+  loadHero,
 }: {
   preview?: LandingPreview | undefined;
   directorySource?: LandingDirectorySource | undefined;
+  /** Teks bagian utama dari server. Tanpa ini, teks bawaan langsung tampil. */
+  loadHero?: typeof loadHeroText | undefined;
 }) {
   const content = preview ?? landingContent;
+  const { hero, isWaiting } = useHero(content.hero, loadHero);
   const notice = directorySource?.notice ?? preview?.notice;
   const sections =
     directorySource && !content.sections.some(({ id }) => id === "konsultan")
@@ -53,7 +58,11 @@ export function LandingPage({
       {notice && <PreviewNotice text={notice} />}
       <LandingHeader sections={sections} register={content.register} />
       <main>
-        <HeroSection {...content.hero} figures={landingFigures(content.statistics, heroFigures)} />
+        <HeroSection
+          {...hero}
+          isWaiting={isWaiting}
+          figures={landingFigures(content.statistics, heroFigures)}
+        />
         {content.partners && <TrustedPartners {...content.partners} />}
         <AboutSection about={content.about} journey={content.journey} />
         <ServicesSection {...content.services} />

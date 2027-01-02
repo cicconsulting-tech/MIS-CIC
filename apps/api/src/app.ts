@@ -12,6 +12,7 @@ import {
   crmServices,
   dashboardServices,
   identityServices,
+  landingSettingsServices,
   masterDataServices,
   memberProfileServices,
   memberServices,
@@ -19,6 +20,7 @@ import {
   ownProfileServices,
   projectServices,
   publicConsultantServices,
+  publicLandingServices,
   regionServices,
   registrationServices,
   resolveActor,
@@ -47,6 +49,10 @@ import {
   type RegistrationServices,
 } from "./modules/identity/presentation/member-registration.routes";
 import { createMemberRoutes } from "./modules/identity/presentation/members.routes";
+import {
+  createLandingSettingsRoutes,
+  createPublicLandingRoutes,
+} from "./modules/landing/presentation/landing.routes";
 import { createMasterDataRoutes } from "./modules/master-data/presentation/master-data.routes";
 import { createRegionRoutes } from "./modules/master-data/presentation/regions.routes";
 import { createProjectRoutes } from "./modules/projects/presentation/projects.routes";
@@ -82,6 +88,7 @@ export function createApp(options: Options = {}): Hono<HttpEnv> {
   app.route("/auth", createAuthRoutes(options.authServices ?? authServices, registration));
   app.route("/api/v1/public", createRegistrationRoutes(registration));
   app.route("/api/v1/public", createPublicConsultantRoutes(publicConsultantServices));
+  app.route("/api/v1/public", createPublicLandingRoutes(publicLandingServices));
 
   // Butuh login: semua route di bawah ini.
   const testResolver = options.resolveActor;
@@ -103,6 +110,7 @@ export function createApp(options: Options = {}): Hono<HttpEnv> {
   app.route("/api/v1/members", createMemberRoutes(memberServices, registration));
   app.route("/api/v1/admin", createMasterDataRoutes(masterDataServices));
   app.route("/api/v1/admin", createAuditRoutes(auditServices));
+  app.route("/api/v1/admin", createLandingSettingsRoutes(landingSettingsServices));
   app.route("/api/v1/regions", createRegionRoutes(regionServices));
   app.route("/api/v1/clients", createClientRoutes(clientServices));
   app.route("/api/v1/clients/import", createClientImportRoutes(clientImportServices));

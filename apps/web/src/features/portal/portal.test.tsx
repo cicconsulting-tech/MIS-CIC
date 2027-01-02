@@ -3,6 +3,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "@/app/query-client";
+import { LOGOUT_FAILED } from "@/session/session";
 import { denied, meData, openApp } from "../../../test/render-app";
 
 const member = meData("m1", "Member Contoh", ["portal.profile:own"], ["Member"], "member");
@@ -39,6 +40,25 @@ describe("portal Member", () => {
     expect(links.map((link) => link.textContent)).toEqual(["Beranda", "Pengajuan", "Profil"]);
     expect(links[2]?.className).toContain("border-accent");
     expect(links[0]?.className).not.toContain("border-accent");
+  });
+
+  it("keluar yang gagal disebut, dan bisa diulang", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    let attempt = 0;
+    openApp("/portal", {
+      "GET /api/v1/me": () => Response.json({ data: member }),
+      "POST /auth/logout": () => {
+        attempt += 1;
+        return attempt === 1 ? denied(500, "INTERNAL", "x") : new Response(null, { status: 204 });
+      },
+    });
+    const button = await screen.findByRole("button", { name: "Keluar" });
+    await userEvent.click(button);
+    expect((await screen.findByText(LOGOUT_FAILED)).getAttribute("role")).toBe("alert");
+    expect(assign).not.toHaveBeenCalled();
+    await userEvent.click(button);
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/portal/masuk"));
   });
 
   it("pintu Member mengarah ke OAuth Member", async () => {

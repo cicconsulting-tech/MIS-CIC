@@ -23,7 +23,7 @@ const AvailabilitySwitch = lazy(
  * `/me` diminta lagi sebelum pindah ke halaman masuk.
  */
 function Account({ name, roles }: { name: string; roles: readonly string[] }) {
-  const { logout, pending } = useLogout();
+  const { logout, pending, problem } = useLogout();
   return (
     <AccountMenu
       devicesHref="/app/perangkat"
@@ -31,6 +31,7 @@ function Account({ name, roles }: { name: string; roles: readonly string[] }) {
       roles={roles}
       onLogout={logout}
       pending={pending}
+      problem={problem}
     />
   );
 }

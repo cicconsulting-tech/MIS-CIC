@@ -29,6 +29,10 @@ export function useCan(): (permission: Permission, scope?: Scope) => boolean {
   };
 }
 
+/** Jawabannya bisa hilang di jalan sesudah sesinya dicabut, jadi pesannya tidak memastikan. */
+export const LOGOUT_FAILED =
+  "Keluar belum berhasil. Akun Anda mungkin masih masuk di perangkat ini. Tekan Keluar sekali lagi.";
+
 /**
  * Keluar. Tombolnya ada di menu samping dan, di HP, di menu akun; keduanya memakai proses yang sama,
  * jadi yang sudah berjalan tidak dikirim lagi dan kedua tombol ikut nonaktif.
@@ -36,8 +40,10 @@ export function useCan(): (permission: Permission, scope?: Scope) => boolean {
 export function useLogout(signIn = "/app/masuk") {
   const client = useQueryClient();
   const running = useIsMutating({ mutationKey: LOGOUT }) > 0;
-  const { mutate, isSuccess } = useMutation({
+  const { mutate, isSuccess, isError } = useMutation({
     mutationKey: LOGOUT,
+    // Tanpa ini, saat offline permintaannya ditahan diam-diam dan tombolnya terkunci.
+    networkMode: "always",
     mutationFn: () => authPost("/logout"),
     // Data pengguna sebelumnya tidak boleh tertinggal di layar atau di memori.
     onSuccess: () => {
@@ -51,5 +57,7 @@ export function useLogout(signIn = "/app/masuk") {
     },
     // Tetap nonaktif sesudah berhasil, sampai halamannya berganti.
     pending: running || isSuccess,
+    /** Untuk ditampilkan dengan `role="alert"` di dekat tombol yang ditekan. */
+    problem: isError ? LOGOUT_FAILED : null,
   };
 }

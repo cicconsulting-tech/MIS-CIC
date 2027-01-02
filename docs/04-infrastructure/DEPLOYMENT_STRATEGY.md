@@ -55,8 +55,8 @@ Rilis production pertama tetap menunggu Phase R. Boleh tidaknya rilis dicatat di
 Dikerjakan sesudah rilis kandidat ini selesai dan promosinya diizinkan. Jangan merilis `main` di antara langkah 2 dan 6.
 
 1. 🟦 Pemilik proyek membuat branch `fix/batalkan-revert-262` dari `main` di GitHub.
-2. 🟨 Di branch itu, `git revert` untuk **dua commit**, dari yang terbaru: `fix(ci): allow only the #262 recovery to drop migrations`, lalu `revert: restore main to baf49f9 by reverting #262`. Yang pertama menghapus pengecualian CI beserta test dan bagian dokumen ini; yang kedua mengembalikan isi #262. Commit kebijakan pendaftaran **tetap**.
-3. 🟨 Pastikan `0016` dan `0017` ada lagi, `RECOVERY_262` tidak ada lagi di `scripts/`, dan percobaan `git merge-tree --write-tree HEAD origin/development` bersih dengan hasil yang sama dengan `development`. Selisih apa pun harus bisa dijelaskan.
+2. 🟨 Di branch itu, `git revert` untuk **satu commit**: `revert: restore main to baf49f9 by reverting #262`. Isi #262 kembali. Commit kebijakan pendaftaran **tetap**. Pengecualian CI untuk pemulihan itu sudah dihapus dan tidak dibutuhkan, karena langkah ini hanya **menambah** berkas migration. Hapus juga bagian dokumen ini.
+3. 🟨 Pastikan `0016` dan `0017` ada lagi, #260 sudah ada di `development`, dan percobaan `git merge-tree --write-tree HEAD origin/development` bersih. Hasilnya sama dengan `development`, kecuali test penolakan penghapusan migration di `scripts/branch-rules.test.mjs`. Selisih lain harus bisa dijelaskan.
 4. 🟦 Pull Request ke `main`, CI hijau, tinjauan Level 3, lalu digabung.
 5. 🟦 Baru buka Pull Request `development` ke `main` seperti biasa.
 6. 🟨 Promosinya membawa migration baru: backup dan latihan `--upgrade` berlaku lagi (PRODUCTION_RUNBOOK bagian 13).

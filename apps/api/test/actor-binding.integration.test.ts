@@ -202,8 +202,7 @@ const WRITES: Record<string, Write> = {
     method: "DELETE",
     path: "/me/sessions",
     body: {},
-    // Belum dicatat, dan belum dipakai layar mana pun (TD-12).
-    audit: [],
+    audit: ["session.all-revoked"],
     people: ["kon-a", "kon-b"],
   },
 };

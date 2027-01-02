@@ -1,4 +1,4 @@
-import { datesBetween, weekdayOf, wibInstant } from "./time-zone";
+import { countDates, datesBetween, weekdayOf, wibInstant } from "./time-zone";
 
 /** Satuan kunci jadwal. Sama dengan `slot_start_at` di ADR-0011. */
 export const SLOT_MINUTES = 30;
@@ -103,12 +103,12 @@ export function findOpenings(input: {
   const { shifts, schedule, closedDates, occupied, durationMinutes, now } = input;
   if (durationMinutes <= 0 || durationMinutes % SLOT_MINUTES !== 0)
     throw new RangeError("Lama sesi harus kelipatan 30 menit.");
-  const dates = datesBetween(input.startsOn, input.endsOn);
-  if (dates.length > MAX_SEARCH_DAYS)
+  // Sebelum daftar tanggalnya dibuat, supaya rentang yang sangat panjang tidak memakan CPU.
+  if (countDates(input.startsOn, input.endsOn) > MAX_SEARCH_DAYS)
     throw new RangeError(`Rentang pencarian paling lama ${MAX_SEARCH_DAYS} hari.`);
   const needed = durationMinutes / SLOT_MINUTES;
   const openings: Opening[] = [];
-  for (const date of dates)
+  for (const date of datesBetween(input.startsOn, input.endsOn))
     for (const shift of shifts) {
       const state = shiftState(shift, date, schedule, closedDates);
       if (state !== "open" && !(state === "outside" && input.includeOutside)) continue;

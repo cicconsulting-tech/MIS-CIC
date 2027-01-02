@@ -35,6 +35,10 @@ export function localTime(at: number, zone: TimeZone) {
   };
 }
 
+/** Banyaknya tanggal dari awal sampai akhir, keduanya termasuk, tanpa membuat daftarnya. */
+export const countDates = (startsOn: string, endsOn: string): number =>
+  (Date.parse(endsOn) - Date.parse(startsOn)) / DAY + 1;
+
 /** Semua tanggal dari awal sampai akhir, keduanya termasuk. */
 export function datesBetween(startsOn: string, endsOn: string): string[] {
   const dates: string[] = [];

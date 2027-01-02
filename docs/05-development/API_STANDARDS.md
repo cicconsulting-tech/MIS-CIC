@@ -108,7 +108,8 @@ sesi peminta. Respons memakai `Cache-Control: no-store`.
 - `DELETE /api/v1/me/sessions/{id}` mengakhiri satu sesi lain (204). ID salah,
   milik pengguna lain, kedaluwarsa atau sudah dicabut menghasilkan 404.
   Mencabut sesi peminta menghasilkan 409. Gunakan `POST /auth/logout` untuk sesi ini.
-  `DELETE /api/v1/me/sessions` tetap mengakhiri semua sesi.
+  `DELETE /api/v1/me/sessions` mengakhiri semua sesi, termasuk sesi peminta, dan mencatat
+  `session.all-revoked` dalam batch yang sama.
 - Gunakan ID dari daftar pada sesi peminta yang sama. ID memuat penunjuk baris dan
   tanda tangan HMAC yang terikat pada kedua sesi. ID tidak berlaku sebagai kredensial.
   Muat ulang daftar bila sesi atau penunjuk berubah. Server memeriksa kepemilikan,

@@ -30,23 +30,135 @@ flowchart LR
 
 ### Rilis production
 
-Hanya lewat workflow **Rilis production** (`.github/workflows/deploy-production.yml`), dijalankan pemilik proyek dengan tangan. Tidak ada push atau penggabungan yang memasang production. Workflow ini baru bisa dijalankan setelah berkasnya ada di `main`.
+Hanya lewat workflow **Rilis production** (`.github/workflows/deploy-production.yml`), dimulai pemilik proyek. Tidak ada push atau penggabungan yang memasang production. Workflow ini baru bisa dijalankan setelah berkasnya ada di `main`.
 
-1. Ubah `DEPLOY_PRODUCTION` di tingkat repository menjadi `true`.
-2. **Actions → Rilis production → Run workflow**, dari branch `main`. Isi commit lengkap (40 karakter) dan ketik `coreisecconsulting.my.id`.
-3. Workflow menolak bila salah satu syarat tidak terpenuhi: commit ada di `main` dan CI-nya di sana lulus; `wrangler.jsonc` di commit itu memisahkan kedua lingkungan; setiap lingkungan memakai ID database-nya sendiri; dan Environment `production` ada serta dibatasi hanya untuk branch `main`.
-4. **Rilis langsung berjalan sesudah itu, tanpa jeda.** Semua syarat diperiksa sekali lagi sebelum database disentuh. Untuk membatalkan, segera **batalkan run-nya** di tab Actions; mengubah sakelar saja belum tentu cukup. Sesudah langkah migration dimulai, ikuti bagian 3.
-5. Build, catat titik pemulihan D1, migration, pasang Worker, periksa readiness publik, lalu jalankan smoke test production.
-6. Kembalikan `DEPLOY_PRODUCTION` menjadi `false`.
+1. Jalankan `pnpm release run` ([di bawah](#satu-perintah-untuk-langkah-yang-berulang)). Perintah itu mengambil klaim, mengisi izin sekali pakai, dan memulai workflow. Bila perintahnya tidak bisa dipakai, ikuti [rilis darurat dengan tangan](#rilis-darurat-dengan-tangan).
+2. Workflow menolak bila salah satu syarat tidak terpenuhi: izin sekali pakai dan klaim yang cocok masih berlaku; commit ada di `main` dan CI-nya di sana lulus; `wrangler.jsonc` di commit itu memisahkan kedua lingkungan; setiap lingkungan memakai ID database-nya sendiri; dan Environment `production` ada serta dibatasi hanya untuk branch `main`.
+3. **Rilis langsung berjalan sesudah itu, tanpa jeda.** Semua syarat diperiksa sekali lagi di awal job pemasangan, lalu izin dan klaimnya diperiksa untuk terakhir kali tepat sebelum database disentuh. Pemeriksanya selalu dari revisi workflow di `main`, bukan dari commit yang dirilis. Untuk membatalkan, segera **batalkan run-nya** di tab Actions; mengubah sakelar saja belum tentu cukup. Sesudah langkah migration dimulai, ikuti bagian 3.
+4. Build, catat titik pemulihan D1, migration, pasang Worker, periksa readiness publik, lalu jalankan smoke test production.
+5. Sakelar kembali `false`, dan klaim dilepas hanya bila hasilnya terbukti.
 
 Rilis production pertama tetap menunggu Phase R. Boleh tidaknya rilis dicatat di [PRODUCTION_READINESS](PRODUCTION_READINESS.md); langkah lengkap, login, dan penanganan gagalnya di [PRODUCTION_RUNBOOK](PRODUCTION_RUNBOOK.md).
 
-**Izin rilis, bukan persetujuan independen.** Pemilik proyek memutuskan pada 25 Desember 2026 untuk tidak memakai *Required reviewers*, karena pengembangnya satu orang. Menyalakan sakelar, memilih commit, dan mengetik konfirmasi adalah izin dari orang yang sama yang menulis atau menggabungkan kodenya; tidak ada orang kedua yang memeriksa. Akibatnya:
+**Izin rilis, bukan persetujuan independen.** Pemilik proyek memutuskan pada 25 Desember 2026 untuk tidak memakai *Required reviewers*, karena pengembangnya satu orang. Mengambil klaim, memilih commit, dan mengetik konfirmasi adalah izin dari orang yang sama yang menulis atau menggabungkan kodenya; tidak ada orang kedua yang memeriksa. Akibatnya:
 
-- Sakelar mencegah rilis yang tidak disengaja, **bukan pembatas akses**. Akun mana pun yang punya hak tulis di repository kemungkinan besar bisa menyalakannya sendiri lalu menjalankan rilis. Beri hak tulis hanya kepada yang dipercaya merilis, nyalakan sakelar sesaat sebelum rilis, dan matikan segera sesudahnya.
+- Sakelar mencegah rilis yang tidak disengaja, **bukan pembatas akses**. Akun mana pun yang punya hak tulis di repository kemungkinan besar bisa membuat izin dan klaimnya sendiri lalu menjalankan rilis. Beri hak tulis hanya kepada yang dipercaya merilis.
 - **Lindungi `main` sebelum rilis production pertama** (wajib lewat Pull Request dan CI, tanpa syarat peninjau; caranya di [GIT_WORKFLOW](../05-development/GIT_WORKFLOW.md#memasang-ruleset)), karena isi workflow di `main` menentukan apa yang dijalankan dengan kredensial production.
+- **Jangan pernah mengisi kedua sakelar dengan `true`.** Workflow sekarang mengabaikan nilai itu, tetapi run yang dibuat **sebelum** perubahan ini memakai berkas workflow lamanya saat diulang, dan berkas itu masih menerima `true` tanpa klaim. Celah ini ditutup dengan [menghapus secret lama](#peralihan-ke-secret-baru).
 - **Jangan mengulang run rilis lama** (*Re-run*). GitHub memakai commit dan konfirmasi yang lama tanpa bertanya lagi, sehingga kode lama bisa terpasang di atas database yang lebih baru. Mulai run baru, dan periksa dulu bila commit-nya lebih lama daripada yang sedang berjalan.
 - Bila pengembang kedua bergabung, nyalakan lagi *Required reviewers* dan *Prevent self-review* di Environment `production`. Workflow tidak perlu diubah.
+
+### Satu perintah untuk langkah yang berulang
+
+Dijalankan pemilik proyek di PowerShell sendiri, untuk development maupun production:
+
+```sh
+pnpm release check production <SHA lengkap>                           # hanya membaca
+pnpm release run production <SHA lengkap> coreisecconsulting.my.id    # memasang satu kali
+pnpm release recover production <SHA lengkap> coreisecconsulting.my.id # melepas klaim yang tertinggal
+```
+
+`check` menyebut semua syarat yang kurang, versi yang sedang terpasang, dan migration yang baru. `run` memeriksa hal yang sama, memasang satu kali, mengembalikan sakelar ke `false`, lalu merangkum titik pemulihan D1, versi Worker, readiness, dan smoke test. Untuk development, ia menjalankan job **Deploy ke development** yang terlewat, jadi sakelarnya tidak perlu menyala sebelum penggabungan.
+
+Pengamannya tidak bergantung pada komputer yang menjalankannya:
+
+- **Izin sekali pakai.** Sakelar tidak pernah diisi `true`, melainkan izin untuk satu commit dan satu percobaan run, yang mati sendiri dalam 10 menit.
+- **Klaim eksklusif.** Tag `deploy-claim/<lingkungan>` hanya bisa dibuat satu orang, dan mencatat commit serta nomor permintaannya. Klaim hanya bisa memulai pemasangan dalam 15 menit sejak diambil. GitHub Actions memeriksa izin **dan** klaim itu sebelum kredensial dibuka, lalu sekali lagi tepat sebelum database disentuh. Jalur manual melewati pemeriksaan yang sama. Workflow lama yang belum memeriksanya ditutup lewat [peralihan secret](#peralihan-ke-secret-baru).
+- **Satu percobaan.** Hasil hanya dibaca dari run dan percobaan yang diizinkan. Bila run itu diulang siapa pun, pemantauan berhenti dan klaim tetap dipegang.
+- **Versi terpasang wajib terbaca.** Bila `/api/v1/health` tidak bisa memastikan versinya, atau versinya bukan commit yang dikenal, pemasangan dihentikan.
+
+Perintah ini baru berlaku untuk commit yang workflow-nya sudah memeriksa klaim; `check` menolak commit yang lebih lama.
+
+Ini tidak menggantikan izin tertulis, pembekuan, backup, latihan migration, pemeriksaan WAF, dan SQL pascarilis di [PRODUCTION_RUNBOOK](PRODUCTION_RUNBOOK.md).
+
+### Klaim yang tertinggal
+
+Rilis yang gagal, terputus, atau tidak diketahui hasilnya tetap memegang klaim, supaya tidak diulang begitu saja. Sesudah run-nya selesai, jalankan `pnpm release recover`. Perintah itu tidak pernah memasang apa pun. Ia mencocokkan klaim, commit, run, percobaan, langkah yang sudah berjalan, dan versi yang melayani, baru melepas klaim. GitHub menghapus klaim itu hanya bila pemegangnya masih sama, jadi klaim rilis berikutnya tidak bisa ikut terhapus.
+
+`recover` tidak mengubah sakelar. Bila sakelarnya belum `false`, ia berhenti: pastikan tidak ada rilis lain yang berjalan, ubah ke `false` di GitHub, lalu ulangi.
+
+| Hasil | Klaim |
+|---|---|
+| Migration dan pemasangan sama-sama belum mulai, dan versi terpasang bukan commit ini | Dilepas |
+| Keduanya berhasil dan versi terpasang adalah commit ini, walau smoke test-nya gagal | Dilepas; validasinya tetap harus diselesaikan |
+| Run-nya tidak pernah muncul, dan sudah lewat 30 menit sejak klaim diambil | Dilepas |
+| Masih berjalan, terputus di tengah migration atau pemasangan, pernah diulang, sudah di-rollback, atau versi maupun daftar run tidak terbaca lengkap | **Tetap dipegang** |
+
+Untuk baris terakhir, klaim hanya dilepas dengan tangan sesudah **semua** ini terpenuhi dan ditulis di catatan rilis:
+
+1. 🟦 Semua run di tab Actions untuk lingkungan itu berstatus selesai, dan sakelarnya `false`.
+2. 🟦 Keadaan database pasti: `SELECT name FROM d1_migrations ORDER BY id` di Console, hanya membaca.
+3. 🟦 Versi yang melayani pasti: **Deployments** di Worker, lihat nilai `APP_VERSION`.
+4. 🟩 Pemilik proyek menyetujui secara tertulis.
+
+Baca klaimnya, pastikan isinya commit dan permintaan yang diperiksa di atas, baru jalankan baris terakhir. GitHub menolaknya bila klaim itu sudah berganti pemegang.
+
+```powershell
+$repo = "cicconsulting-tech/MIS-CIC"
+$ref = "refs/tags/deploy-claim/production"
+$tag = gh api "repos/$repo/git/ref/tags/deploy-claim/production" --jq .object.sha
+gh api "repos/$repo/git/commits/$tag" --jq '.parents[].sha, .message'
+$id = gh repo view $repo --json id --jq .id
+$hapus = 'mutation($repo: ID!, $ref: GitRefname!, $tag: GitObjectID!, $nol: GitObjectID!) { updateRefs(input: {repositoryId: $repo, refUpdates: [{name: $ref, beforeOid: $tag, afterOid: $nol}]}) { clientMutationId } }'
+gh api graphql -f "query=$hapus" -f "repo=$id" -f "ref=$ref" -f "tag=$tag" -f "nol=$('0' * 40)"
+```
+
+### Rilis darurat dengan tangan
+
+Hanya bila `pnpm release run` tidak bisa dipakai, misalnya karena komputernya bermasalah. Bila versi sebelumnya masih baik, **rollback Worker di bagian 3 lebih cepat dan lebih aman**. Jalur ini memakai izin, klaim, dan pemeriksaan workflow yang sama; tidak ada pemeriksaan yang dilewati.
+
+1. 🟩 Izin tertulis, backup, dan syarat lain di [PRODUCTION_RUNBOOK](PRODUCTION_RUNBOOK.md) tetap berlaku.
+2. 🟦 Buka `/api/v1/health` dan pastikan versinya terbaca serta bukan commit yang akan dirilis. **Workflow juga memeriksanya dan menolak bila tidak terbaca**, jadi jalur ini tidak bisa dipakai saat aplikasinya mati total atau alamatnya dilepas. Pulihkan dulu dengan rollback Worker (bagian 3) atau pasang lagi alamatnya di **Domains & Routes**.
+3. 🟦 Pastikan kedua sakelar `false` dan tidak ada run yang berjalan. Commit-nya harus ujung `main`.
+4. 🟦 Ambil klaim di PowerShell. Bila perintah terakhir gagal, rilis lain sedang memegangnya: **berhenti**.
+
+   ```powershell
+   $repo = "cicconsulting-tech/MIS-CIC"
+   $sha = "<SHA lengkap>"
+   $request = [guid]::NewGuid().ToString("N")
+   $waktu = [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
+   $acak = [guid]::NewGuid().ToString("N")
+   $tree = gh api "repos/$repo/git/commits/$sha" --jq .tree.sha
+   $tag = gh api -X POST "repos/$repo/git/commits" -f "message=$request $waktu $acak" -f "tree=$tree" -f "parents[]=$sha" --jq .sha
+   gh api -X POST "repos/$repo/git/refs" -f ref=refs/tags/deploy-claim/production -f "sha=$tag"
+   ```
+
+5. 🟦 Isi izinnya, lalu mulai **satu kali**. Izin mati sendiri dalam 10 menit, dan klaimnya hanya berlaku 15 menit sejak langkah 4.
+
+   ```powershell
+   $batas = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + 600
+   gh variable set DEPLOY_PRODUCTION -R $repo --body "permit:${sha}:${request}:$batas"
+   gh workflow run deploy-production.yml -R $repo --ref main -f "commit=$sha" -f confirmation=coreisecconsulting.my.id -f "request=$request"
+   ```
+
+6. 🟦 Ikuti run yang judulnya memuat nomor `$request`. Sesudah langkah **Pastikan izin dan klaim masih aktif** lulus, atau run-nya selesai: `gh variable set DEPLOY_PRODUCTION -R $repo --body false`.
+7. 🟦 Sesudah selesai, lepas klaim dengan `pnpm release recover`, atau dengan tangan sesuai bagian di atas.
+
+Untuk development, bedanya: `production` pada nama klaim menjadi `development`, sakelarnya `DEPLOY_STAGING`, dan commit-nya ujung `development`. Nomor permintaannya `<ID run CI>-<nomor percobaan berikutnya>`, misalnya `52644897603-2`. Sebagai ganti `gh workflow run`, jalankan ulang job **Deploy ke development** di run itu, satu kali.
+
+### Peralihan ke secret baru
+
+Workflow baru hanya membaca `CLOUDFLARE_DEPLOY_TOKEN`, tanpa cadangan ke nama lama. Workflow lama hanya membaca `CLOUDFLARE_API_TOKEN`. Selama kedua secret ada, pemasangan yang sedang berjalan tidak terganggu; begitu yang lama dihapus, run lama yang diulang tidak lagi punya kunci. `CLOUDFLARE_ACCOUNT_ID` tidak berubah.
+
+**Development**
+
+1. 🟦 Tunggu UAT yang masih memakai jalur lama selesai. Pastikan kedua sakelar `false` dan tidak ada run yang berjalan.
+2. 🟦 Buat token **tingkat akun** baru di Cloudflare dengan tiga izin (DEPLOYMENT_CHECKLIST B3), lalu simpan sebagai `CLOUDFLARE_DEPLOY_TOKEN` di Environment `development`. Secret lama **jangan** dihapus dulu.
+3. 🟩 Gabungkan perubahan ini ke `development`. Sejak saat itu commit baru hanya bisa dipasang lewat `pnpm release run`.
+4. 🟩 Jalankan `pnpm release run development` satu kali sebagai latihan.
+5. 🟩 Bila berhasil, dan atas persetujuan pemilik proyek: 🟦 hapus `CLOUDFLARE_API_TOKEN` di Environment `development`, lalu cabut token lamanya di Cloudflare. Selama secret lama masih ada, jangan mengulang run lama.
+
+Bila latihannya gagal, secret lama masih ada: batalkan perubahan ini lewat Pull Request, dan cara pemasangan lama langsung berlaku lagi.
+
+**Production**, saat rilis berikutnya sudah diizinkan secara tertulis
+
+1. 🟦 Buat token tingkat akun yang terpisah (PRODUCTION_RUNBOOK bagian 3), lalu simpan sebagai `CLOUDFLARE_DEPLOY_TOKEN` di Environment `production`. Pastikan WAF sudah memakai aturan operasional dan pendaftaran tertutup, karena smoke test terakhir memeriksanya (TD-35).
+2. 🟩 Gabungkan ke `main`. **Sampai langkah ini, `main` masih memakai workflow lama**, yang menerima `true` juga untuk run baru.
+3. 🟦 Langsung hapus `CLOUDFLARE_API_TOKEN` di Environment `production`, sebelum memulai rilis.
+4. 🟩 Rilis lewat `pnpm release run production`. Bila token barunya salah, rilis berhenti di langkah titik pemulihan, sebelum migration.
+5. 🟦 Bila berhasil, cabut token lamanya di Cloudflare. Menghapus secret di GitHub saja tidak mematikan token.
+
+Bila token yang sama ternyata dipakai kedua lingkungan, cabut hanya sesudah peralihan production selesai.
 
 ## 3. Rollback dan pemulihan
 
@@ -170,7 +282,7 @@ Untuk deploy pertama, ikuti [DEPLOYMENT_CHECKLIST](DEPLOYMENT_CHECKLIST.md), yan
 
 | Jenis | Nama | Isi |
 |---|---|---|
-| Secret | `CLOUDFLARE_API_TOKEN` | Token dari langkah 3 |
+| Secret | `CLOUDFLARE_DEPLOY_TOKEN` | Token dari langkah 3 |
 | Secret | `CLOUDFLARE_ACCOUNT_ID` | ID akun Cloudflare |
 | Variable | `DEVELOPMENT_URL` | Alamat Worker development |
 

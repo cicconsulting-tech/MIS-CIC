@@ -33,4 +33,5 @@ export * from "./regions";
 export * from "./request-limits";
 export * from "./scheduling-availability";
 export * from "./scheduling-responses";
+export * from "./service-cases";
 export * from "./users";

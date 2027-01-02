@@ -25,6 +25,7 @@ import {
   registrationServices,
   resolveActor,
   schedulingSetupServices,
+  serviceCaseServices,
   systemServices,
 } from "./composition-root";
 import type { Actor, SessionActor } from "./kernel/actor";
@@ -36,6 +37,7 @@ import {
   createConsultationRequestRoutes,
 } from "./modules/clients/presentation/consultation-requests.routes";
 import { createCrmRoutes } from "./modules/clients/presentation/crm.routes";
+import { createServiceCaseRoutes } from "./modules/clients/presentation/service-cases.routes";
 import { createConsultantRoutes } from "./modules/consultants/presentation/consultants.routes";
 import { createConsultantImportRoutes } from "./modules/consultants/presentation/import.routes";
 import { createOwnProfileRoutes } from "./modules/consultants/presentation/own-profile.routes";
@@ -118,6 +120,7 @@ export function createApp(options: Options = {}): Hono<HttpEnv> {
     "/api/v1/consultation-requests",
     createConsultationRequestListRoutes(consultationRequestListServices),
   );
+  app.route("/api/v1/service-cases", createServiceCaseRoutes(serviceCaseServices));
   app.route("/api/v1/crm", createCrmRoutes(crmServices));
   app.route("/api/v1/projects", createProjectRoutes(projectServices));
   app.route("/api/v1/dashboard", createDashboardRoutes(dashboardServices));

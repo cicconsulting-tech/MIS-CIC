@@ -71,7 +71,7 @@ Parameter seragam: `page`, `pageSize` (10, 25, 50), `q`, `sort=name:asc`, dan fi
 | Riwayat aktivitas | `GET /admin/audit-logs` (`audit-logs.read`; filter `action`, `actor`, `from`, `to` tanggal WIB; halaman `before`/`after` berupa posisi, tanpa total; hanya baca) |
 | Wilayah | `GET /regions/provinces`, `GET /regions/cities?province=` (butuh login, tanpa izin khusus) |
 | Notifikasi | `GET /notifications`, `GET /notifications/unread-count`, `POST /notifications/read` |
-| Admin | `/admin/users`, `/admin/roles`, `/admin/programs`, `/admin/options`, `POST /admin/options/{id}/move`, `/admin/shifts`, `/admin/landing`, `/admin/integrations`, `/admin/audit-logs` |
+| Admin | `/admin/users` (saringan `role` dan `status`), `GET /admin/users/{id}`, `/admin/roles`, `/admin/programs`, `/admin/options`, `POST /admin/options/{id}/move`, `/admin/shifts`, `/admin/landing`, `/admin/integrations`, `/admin/audit-logs` |
 
 Endpoint tanpa awalan khusus berada di bawah `/api/v1`, kecuali `/auth`.
 
@@ -250,3 +250,10 @@ Izin `portal.requests` cakupan `own`; pemiliknya selalu dari sesi. Bentuknya di 
 - Badan: `{ page, pageSize, q, status, program, sort }`. `q` mencari nama usaha dan kode klien saja. Isian lain ditolak 400.
 - Jawaban: layanan, status, waktu, serta kode, nama usaha, tahap, dan tanda arsip kliennya. Jawaban formulir, kontak, dan nama pemilik tidak dibaca dari database.
 - Belum ada endpoint untuk membaca jawaban atau mengubah status (Q-63).
+
+**Jadwal konsultan dan setelan penjadwalan (T2):** kontraknya di `scheduling-availability.ts` dan `scheduling-responses.ts`; daftar endpoint dan izinnya di [rancangan sprint bagian 7](../06-planning/SPRINT_MATCHING_SCHEDULING.md).
+
+- `/me/availability`: pemiliknya selalu dari sesi. Tanpa profil yang aktif, dan untuk catatan milik orang lain, jawabannya 404. Tanggal diperiksa menurut WIB dan tidak boleh lampau.
+- `GET /scheduling/settings` memuat setelan **dan** semua shift. Jam shift tidak bisa diubah.
+- Jadwal mingguan, shift, dan lama tawaran memakai `version`; yang kalah cepat dijawab 409 `STALE_VERSION`.
+- `HAS_BOOKED_SESSION` untuk cuti di atas sesi menyusul di T3, bersama tabel sesinya.

@@ -14,6 +14,7 @@ const RegistrationPage = lazy(() => import("../features/member-registration/Regi
 const PortalLayout = lazy(() => import("../features/portal/PortalLayout"));
 const MemberProfilePage = lazy(() => import("../features/portal/MemberProfilePage"));
 const MemberRequestsPage = lazy(() => import("../features/portal/MemberRequestsPage"));
+const NewRequestPage = lazy(() => import("../features/portal/NewRequestPage"));
 const MemberHome = lazy(() => import("../features/portal/MemberHome"));
 const MembersPage = lazy(() => import("../features/members/MembersPage"));
 const DevicesPage = lazy(() => import("../features/devices/DevicesPage"));
@@ -25,6 +26,9 @@ const CrmSettingsPage = lazy(() => import("../features/crm-settings/CrmSettingsP
 const ProgramsPage = lazy(() => import("../features/programs/ProgramsPage"));
 const OptionsPage = lazy(() => import("../features/master-data/OptionsPage"));
 const OwnProfilePage = lazy(() => import("../features/consultants/own-profile/OwnProfilePage"));
+const MyAvailabilityPage = lazy(() => import("../features/availability/MyAvailabilityPage"));
+const SchedulingSetupPage = lazy(() => import("../features/scheduling-setup/SchedulingSetupPage"));
+const ClosedDatesPage = lazy(() => import("../features/scheduling-setup/ClosedDatesPage"));
 const MyProjectsPage = lazy(() => import("../features/projects/MyProjectsPage"));
 const ProjectsPage = lazy(() => import("../features/projects/ProjectsPage"));
 const SystemStatusPage = lazy(() => import("../features/system-status/SystemStatusPage"));
@@ -67,7 +71,10 @@ export const routes: RouteObject[] = [
       { path: "profil", element: <MemberProfilePage /> },
       {
         element: <RequirePermission permission="portal.requests" scope="own" />,
-        children: [{ path: "pengajuan", element: <MemberRequestsPage /> }],
+        children: [
+          { path: "pengajuan", element: <MemberRequestsPage /> },
+          { path: "pengajuan/baru", element: <NewRequestPage /> },
+        ],
       },
       { path: "perangkat", element: <DevicesPage /> },
       { path: "*", element: notFound },
@@ -87,7 +94,7 @@ export const routes: RouteObject[] = [
       { path: "status", element: <SystemStatusPage /> },
       {
         element: <RequirePermission permission="users.manage" />,
-        children: [{ path: "pengguna", element: <UsersPage /> }],
+        children: [{ path: "pengguna/:id?", element: <UsersPage /> }],
       },
       {
         element: <RequirePermission permission="crm-stages.manage" scope="all" />,
@@ -103,6 +110,18 @@ export const routes: RouteObject[] = [
       {
         element: <RequirePermission permission="consultants.manage" scope="own" />,
         children: [{ path: "profil", element: <OwnProfilePage /> }],
+      },
+      {
+        element: <RequirePermission permission="scheduling.respond" scope="own" />,
+        children: [{ path: "jadwal-saya", element: <MyAvailabilityPage /> }],
+      },
+      {
+        element: <RequirePermission permission="scheduling.read" scope="all" />,
+        children: [{ path: "tanggal-tutup", element: <ClosedDatesPage /> }],
+      },
+      {
+        element: <RequirePermission permission="master-data.manage" scope="all" />,
+        children: [{ path: "setelan-penjadwalan", element: <SchedulingSetupPage /> }],
       },
       {
         element: <RequirePermission permission="consultants.read" scope="all" />,

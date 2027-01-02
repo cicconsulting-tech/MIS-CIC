@@ -132,7 +132,11 @@ import {
   createLogoutEverywhere,
   createResolveSession,
 } from "./modules/identity/application/sessions";
-import { createCreateUser, createUpdateUser } from "./modules/identity/application/users";
+import {
+  createCreateUser,
+  createGetUser,
+  createUpdateUser,
+} from "./modules/identity/application/users";
 import { deviceSummary } from "./modules/identity/domain/device";
 import {
   D1AccountImportStore,
@@ -195,6 +199,28 @@ import { endDelegationsWithoutRole } from "./modules/projects/infrastructure/end
 import type { ProjectServices } from "./modules/projects/presentation/projects.routes";
 import { createGetDashboardSummary } from "./modules/reporting/application/get-dashboard-summary";
 import type { DashboardServices } from "./modules/reporting/presentation/dashboard.routes";
+import {
+  createAddClosedDate,
+  createListClosedDates,
+  createRemoveClosedDate,
+} from "./modules/scheduling/application/closed-dates";
+import {
+  createAddDateException,
+  createGetMyAvailability,
+  createRevokeDateException,
+  createUpdateWeeklySchedule,
+} from "./modules/scheduling/application/my-availability";
+import {
+  createCreateShift,
+  createGetSchedulingSetup,
+  createUpdateSchedulingSettings,
+  createUpdateShift,
+} from "./modules/scheduling/application/setup";
+import { D1Availability } from "./modules/scheduling/infrastructure/d1-availability";
+import { D1ClosedDates } from "./modules/scheduling/infrastructure/d1-closed-dates";
+import { D1SchedulingSetup } from "./modules/scheduling/infrastructure/d1-scheduling-setup";
+import type { MyAvailabilityServices } from "./modules/scheduling/presentation/my-availability.routes";
+import type { SchedulingSetupServices } from "./modules/scheduling/presentation/scheduling-setup.routes";
 import { createCheckHealth } from "./modules/system/application/check-health";
 import { D1DatabaseProbe } from "./modules/system/infrastructure/d1-database-probe";
 import type { SystemServices } from "./modules/system/presentation/system.routes";
@@ -318,6 +344,7 @@ export function identityServices(env: Env): IdentityServices {
     ...createDeviceServices(sessions, now),
     logoutEverywhere: createLogoutEverywhere({ sessions, now }),
     listUsers: (query) => users.list(query),
+    getUser: createGetUser({ users }),
     listRoles: () => users.listRoles(),
     createUser: createCreateUser({ users, newId: uuidV7, now }),
     updateUser: createUpdateUser({ users, now }),
@@ -497,6 +524,30 @@ export function publicConsultantServices(env: Env): PublicConsultantServices {
       // Versi aplikasi ikut di kunci, karena bentuk jawabannya bisa berubah antar pemasangan.
       cache: createEdgeTextCache(["public-directory", environment, version], 3600),
     }),
+  };
+}
+
+export function myAvailabilityServices(env: Env): MyAvailabilityServices {
+  const own = { availability: new D1Availability(env.DB), now };
+  return {
+    getMyAvailability: createGetMyAvailability(own),
+    updateWeeklySchedule: createUpdateWeeklySchedule(own),
+    addDateException: createAddDateException({ ...own, newId: uuidV7 }),
+    revokeDateException: createRevokeDateException(own),
+  };
+}
+
+export function schedulingSetupServices(env: Env): SchedulingSetupServices {
+  const setup = { setup: new D1SchedulingSetup(env.DB), now };
+  const closing = { closedDates: new D1ClosedDates(env.DB), now };
+  return {
+    getSetup: createGetSchedulingSetup(setup),
+    updateSettings: createUpdateSchedulingSettings(setup),
+    createShift: createCreateShift({ ...setup, newId: uuidV7 }),
+    updateShift: createUpdateShift(setup),
+    listClosedDates: createListClosedDates(closing),
+    addClosedDate: createAddClosedDate(closing),
+    removeClosedDate: createRemoveClosedDate(closing),
   };
 }
 

@@ -159,3 +159,7 @@ Usulan di bawah belum menjadi keputusan bisnis. Dasarnya ada di [audit requireme
 | Q-85 | Leaderboard mengukur apa, untuk siapa, dan siapa yang melihatnya? | Belum ada | Sprint G |
 | Q-86 | Integrasi luar mana yang didahulukan, dan akun siapa yang dipakai? Terkait Q-09 dan Q-10 | Belum ada | Sprint I |
 | Q-87 | Siapa PIC member baru, dan berapa lama batas follow-up pertamanya? | Masuk tanpa PIC, tampil di antrean "Belum ada PIC" | – |
+| Q-88 | Peran khusus di dalam proyek: ditulis bebas atau dipilih dari daftar? | **Provisional, 2 Januari 2027:** teks bebas sebagai sebutan, tanpa izin tambahan atau akses data baru | – |
+| Q-89 | Siapa yang memilih konsultan proyek, dan beban proyek dihitung dari apa? | **Provisional, 2 Januari 2027:** tetap Super Admin dan Operasional; Lead Consultant tidak mendapat kewenangan sebelum stakeholder mengonfirmasi. Matching konsultasi memakai beban sesi (T5a). **Aturan beban proyek belum ada jawabannya** | C5, rekomendasi di formulir proyek |
+| Q-90 | Kapan follow-up Member yang tidak Layak dianggap selesai? | **Provisional, 2 Januari 2027:** ditutup manual dengan alasan dan catatan audit. Data Member dan riwayat kasusnya tidak dihapus | – |
+| Q-91 | "Lulusan" di feedback 2 Januari berarti Asal kelas atau Angkatan? | **Provisional, 2 Januari 2027:** Asal kelas, tanpa perubahan struktur data | – |

@@ -29,10 +29,10 @@ describe("kerangka aplikasi", () => {
     expect(screen.getByRole("link", { name: "Langsung ke isi" }).getAttribute("href")).toBe(
       "#konten",
     );
-    // Menu samping: logo hiasan dengan nama; header HP: logo saja yang membawa nama merek.
+    // Menu samping: logo hiasan dengan nama; header: logo saja yang membawa nama merek.
     expect(screen.getAllByText("CORe ISEC").length).toBeGreaterThan(0);
     const mark = within(banner as HTMLElement).getByRole("img", { name: "CORe ISEC Consulting" });
-    expect(mark.closest(".desktop\\:hidden")).toBeTruthy();
+    expect(mark.closest(".desktop\\:hidden")).toBeNull();
     const sidebarLogo = screen
       .getAllByRole("presentation")
       .find((image) => image.getAttribute("src") === "/images/logo/logo-mark-128.webp");

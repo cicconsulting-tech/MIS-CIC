@@ -117,21 +117,26 @@ export class D1Availability implements AvailabilityRepository {
   }
 
   async addException(
-    { id, consultantId, kind, startsOn, endsOn, shiftId, at }: NewException,
+    { id, consultantId, kind, startsOn, endsOn, shiftId, at, today, limit }: NewException,
     actor: Actor,
   ): Promise<void> {
     await new D1UnitOfWork(this.db)
-      .add(
-        this.#orm.insert(exceptions).values({
-          id,
-          consultantId,
-          kind,
-          startsOn,
-          endsOn,
-          shiftId,
-          createdBy: actor.userId,
-          createdAt: at,
-        }),
+      // Syaratnya satu perintah dengan penyisipannya, jadi dua permintaan bersamaan tidak bisa
+      // sama-sama lolos. Bila tidak terpenuhi, penjaganya membatalkan seluruh batch.
+      .addVersioned(
+        this.db
+          .prepare(
+            `INSERT INTO consultant_date_exceptions
+               (id, consultant_id, kind, starts_on, ends_on, shift_id, created_by, created_at)
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8
+             WHERE NOT EXISTS (
+                 SELECT 1 FROM consultant_date_exceptions
+                 WHERE consultant_id = ?2 AND revoked_at IS NULL AND ends_on = ?5
+                   AND kind = ?3 AND starts_on = ?4 AND shift_id IS ?6)
+               AND (SELECT COUNT(*) FROM consultant_date_exceptions
+                 WHERE consultant_id = ?2 AND revoked_at IS NULL AND ends_on >= ?9) < ?10`,
+          )
+          .bind(id, consultantId, kind, startsOn, endsOn, shiftId, actor.userId, at, today, limit),
       )
       .add(
         auditLog(this.db, {

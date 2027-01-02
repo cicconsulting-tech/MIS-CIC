@@ -24,7 +24,13 @@ export type WeeklyChange = {
   cells: readonly ShiftCell[];
   at: number;
 };
-export type NewException = DateException & { consultantId: string; at: number };
+export type NewException = DateException & {
+  consultantId: string;
+  at: number;
+  /** Tanggal WIB. Catatan yang sudah lewat tidak ikut dihitung. */
+  today: string;
+  limit: number;
+};
 
 export interface AvailabilityRepository {
   /** Profil milik akun ini yang tidak diarsipkan. */
@@ -32,6 +38,10 @@ export interface AvailabilityRepository {
   read(consultantId: string, today: string): Promise<StoredSchedule>;
   /** Mengganti seluruh jadwal. Gagal dengan StaleVersionError bila versinya sudah berubah. */
   replaceWeekly(change: WeeklyChange, actor: Actor): Promise<void>;
+  /**
+   * Catatan kembar dan batas jumlah diperiksa di perintah tulisnya. Gagal dengan StaleVersionError,
+   * tanpa menyimpan apa pun, bila salah satunya dilanggar.
+   */
   addException(exception: NewException, actor: Actor): Promise<void>;
   /** Gagal dengan StaleVersionError bila baru saja dicabut dari tempat lain. */
   revokeException(

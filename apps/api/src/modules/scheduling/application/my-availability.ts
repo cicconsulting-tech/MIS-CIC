@@ -5,7 +5,12 @@ import type {
   UpdateWeeklySchedule,
 } from "@cic/contracts";
 import type { Actor } from "../../../kernel/actor";
-import { BusinessRuleError, NotFoundError, ValidationError } from "../../../kernel/app-error";
+import {
+  BusinessRuleError,
+  NotFoundError,
+  StaleVersionError,
+  ValidationError,
+} from "../../../kernel/app-error";
 import { invalidCells, weekdayMaskOf } from "../domain/availability";
 import { runsWithin, todayInWib } from "../domain/date-rules";
 import { timeZoneOf } from "../domain/time-zone";
@@ -80,14 +85,27 @@ export function createAddDateException(deps: Dependencies & { newId: () => strin
       other.startsOn === startsOn &&
       other.endsOn === endsOn &&
       other.shiftId === shiftId;
-    if (schedule.exceptions.some(isSame))
-      throw new ValidationError({ startsOn: "Tanggal dan shift ini sudah tercatat." });
-    if (schedule.exceptions.length >= MAX_EXCEPTIONS)
-      throw new BusinessRuleError(
-        `Paling banyak ${MAX_EXCEPTIONS} catatan tanggal. Cabut yang tidak dipakai.`,
-      );
+    const check = (exceptions: readonly DateException[]) => {
+      if (exceptions.some(isSame))
+        throw new ValidationError({ startsOn: "Tanggal dan shift ini sudah tercatat." });
+      if (exceptions.length >= MAX_EXCEPTIONS)
+        throw new BusinessRuleError(
+          `Paling banyak ${MAX_EXCEPTIONS} catatan tanggal. Cabut yang tidak dipakai.`,
+        );
+    };
+    check(schedule.exceptions);
     const exception = { id: deps.newId(), kind, startsOn, endsOn, shiftId };
-    await deps.availability.addException({ ...exception, consultantId: consultant.id, at }, actor);
+    try {
+      await deps.availability.addException(
+        { ...exception, consultantId: consultant.id, at, today, limit: MAX_EXCEPTIONS },
+        actor,
+      );
+    } catch (error) {
+      // Didahului permintaan lain sesudah diperiksa: pemeriksaan ulang menyebut alasan yang tepat.
+      if (error instanceof StaleVersionError)
+        check((await deps.availability.read(consultant.id, today)).exceptions);
+      throw error;
+    }
     return exception;
   };
 }

@@ -257,21 +257,65 @@ describe("cuti dan buka khusus", () => {
     expect((await add(mine, { reason: "sakit" })).status).toBe(400);
   });
 
-  it("menolak catatan yang persis sama dan yang melewati batas", async () => {
-    await added(mine);
-    expect((await add(mine, {})).status).toBe(400);
-    await sql(
-      `WITH RECURSIVE n(i) AS (SELECT 2 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+  /** Langsung ke database, satu baris per nomor. */
+  const fill = (count: number) =>
+    sql(
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
        INSERT INTO consultant_date_exceptions (id, consultant_id, kind, starts_on, ends_on, created_by, created_at)
        SELECT ? || i, ?, 'unavailable', ?, ?, ?, 1 FROM n`,
-      MAX_EXCEPTIONS,
+      count,
       `${mine}-`,
       `k-${mine}`,
       day(5),
       day(5),
       mine,
     ).run();
+
+  it("menolak catatan yang persis sama dan yang melewati batas", async () => {
+    await added(mine);
+    expect((await add(mine, {})).status).toBe(400);
+    await fill(MAX_EXCEPTIONS - 1);
     expect((await errorOf(await add(mine, { endsOn: day(9) }))).code).toBe("BUSINESS_RULE");
+  });
+
+  it.each([null, "shift-2"])(
+    "dua permintaan bersamaan untuk tanggal yang sama (shift %s): satu tersimpan",
+    async (shiftId) => {
+      const body = shiftId ? { shiftId } : {};
+      const responses = await Promise.all([add(mine, body), add(mine, body)]);
+      expect(responses.map(({ status }) => status).sort()).toEqual([201, 400]);
+      const rejected = responses.find(({ status }) => status === 400) as Response;
+      expect((await errorOf(rejected)).fields).toEqual({ startsOn: expect.any(String) });
+      expect((await read(mine)).exceptions).toHaveLength(1);
+      // Yang ditolak juga tidak meninggalkan catatan audit.
+      expect(await audits(mine)).toHaveLength(1);
+    },
+  );
+
+  it("dua permintaan bersamaan saat sudah ada 99 catatan: satu tersimpan", async () => {
+    await fill(MAX_EXCEPTIONS - 1);
+    const responses = await Promise.all([
+      add(mine, { startsOn: day(10), endsOn: day(11) }),
+      add(mine, { startsOn: day(20), endsOn: day(21) }),
+    ]);
+    expect(responses.map(({ status }) => status).sort()).toEqual([201, 422]);
+    const rejected = responses.find(({ status }) => status === 422) as Response;
+    expect((await errorOf(rejected)).code).toBe("BUSINESS_RULE");
+    expect((await read(mine)).exceptions).toHaveLength(MAX_EXCEPTIONS);
+    expect(await audits(mine)).toHaveLength(1);
+  });
+
+  it("yang dicabut atau sudah lewat tidak menghalangi catatan baru", async () => {
+    const { id } = await added(mine);
+    await fill(MAX_EXCEPTIONS - 1);
+    await sql(
+      "UPDATE consultant_date_exceptions SET starts_on = ?1, ends_on = ?1 WHERE id = ?2",
+      day(-1),
+      `${mine}-1`,
+    ).run();
+    expect((await request(mine, "DELETE", `${PATH}/exceptions/${id}`)).status).toBe(204);
+    await added(mine);
+    expect((await read(mine)).exceptions).toHaveLength(MAX_EXCEPTIONS - 1);
   });
 
   it("yang sudah lewat tidak tampil dan tidak bisa dicabut", async () => {

@@ -8,7 +8,7 @@ import { PortalFormHeader } from "./form-header";
 
 export default function PortalLayout() {
   const can = useCan();
-  const { logout, pending } = useLogout("/portal/masuk");
+  const { logout, pending, problem } = useLogout("/portal/masuk");
   const [formHeader, setFormHeader] = useState(false);
   const { pathname } = useLocation();
   // Perangkat masuk dibuka dari Profil, jadi Profil tetap ditandai selama berada di sana.
@@ -74,6 +74,14 @@ export default function PortalLayout() {
           </div>
           {!formHeader && navigation}
         </div>
+        {problem && (
+          <p
+            role="alert"
+            className={`mx-auto px-4 pb-3 text-sm text-danger-strong sm:px-6 desktop:text-right ${formHeader ? "max-w-5xl" : "max-w-page"}`}
+          >
+            {problem}
+          </p>
+        )}
       </header>
       <main
         className={`mx-auto min-w-0 px-4 py-5 sm:px-6 sm:py-8 ${formHeader ? "max-w-5xl" : "max-w-page max-desktop:pb-[calc(5.5rem+env(safe-area-inset-bottom))]"}`}

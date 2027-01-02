@@ -10,13 +10,15 @@ type Props = {
   onLogout: () => void;
   /** Keluar sedang diproses: tombol Keluar dinonaktifkan. */
   pending: boolean;
+  /** Alasan keluar terakhir gagal. Seperti tombolnya, hanya tampil di HP. */
+  problem?: string | null;
 };
 
 /**
  * Tombol akun di header beserta isinya. Hanya tampilan: sesi dan proses keluar diurus pemakainya.
  * Keluar di sini hanya untuk HP; di desktop tombolnya ada di bagian bawah menu samping.
  */
-export function AccountMenu({ devicesHref, name, roles = [], onLogout, pending }: Props) {
+export function AccountMenu({ devicesHref, name, roles = [], onLogout, pending, problem }: Props) {
   const roleNames = roles.join(", ");
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
@@ -93,6 +95,11 @@ export function AccountMenu({ devicesHref, name, roles = [], onLogout, pending }
               <MonitorSmartphone aria-hidden="true" className="size-4.5" />
               Perangkat masuk
             </a>
+          )}
+          {problem && (
+            <p role="alert" className="px-3 text-sm text-danger-strong desktop:hidden">
+              {problem}
+            </p>
           )}
           <button
             type="button"

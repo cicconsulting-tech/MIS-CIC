@@ -1,9 +1,11 @@
+import { onlineManager } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Activity, Bell, House, ListChecks, Users, Wallet } from "lucide-react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "@/app/query-client";
+import { LOGOUT_FAILED } from "@/session/session";
 import { denied, meData, openApp, signedIn } from "../../test/render-app";
 import { MainNav } from "./MainNav";
 import type { NavigationItem } from "./navigation";
@@ -206,6 +208,50 @@ describe("keluar", () => {
     // Gagal: bisa dicoba lagi.
     await act(async () => answer(denied(500, "INTERNAL", "x")));
     await waitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
+  });
+
+  it.each(DOORS)(
+    "dari %s: kegagalan disebut di dekat tombolnya, lalu hilang saat diulang",
+    async (_, find) => {
+      const assign = vi.fn();
+      vi.stubGlobal("location", { ...window.location, assign });
+      let attempt = 0;
+      openApp("/app", {
+        ...everything,
+        "POST /auth/logout": () => {
+          attempt += 1;
+          return attempt === 1 ? denied(500, "INTERNAL", "x") : new Response(null, { status: 204 });
+        },
+      });
+      const button = await find();
+      expect(screen.queryByText(LOGOUT_FAILED)).toBeNull();
+      await userEvent.click(button);
+      // Hanya di pintu yang ditekan, jadi tidak dibacakan dua kali.
+      expect((await screen.findByText(LOGOUT_FAILED)).getAttribute("role")).toBe("alert");
+      expect(button.parentElement?.contains(screen.getByText(LOGOUT_FAILED))).toBe(true);
+      expect(assign).not.toHaveBeenCalled();
+      await userEvent.click(button);
+      await waitFor(() => expect(assign).toHaveBeenCalledWith("/app/masuk"));
+      expect(screen.queryByText(LOGOUT_FAILED)).toBeNull();
+    },
+  );
+
+  it("saat offline langsung memberi tahu, dan tidak mengirim sendiri sesudah tersambung", async () => {
+    openApp("/app", {
+      ...everything,
+      "POST /auth/logout": () => Promise.reject(new TypeError("Failed to fetch")),
+    });
+    const button = await sidebarLogout();
+    try {
+      act(() => onlineManager.setOnline(false));
+      await userEvent.click(button);
+      expect(await screen.findByText(LOGOUT_FAILED)).toBeTruthy();
+      expect(button.hasAttribute("disabled")).toBe(false);
+    } finally {
+      act(() => onlineManager.setOnline(true));
+    }
+    await act(async () => {});
+    expect(logouts()).toEqual(["POST /auth/logout"]);
   });
 
   it("tombol di menu samping tidak ikut menu utama, dan tidak tampil di HP", async () => {

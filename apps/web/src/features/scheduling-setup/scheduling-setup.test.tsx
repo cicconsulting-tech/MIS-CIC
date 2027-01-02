@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { formatDay, todayInWib } from "@/lib/calendar-day";
 import { denied, openApp, type Replies, signedIn } from "../../../test/render-app";
 
 const API = "/api/v1/scheduling";
@@ -108,6 +109,40 @@ describe("Tanggal Tutup", () => {
     expect(await screen.findByText("Libur contoh")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Tambah tanggal" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Hapus/ })).toBeNull();
+  });
+
+  it("memilih tanggal di kalender global dan membuka keterangannya", async () => {
+    const user = userEvent.setup();
+    const today = todayInWib();
+    const nextMonth = new Date(`${today.slice(0, 7)}-01T00:00:00Z`);
+    nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
+    const nextDate = nextMonth.toISOString().slice(0, 10);
+    openDates(["scheduling.read"], {
+      [`GET ${API}/closed-dates`]: () =>
+        Response.json({
+          data: [
+            { closedOn: today, label: "Libur hari ini" },
+            { closedOn: nextDate, label: "Libur bulan depan" },
+          ],
+        }),
+    });
+    await user.click(await screen.findByRole("button", { name: "Lihat kalender" }));
+    await user.click(screen.getByRole("button", { name: `${formatDay(today)}, ada kegiatan` }));
+    expect(screen.getByText("Libur hari ini")).toBeTruthy();
+    expect(screen.queryByText("Libur bulan depan")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Bulan berikutnya" }));
+    await user.click(screen.getByRole("button", { name: `${formatDay(nextDate)}, ada kegiatan` }));
+    expect(screen.getByText("Libur bulan depan")).toBeTruthy();
+    expect(screen.queryByText("Libur hari ini")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Hapus/ })).toBeNull();
+  });
+
+  it("menutup kalender global tanpa cakupan baca yang sesuai", async () => {
+    const read = vi.fn(() => Response.json({ data: [DATE] }));
+    openDates(["scheduling.read:own"], { [`GET ${API}/closed-dates`]: read });
+    expect(await screen.findByText("Tidak punya akses")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Lihat kalender" })).toBeNull();
+    expect(read).not.toHaveBeenCalled();
   });
 
   it("menambah dan menghapus tanggal", async () => {

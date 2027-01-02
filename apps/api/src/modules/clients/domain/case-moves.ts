@@ -15,6 +15,7 @@ export type CaseState = Readonly<{
   stages: readonly CaseStage[];
   stageId: string;
   isClientArchived: boolean;
+  memberHasClient: boolean;
   /** Pernah mencapai akad, dihitung sejak terakhir dibuka kembali dari gagal. */
   hasAgreement: boolean;
 }>;
@@ -31,7 +32,10 @@ function kindOf(state: CaseState, from: CaseStage, to: CaseStage): MoveKind | nu
   const path = state.stages.filter(({ kind }) => kind !== "lost" && kind !== "completed");
   const [at, target] = [path.indexOf(from), path.indexOf(to)];
   if (from.id === to.id) return null;
-  if (from.kind === "lost") return to.kind === "open" ? "reopen" : null;
+  if (from.kind === "lost") {
+    if (state.pipelineKind === "follow_up" && state.memberHasClient) return null;
+    return to.kind === "open" ? "reopen" : null;
+  }
   // Follow-up hanya selesai lewat data kliennya, jadi tidak diselesaikan atau dibuka lagi dengan tangan.
   if (from.kind === "completed")
     return state.pipelineKind !== "follow_up" && target === path.length - 1 ? "reopen" : null;

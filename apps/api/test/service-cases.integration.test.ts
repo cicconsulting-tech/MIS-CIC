@@ -300,6 +300,21 @@ describe("salinan tahap klien", () => {
 });
 
 describe("Follow-up member baru", () => {
+  it("mempertahankan Follow-up yang tidak lanjut saat member menjadi klien", async () => {
+    const member = await addMember();
+    const id = `follow-up-${member}`;
+    await move(id, "follow-up-lost", "Member belum siap.");
+    const lost = await read(id);
+    expect(lost.closedAt).not.toBeNull();
+    expect(lost.moves.map(({ id }) => id)).toContain("follow-up-new");
+
+    const client = await clientOf(member);
+    expect(await read(id)).toEqual({ ...lost, moves: [] });
+    expect((await send(id, "follow-up-new", lost.version, "Hubungi lagi.")).status).toBe(422);
+    expect(await read(id)).toEqual({ ...lost, moves: [] });
+    expect(await read(`general-${client}`)).toMatchObject({ clientId: client });
+  });
+
   it("dibuat saat member masuk, bisa dipindah, dan selesai saat ia menjadi klien", async () => {
     const member = await addMember();
     const id = `follow-up-${member}`;

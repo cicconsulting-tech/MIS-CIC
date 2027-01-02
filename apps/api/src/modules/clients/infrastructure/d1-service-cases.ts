@@ -129,6 +129,8 @@ export class D1ServiceCases implements ServiceCaseStore {
         .prepare(
           `SELECT EXISTS (SELECT 1 FROM service_cases k JOIN clients c ON c.id = k.client_id
                WHERE k.id = ?1 AND c.archived_at IS NOT NULL) AS archived,
+             EXISTS (SELECT 1 FROM service_cases k JOIN clients c ON c.member_id = k.member_id
+               WHERE k.id = ?1) AS member_has_client,
              EXISTS (SELECT 1 FROM service_case_history h JOIN pipeline_stages s ON s.id = h.to_stage_id
                WHERE h.case_id = ?1 AND s.kind = 'agreement' AND h.rowid > COALESCE((
                  SELECT MAX(r.rowid) FROM service_case_history r
@@ -160,6 +162,7 @@ export class D1ServiceCases implements ServiceCaseStore {
           kind: stage.kind as StageKind,
         })),
         isClientArchived: flags?.results[0]?.archived === 1,
+        memberHasClient: flags?.results[0]?.member_has_client === 1,
         hasAgreement: flags?.results[0]?.agreed === 1,
       },
       history: (history?.results ?? []).map((entry): ServiceCaseDetail["history"][number] => ({
@@ -245,13 +248,16 @@ export class D1ServiceCases implements ServiceCaseStore {
     const { id, entryId, version, from, to, reason, at } = input;
     await this.#commit(
       new D1UnitOfWork(this.db)
+        // Member bisa mendapat data klien setelah pengecekan domain, sebelum batch ini.
         .addVersioned(
           this.db
             .prepare(
               `UPDATE service_cases SET version = version + 1, updated_at = ?
-               WHERE id = ? AND version = ? AND stage_id = ?`,
+               WHERE id = ? AND version = ? AND stage_id = ?
+                 AND NOT (? AND EXISTS (SELECT 1 FROM clients c
+                   WHERE c.member_id = service_cases.member_id))`,
             )
-            .bind(at, id, version, from.id),
+            .bind(at, id, version, from.id, from.kind === "lost" && to.kind === "open"),
         )
         // Tahap dan penutupannya dipindahkan trigger dari baris riwayat ini.
         .add(this.#entry({ id: entryId, caseId: id, from: from.id, to: to.id, reason, at }, actor))

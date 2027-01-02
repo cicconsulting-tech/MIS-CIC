@@ -24,6 +24,7 @@ const state = (stageId: string, changes: Partial<CaseState> = {}): CaseState => 
   stages: FULL,
   stageId,
   isClientArchived: false,
+  memberHasClient: false,
   hasAgreement: false,
   ...changes,
 });
